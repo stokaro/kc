@@ -89,6 +89,33 @@ func TestLoadMissingFileUsesDefaults(t *testing.T) {
 	}
 }
 
+// The configuration dialog says whether kc found the file at start, which
+// LoadErr alone cannot tell for a missing file and a file that loaded.
+func TestFoundTellsAMissingFile(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name  string
+		path  func(t *testing.T) string
+		found bool
+	}{
+		{"missing", func(t *testing.T) string { return filepath.Join(t.TempDir(), "config.yaml") }, false},
+		{"loads", func(t *testing.T) string { return writeConfig(t, customConfig, 0o600) }, true},
+		{"broken", func(t *testing.T) string { return writeConfig(t, "viewer: [", 0o600) }, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			s := appconfig.NewStore(tc.path(t))
+			if s.Found() {
+				t.Fatal("Found before Load")
+			}
+			_, _ = s.Load()
+			if s.Found() != tc.found {
+				t.Fatalf("Found = %v, want %v", s.Found(), tc.found)
+			}
+		})
+	}
+}
+
 // TestLoadReportsBrokenFiles covers files of which nothing loads; files
 // with a section that does not load are in load_sections_test.go.
 func TestLoadReportsBrokenFiles(t *testing.T) {

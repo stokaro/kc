@@ -1,6 +1,6 @@
 # Configuration
 
-`~/.kc/config.yaml` stores all user preferences. In the option dialogs, `Enter` applies a change to the current session and `C-s` saves it as the default. Key sections:
+`~/.kc/config.yaml` stores all user preferences. In the option dialogs, `Enter` applies a change to the current session and `C-s` saves it as the default. Options > Configuration file... in kc shows the path, whether the file loaded at start and why not, and opens it in your editor (`KUBE_EDITOR`, `EDITOR`, else `vi`); after the editor kc checks the file and says whether it loads. kc applies a change at the next start. Key sections:
 
 - `layout.menuBarVisible` – keep the menu bar titles on the top row (default `true`, as in mc); see [Menu Bar](features.md#menu-bar).
 - `layout.leftPanelMode`, `layout.rightPanelMode` – the mode each panel starts in: `list`, `describe`, `manifest`, `logs` or `info` (default left `list`, right `info`). One panel must start in `list`. kc does not save panel modes between runs, so these apply on every start; start targets such as `kc overview` or `kc get pods` open in the left panel, and `kc get TYPE NAME -o yaml` still puts the right panel in Manifest mode.

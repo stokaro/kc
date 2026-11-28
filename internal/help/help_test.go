@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/stokaro/kc/internal/help"
+	"github.com/stokaro/kc/pkg/appconfig"
 )
 
 // declaredIDs returns the values of the ID constants in ids.go.
@@ -158,5 +159,128 @@ func TestLinksAndReplaceLinks(t *testing.T) {
 	want := "See <the filter|row-filter.md>, ![img](x.png) and <web|https://x.io>."
 	if got != want {
 		t.Fatalf("ReplaceLinks = %q, want %q", got, want)
+	}
+}
+
+// topics/keys.md is what KeysPage generates from kc's key tables; a key
+// added to a table needs the page written again.
+func TestKeysPageIsGenerated(t *testing.T) {
+	t.Parallel()
+	page, ok := help.Lookup(help.Keys)
+	if !ok {
+		t.Fatal("no Keys page")
+	}
+	if page.Markdown != help.KeysPage() {
+		t.Fatal("topics/keys.md is not what KeysPage generates; run go generate ./internal/help")
+	}
+}
+
+// The Keys page lists every key kc binds itself, with its Esc form, and
+// the function keys with theirs (#386). The keys come from the table that
+// keeps custom hotkeys off kc's keys, so a new key is listed or fails here.
+func TestKeysPageListsEveryBuiltinKey(t *testing.T) {
+	t.Parallel()
+	page, ok := help.Lookup(help.Keys)
+	if !ok {
+		t.Fatal("no Keys page")
+	}
+	lines := strings.Split(page.Markdown, "\n")
+	listed := func(keys ...string) bool {
+		for _, line := range lines {
+			if !strings.HasPrefix(line, "- ") {
+				continue
+			}
+			all := true
+			for _, k := range keys {
+				all = all && strings.Contains(line, "`"+k+"`")
+			}
+			if all {
+				return true
+			}
+		}
+		return false
+	}
+	n := 0
+	for key, what := range appconfig.BuiltinHotkeys() {
+		n++
+		forms := []string{key}
+		if letter, ok := strings.CutPrefix(key, "M-"); ok {
+			forms = append(forms, "Esc "+letter)
+		}
+		if !listed(forms...) {
+			t.Errorf("the Keys page has no entry for %s (%s)", strings.Join(forms, ", "), what)
+		}
+	}
+	if n < 30 {
+		t.Fatalf("BuiltinHotkeys yielded %d keys", n)
+	}
+	for i := 1; i <= 10; i++ {
+		d := strconv.Itoa(i % 10)
+		if !listed("F"+strconv.Itoa(i), "Esc "+d, "M-"+d) {
+			t.Errorf("the Keys page has no entry for F%d with Esc %s and M-%s", i, d, d)
+		}
+	}
+	if !listed("M-F1", "M-F2", "Esc F1", "Esc F2") {
+		t.Error("the Keys page has no entry for the panel options keys")
+	}
+}
+
+func TestSearch(t *testing.T) {
+	t.Parallel()
+	matches := help.Search("port forward")
+	if len(matches) < 3 {
+		t.Fatalf("Search(port forward) found %d pages", len(matches))
+	}
+	if first := matches[0].Topic.ID; first != help.PortForward {
+		t.Errorf("first match %q, want the page whose title holds the text", first)
+	}
+	titles := true // the pages whose title holds the text come first
+	for i, m := range matches {
+		if !strings.Contains(strings.ToLower(m.Line), "port forward") {
+			t.Errorf("match %d (%s) quotes %q, which does not hold the text", i, m.Topic.ID, m.Line)
+		}
+		if strings.ContainsAny(m.Line, "`[]") || len([]rune(m.Line)) > 66 {
+			t.Errorf("match %d (%s) quotes %q: markup, or longer than the excerpt", i, m.Topic.ID, m.Line)
+		}
+		inTitle := strings.Contains(strings.ToLower(m.Topic.Title), "port forward")
+		switch {
+		case inTitle && !titles:
+			t.Errorf("match %d (%s) has the text in its title but ranks below one without", i, m.Topic.ID)
+		case !inTitle && !titles && m.Count > matches[i-1].Count:
+			t.Errorf("match %d (%s, %d) ranks below one with fewer matches", i, m.Topic.ID, m.Count)
+		}
+		titles = titles && inTitle
+	}
+	// A link counts by its text, not its target: "row-filter.md" is in
+	// many pages, "row-filter" in the text of none.
+	if got := help.Search("row-filter.md"); len(got) != 0 {
+		t.Errorf("Search(row-filter.md) found %d pages; link targets must not count", len(got))
+	}
+	if got := help.Search("  "); got != nil {
+		t.Errorf("an empty search found %d pages", len(got))
+	}
+}
+
+func TestSearchPage(t *testing.T) {
+	t.Parallel()
+	md := help.SearchPage("Copy path")
+	if !strings.HasPrefix(md, "# Search: `Copy path`\n") {
+		t.Fatalf("page starts %q", strings.SplitN(md, "\n", 2)[0])
+	}
+	links := help.Links(md)
+	if len(links) == 0 {
+		t.Fatalf("no links:\n%s", md)
+	}
+	for _, l := range links {
+		if _, ok := help.Lookup(l.Target); !ok {
+			t.Errorf("link %q goes to missing page %q", l.Text, l.Target)
+		}
+	}
+	none := help.SearchPage("no page holds `this`")
+	if !strings.Contains(none, "No page holds") || strings.Count(none, "`")%2 != 0 {
+		t.Fatalf("page for no match:\n%s", none)
+	}
+	if links := help.Links(none); len(links) != 1 || links[0].Target != help.Index {
+		t.Fatalf("page for no match links %+v, want the index", links)
 	}
 }

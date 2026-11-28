@@ -28,7 +28,8 @@ a dialog are in that window's own key bar, not in the menus.
   Cluster overview, History back, forward and list, Message log, Help.
   The message log keeps the last 200 messages of the bottom line,
   newest first and whole.
-- Options: Panel width, Left and Right panel options, Menu bar visible.
+- Options: Panel width, Left and Right panel options, Menu bar visible,
+  Configuration file... (see [Configuration file](config-file.md)).
 
 An entry is gray when its action cannot run where the cursor is: the
 list entries outside a list, the entry of a function key that is gray

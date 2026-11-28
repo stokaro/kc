@@ -26,6 +26,8 @@ const (
 	History            ID = "history"
 	MenuBar            ID = "menu-bar"
 	TerminalSetup      ID = "terminal-setup"
+	Keys               ID = "keys"
+	ConfigFile         ID = "config-file"
 	ReadOnly           ID = "read-only"
 	Shell              ID = "shell"
 

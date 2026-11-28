@@ -1,6 +1,6 @@
 # Key bindings
 
-The keys of the panels and viewers. `F1` in kc opens the help page of what has focus, and every dialog lists its own keys.
+The keys of the panels and viewers. `F1` in kc opens the help page of what has focus, and every dialog lists its own keys. The help page [Keys](../internal/help/topics/keys.md) lists the keys of the panels; it is generated from kc's own key tables. `F7` in the help searches every page.
 
 | Key        | Action                                                                          |
 |------------|---------------------------------------------------------------------------------|

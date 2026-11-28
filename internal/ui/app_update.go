@@ -642,6 +642,8 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		return a, nil
 	case localEditFinishedMsg:
 		return a, a.handleLocalEditFinished(msg)
+	case configFileMessage:
+		return a, a.handleConfigFileMessage(msg)
 	case kubectlEditFinishedMsg:
 		return a, a.handleKubectlEditFinished(msg)
 	case viewNameMsg:
@@ -1282,6 +1284,10 @@ func passesModal(msg tea.Msg) bool {
 		return true
 	case configSavedMsg:
 		// C-s keeps the options dialog open; its result must still show.
+		return true
+	case configFileMessage:
+		// The editor and the check after it run after the configuration
+		// file dialog closed; another dialog may be open by then.
 		return true
 	case BusyShowMsg, BusyTickMsg, BusyHideMsg, busyDoneMsg:
 		// The spinner and the result of withBusy work belong to the app.

@@ -202,6 +202,7 @@ func (a *App) optionsMenuItems() []menubar.Item {
 		}},
 		menubar.Separator(),
 		{Label: "&Menu bar visible", Checked: a.menuBarVisible(), Run: a.toggleMenuBarVisible},
+		{Label: "&Configuration file...", Run: a.showConfigFile},
 	}
 }
 

@@ -60,6 +60,7 @@ type Store struct {
 
 	mu      sync.Mutex // serializes Update's read, change and write
 	loadErr error
+	found   bool
 }
 
 // NewStore returns a Store for the file at path. The file need not exist.
@@ -67,6 +68,14 @@ func NewStore(path string) *Store { return &Store{path: path} }
 
 // Path returns the configuration file path.
 func (s *Store) Path() string { return s.path }
+
+// Found reports whether the last Load found the file. A file that exists
+// but does not load counts as found.
+func (s *Store) Found() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.found
+}
 
 // LoadErr returns the error of the last Load, or nil when it succeeded or the
 // file did not exist.
@@ -90,12 +99,13 @@ func (s *Store) LoadErr() error {
 func (s *Store) Load() (*Config, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cfg, _, err := s.read()
+	file, err := s.read()
 	s.loadErr = err
+	s.found = file.found
 	if err != nil {
-		return failClosed(cfg, err), err
+		return failClosed(file.cfg, err), err
 	}
-	return cfg, nil
+	return file.cfg, nil
 }
 
 // failClosed returns cfg, or the defaults when nothing loaded, with every
@@ -118,13 +128,14 @@ func failClosed(cfg *Config, err error) *Config {
 func (s *Store) Update(change func(*Config)) (*Config, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cfg, raw, err := s.read()
+	file, err := s.read()
 	if err != nil {
 		return nil, err
 	}
+	cfg := file.cfg
 	change(cfg)
 	normalizeForSave(cfg)
-	data, err := marshalOver(raw, cfg)
+	data, err := marshalOver(file.raw, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("encoding %s: %w", s.path, err)
 	}
@@ -134,29 +145,38 @@ func (s *Store) Update(change func(*Config)) (*Config, error) {
 	return cfg, nil
 }
 
+// storedFile is what read made of the file.
+type storedFile struct {
+	cfg   *Config        // normalized; nil when nothing loaded
+	raw   map[string]any // the file as read, with keys kc does not know
+	found bool           // the file exists
+}
+
 // read parses the file into a normalized Config and into a generic map that
-// keeps keys kc does not know. A missing file is not an error. When a
-// section does not load, read returns the sections that did together with
-// the *LoadError; when nothing loads, the Config is nil.
-func (s *Store) read() (*Config, map[string]any, error) {
+// keeps keys kc does not know, and reports whether the file exists. A
+// missing file is not an error. When a section does not load, read returns
+// the sections that did together with the *LoadError; when nothing loads,
+// the Config is nil.
+func (s *Store) read() (storedFile, error) {
 	if s.path == "" {
-		return nil, nil, &LoadError{Path: "~/.kc/config.yaml", Err: errors.New("the configuration path is unknown")}
+		return storedFile{}, &LoadError{Path: "~/.kc/config.yaml", Err: errors.New("the configuration path is unknown")}
 	}
 	data, err := os.ReadFile(s.path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return Default(), nil, nil
+		return storedFile{cfg: Default()}, nil
 	}
 	if err != nil {
-		return nil, nil, &LoadError{Path: s.path, Err: err}
+		return storedFile{found: true}, &LoadError{Path: s.path, Err: err}
 	}
 	f, err := decodeFile(data)
 	if err != nil {
-		return nil, nil, &LoadError{Path: s.path, Err: err}
+		return storedFile{found: true}, &LoadError{Path: s.path, Err: err}
 	}
+	file := storedFile{cfg: f.cfg, raw: f.raw, found: true}
 	if len(f.problems) > 0 {
-		return f.cfg, f.raw, loadError(s.path, f.problems)
+		return file, loadError(s.path, f.problems)
 	}
-	return f.cfg, f.raw, nil
+	return file, nil
 }
 
 // marshalOver encodes cfg on top of raw, the file as it was read, so keys kc
