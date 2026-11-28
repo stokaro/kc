@@ -245,6 +245,8 @@ type App struct {
 	toastText   string
 	toastInfo   bool
 	toastUntil  time.Time
+	// messages are the toasts the message log keeps, oldest first.
+	messages []loggedMessage
 	// Logger that emits toasts on errors with rate limiting
 	toastLogger *ToastLogger
 

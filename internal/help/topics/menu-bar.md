@@ -21,7 +21,9 @@ one.
 - Command: the User menu (`F2`), Context for both panels..., Swap
   panels, Switch panels on/off,
   Copy command, the compare commands, Investigation window, Hotlist,
-  History back, forward and list, Help.
+  History back, forward and list, Message log, Help. The message log
+  keeps the last 200 messages of the bottom line, newest first and
+  whole.
 - Options: Panel width, Left and Right panel options, Menu bar visible.
 
 Entries that do not apply to the current selection are gray. The left
