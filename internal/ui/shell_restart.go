@@ -9,8 +9,11 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/creack/pty"
+	"github.com/go-logr/logr"
 	bubbleterm "github.com/taigrr/bubbleterm"
 	"github.com/taigrr/bubbleterm/emulator"
+
+	"github.com/stokaro/kc/internal/shellhook"
 )
 
 // The embedded shell does not end kc (#375, docs/adr/0375-keep-kc-when-its-
@@ -140,7 +143,39 @@ func (t *Terminal) startShell() tea.Cmd {
 		model.Blur()
 	}
 	t.terminal, t.pty, t.watch = model, ptmx, watch
-	return tea.Batch(model.Init(), runShell(gen, model.GetEmulator(), cmd, tty, watch), watch.wait())
+	hook := shellHook{on: t.integration, log: t.log}
+	return tea.Batch(model.Init(), runShell(gen, model.GetEmulator(), cmd, tty, watch, hook), watch.wait())
+}
+
+// shellHook adds kc's status hook to the start of a shell when on
+// (terminal.shellIntegration, docs/adr/0383-shell-integration-hook.md).
+// runShell applies it off the update loop, as it may write the hook's
+// startup file.
+type shellHook struct {
+	on  bool
+	log logr.Logger
+}
+
+// apply changes cmd so that the shell sends OSC 133 marks with the exit
+// status of its commands. A shell kc does not know, and a hook kc cannot
+// write, leave the start as it was.
+func (h shellHook) apply(cmd *exec.Cmd) {
+	if !h.on {
+		return
+	}
+	root, err := shellhook.DefaultRoot()
+	shell := shellhook.Unknown
+	if err == nil {
+		shell, err = shellhook.Prepare(cmd, root)
+	}
+	switch {
+	case err != nil:
+		h.log.Error(err, "shell integration failed; starting the shell without it", "shell", string(shell))
+	case shell == shellhook.Unknown:
+		h.log.Info("shell integration: unknown shell, starting it unchanged", "command", cmd.Path)
+	default:
+		h.log.Info("shell integration", "shell", string(shell), "args", cmd.Args[1:])
+	}
 }
 
 // ptySize is the window size kc gives the shell's pty, with the cell size
@@ -151,14 +186,16 @@ func ptySize(cols, rows int) *pty.Winsize {
 	return &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows), X: uint16(cols * 8), Y: uint16(rows * 16)}
 }
 
-// runShell starts cmd on the pty whose terminal side is tty and reports
-// the shell's end. The shell leads a new session with tty as its
-// controlling terminal. kc keeps no copy of tty, so the emulator's read
-// loop sees the end of the pty when the shell and its children are gone.
+// runShell starts cmd on the pty whose terminal side is tty, with kc's
+// status hook when hook is on, and reports the shell's end. The shell
+// leads a new session with tty as its controlling terminal. kc keeps no
+// copy of tty, so the emulator's read loop sees the end of the pty when
+// the shell and its children are gone.
 // The goroutine of the command ends with the shell, or when kc closes the
 // emulator.
-func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, tty *os.File, watch *shellWatch) tea.Cmd {
+func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, tty *os.File, watch *shellWatch, hook shellHook) tea.Cmd {
 	return func() tea.Msg {
+		hook.apply(cmd)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
 		if cmd.SysProcAttr == nil {
 			cmd.SysProcAttr = &syscall.SysProcAttr{}

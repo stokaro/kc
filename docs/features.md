@@ -79,7 +79,7 @@ entries:
 
 ### Command status on the shell line
 
-While a command runs in the shell, the line above the shell line shows `running: kubectl get pods -w · C-o view · C-c stop`. When it ends, a notice shows its last line of output, with the exit status when the shell sends OSC 133 marks (fish 4 does): `exit 1 · error: … · C-o shows all`. See [Shell, terminal and attach](../internal/help/topics/shell.md).
+While a command runs in the shell, the line above the shell line shows `running: kubectl get pods -w · C-o view · C-c stop`. When it ends, a notice shows its last line of output, with the exit status: `exit 1 · error: … · C-o shows all`. The status comes from OSC 133 marks, which fish 4 sends by itself; for bash, zsh, sh, dash, ash and fish 3 kc adds a small hook when it starts the shell (`terminal.shellIntegration: false` turns it off). See [Shell, terminal and attach](../internal/help/topics/shell.md).
 
 ## Node Shell
 

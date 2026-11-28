@@ -38,6 +38,10 @@ type Terminal struct {
 	shell shellLife
 	// blurred keeps Blur over a restart: a new emulator starts focused.
 	blurred bool
+	// integration adds kc's status hook to the start of each shell, so
+	// that bash, zsh, sh and fish 3 report the exit status of commands
+	// (terminal.shellIntegration). The app sets it from the configuration.
+	integration bool
 	// Whether the PTY app has enabled mouse tracking (ESC[?1000h/1002h/1003h/1006h/1015h)
 	ptyWantsMouse bool
 	log           logr.Logger
@@ -85,6 +89,10 @@ func (t *Terminal) shellCommand() (*exec.Cmd, string) {
 
 // SetEnv overrides the environment used when spawning the PTY shell.
 func (t *Terminal) SetEnv(env []string) { t.env = append([]string(nil), env...) }
+
+// SetShellIntegration turns kc's status hook on or off for the shells
+// started from now on.
+func (t *Terminal) SetShellIntegration(on bool) { t.integration = on }
 
 // Update handles messages and updates the terminal state
 func (t *Terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

@@ -105,6 +105,12 @@ terminal:
   # kubeconfig kc loaded for the context (with $KUBECONFIG, all its files
   # merged).
   mode: overlay
+  # Add kc's status hook to the start of bash, zsh, sh, dash, ash and
+  # fish 3, so that the shell line shows the exit status of each command
+  # (fish 4 sends it by itself). The hook reads your startup files first and
+  # only sends an OSC 133 mark before each prompt; false starts the shell
+  # unchanged.
+  shellIntegration: true
 
 nodeShell:
   # Off by default. "Start a node shell..." inside a node creates a
