@@ -102,6 +102,12 @@ type functionKey struct {
 // in two columns (" 1" .. "10").
 func panelFunctionKeys(state functionBarState) []functionKey {
 	caps := state.Capabilities
+	// F7 creates a namespace only in /namespaces; elsewhere its slot is
+	// empty, as F6's is.
+	namespace := ""
+	if caps.OffersCreateNS {
+		namespace = "Namespace"
+	}
 	keys := []functionKey{
 		{functionKeyHelp, " 1", "Help", caps.HasHelp},
 		{functionKeyCommands, " 2", "Menu", caps.HasContextMenu},
@@ -109,7 +115,7 @@ func panelFunctionKeys(state functionBarState) []functionKey {
 		{functionKeyEdit, " 4", "Edit", caps.CanEdit},
 		{functionKeyCopy, " 5", "Copy", caps.CanCopy},
 		{functionKeyRenameMove, " 6", "", false},
-		{functionKeyNamespace, " 7", "Namespace", caps.CanCreateNS},
+		{functionKeyNamespace, " 7", namespace, caps.CanCreateNS},
 		{functionKeyDelete, " 8", "Delete", caps.CanDelete},
 		{functionKeyPullDown, " 9", "PullDn", true},
 		{functionKeyQuit, "10", "Quit", true},
@@ -185,7 +191,7 @@ func renderFunctionKeySlotsAt(keys []functionKey, starts []int) string {
 
 func (f *functionBar) signature(state functionBarState) string {
 	c := state.Capabilities
-	return fmt.Sprintf("w=%d prefix=%s toast=%t tt=%s term=%t panel=%d cmd=%t mode=%d interactive=%t termInput=%t caps=%t-%t-%t-%t-%t-%t-%t-%t",
+	return fmt.Sprintf("w=%d prefix=%s toast=%t tt=%s term=%t panel=%d cmd=%t mode=%d interactive=%t termInput=%t caps=%t-%t-%t-%t-%t-%t-%t-%t-%t",
 		state.Width,
 		state.Prefix,
 		state.ToastActive,
@@ -196,7 +202,7 @@ func (f *functionBar) signature(state functionBarState) string {
 		state.PanelMode,
 		state.PanelInteractive,
 		state.TerminalHasInput,
-		c.CanView, c.CanCopy, c.CanEdit, c.CanDelete, c.CanCreateNS, c.HasOptions, c.HasContextMenu, c.HasHelp)
+		c.CanView, c.CanCopy, c.CanEdit, c.CanDelete, c.CanCreateNS, c.OffersCreateNS, c.HasOptions, c.HasContextMenu, c.HasHelp)
 }
 
 func (f *functionBar) Invalidate() {

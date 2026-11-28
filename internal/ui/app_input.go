@@ -94,6 +94,9 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 	if d, ok := altDigit(press); ok {
 		return a, a.functionKeyDigit(d)
 	}
+	if cmd, ok := a.logsPanelViewerKey(press); ok {
+		return a, cmd
+	}
 	// Handle global shortcuts first
 	switch press.String() {
 	case "alt+f1":
@@ -448,7 +451,8 @@ func (a *App) functionKeyDigit(digit string) tea.Cmd {
 		}
 		return nil
 	case "6":
-		return a.renameMoveItem()
+		// F6 has no action; its slot in the function key bar is empty.
+		return nil
 	case "9":
 		a.openMenuBar(-1)
 		return nil
@@ -458,7 +462,8 @@ func (a *App) functionKeyDigit(digit string) tea.Cmd {
 
 // functionKeyPanelAction runs F2 to F5, F7 and F8 on the active panel when
 // its capabilities allow the action. Read-only mode lets F4, F7 and F8
-// through, so the panel says why it refuses.
+// through where the panel has the action, so the panel says why it
+// refuses.
 func (a *App) functionKeyPanelAction(digit string) tea.Cmd {
 	panel := a.activePanelRef()
 	if panel == nil {
@@ -478,7 +483,7 @@ func (a *App) functionKeyPanelAction(digit string) tea.Cmd {
 	case "5":
 		action, allowed = PanelActionCopy, caps.CanCopy
 	case "7":
-		action, allowed = PanelActionCreateNamespace, caps.CanCreateNS || readOnly
+		action, allowed = PanelActionCreateNamespace, caps.CanCreateNS || readOnly && caps.OffersCreateNS
 	case "8":
 		action, allowed = PanelActionDelete, caps.CanDelete || readOnly
 	}

@@ -384,8 +384,6 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 		return invoke(PanelActionEdit)
 	case functionKeyCopy:
 		return invoke(PanelActionCopy)
-	case functionKeyRenameMove:
-		return a.renameMoveItem()
 	case functionKeyNamespace:
 		return invoke(PanelActionCreateNamespace)
 	case functionKeyDelete:

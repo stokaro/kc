@@ -54,14 +54,42 @@ type PanelEnvironmentSupplier func() PanelEnvironment
 
 // PanelCapabilities describes which actions are currently enabled.
 type PanelCapabilities struct {
-	CanView        bool
-	CanCopy        bool
-	CanEdit        bool
-	CanDelete      bool
-	CanCreateNS    bool
+	CanView     bool
+	CanCopy     bool
+	CanEdit     bool
+	CanDelete   bool
+	CanCreateNS bool
+	// OffersCreateNS is set where F7 creates a namespace (/namespaces),
+	// also when RBAC or read-only mode refuse it: the function key bar
+	// labels F7 only there.
+	OffersCreateNS bool
 	HasOptions     bool
 	HasContextMenu bool
 	HasHelp        bool
+}
+
+// allows reports whether c enables action.
+func (c PanelCapabilities) allows(action PanelAction) bool {
+	switch action {
+	case PanelActionHelp:
+		return c.HasHelp
+	case PanelActionOptions:
+		return c.HasOptions
+	case PanelActionView:
+		return c.CanView
+	case PanelActionCopy:
+		return c.CanCopy
+	case PanelActionEdit:
+		return c.CanEdit
+	case PanelActionCreateNamespace:
+		return c.CanCreateNS
+	case PanelActionDelete:
+		return c.CanDelete
+	case PanelActionMenu:
+		return c.HasContextMenu
+	default:
+		return false
+	}
 }
 
 // SetActionHandlers installs the action handler map for the panel.
@@ -151,12 +179,45 @@ func (p *Panel) Capabilities(ctx context.Context) PanelCapabilities {
 		caps.CanDelete = markedDeleteEnabled(env, marked)
 	}
 	// Namespace creation depends on both environment and location.
-	if env.AllowCreateNamespaces && env.permits(access.CreateNamespaceChecks()...) {
-		if strings.EqualFold(strings.TrimSpace(p.GetCurrentPath()), "/namespaces") {
-			caps.CanCreateNS = true
-		}
+	if namespacesPath(p.GetCurrentPath()) {
+		caps.OffersCreateNS = true
+		caps.CanCreateNS = env.AllowCreateNamespaces && env.permits(access.CreateNamespaceChecks()...)
 	}
 	return caps
+}
+
+// namespacesPath reports whether path is /namespaces, the list F7 adds to.
+func namespacesPath(path string) bool {
+	return strings.EqualFold(strings.TrimSpace(path), "/namespaces")
+}
+
+// modeCapabilities narrows caps to what the panel's mode offers, as the
+// function key bar shows it. In a Logs panel F3 shows its session full
+// screen.
+func (p *Panel) modeCapabilities(caps PanelCapabilities) PanelCapabilities {
+	caps = maskCapabilitiesForMode(p.Mode(), p.HasCommandFocus(), caps)
+	if p.Mode() == PanelModeLogs {
+		w := p.logsWidget()
+		caps.CanView = w != nil && w.HasSession()
+	}
+	return caps
+}
+
+// offers reports whether the panel's mode and location have action at
+// all, whatever the row, RBAC and read-only mode say. Describe, Manifest,
+// Logs and Info act on no row of their own, and F7 creates a namespace
+// only in /namespaces. A key whose action is not offered does nothing,
+// also in read-only mode, where a refusal would claim the key could work
+// there (ADR 0384, ADR 0387).
+func (p *Panel) offers(action PanelAction) bool {
+	all := PanelCapabilities{
+		CanView: true, CanCopy: true, CanEdit: true, CanDelete: true, CanCreateNS: true,
+		HasOptions: true, HasContextMenu: true, HasHelp: true,
+	}
+	if !p.modeCapabilities(all).allows(action) {
+		return false
+	}
+	return action != PanelActionCreateNamespace || namespacesPath(p.GetCurrentPath())
 }
 
 // markedDeleteEnabled reports whether F8 is enabled with the marked rows:
@@ -203,27 +264,7 @@ func isViewableItem(item models.Item) bool {
 
 // actionAllowed evaluates whether the action is currently available.
 func (p *Panel) actionAllowed(ctx context.Context, action PanelAction) bool {
-	caps := p.Capabilities(ctx)
-	switch action {
-	case PanelActionHelp:
-		return caps.HasHelp
-	case PanelActionOptions:
-		return caps.HasOptions
-	case PanelActionView:
-		return caps.CanView
-	case PanelActionCopy:
-		return caps.CanCopy
-	case PanelActionEdit:
-		return caps.CanEdit
-	case PanelActionCreateNamespace:
-		return caps.CanCreateNS
-	case PanelActionDelete:
-		return caps.CanDelete
-	case PanelActionMenu:
-		return caps.HasContextMenu
-	default:
-		return false
-	}
+	return p.modeCapabilities(p.Capabilities(ctx)).allows(action)
 }
 
 // modeDropsKey reports whether the panel's mode drops msg before its
@@ -238,9 +279,7 @@ func (p *Panel) modeDropsKey(msg tea.Msg) bool {
 
 func (p *Panel) invokeActionIfAllowed(ctx context.Context, action PanelAction) tea.Cmd {
 	action = p.modeAction(action)
-	if action == PanelActionCreateNamespace && followerMode(p.mode) {
-		// F7 does nothing in Describe, Manifest, Logs and Info, also
-		// when read-only mode lets Esc 7 through to refuse (ADR 0384).
+	if !p.offers(action) {
 		return nil
 	}
 	if !p.actionAllowed(ctx, action) {

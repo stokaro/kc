@@ -29,13 +29,12 @@ type Widget struct {
 	selected int
 	scroll   int
 
-	tableViewEnabled bool
-	tableMode        table.GridMode
-	columnsMode      string
-	objOrder         string
-	groupNamespaces  bool
-	resShowNonEmpty  bool
-	resOrder         string
+	tableMode       table.GridMode
+	columnsMode     string
+	objOrder        string
+	groupNamespaces bool
+	resShowNonEmpty bool
+	resOrder        string
 
 	useFolder     bool
 	folder        models.Folder
@@ -90,15 +89,14 @@ func displayNameFromItem(it models.Item) string {
 // New creates a list widget with the provided dependencies.
 func New(deps panelcontent.WidgetDeps) *Widget {
 	return &Widget{
-		deps:             deps,
-		items:            make([]Item, 0),
-		tableViewEnabled: true,
-		tableMode:        table.ModeScroll,
-		columnsMode:      "normal",
-		objOrder:         "name",
-		groupNamespaces:  true,
-		resOrder:         "favorites",
-		positionMemory:   make(map[string]PositionInfo),
+		deps:            deps,
+		items:           make([]Item, 0),
+		tableMode:       table.ModeScroll,
+		columnsMode:     "normal",
+		objOrder:        "name",
+		groupNamespaces: true,
+		resOrder:        "favorites",
+		positionMemory:  make(map[string]PositionInfo),
 	}
 }
 
@@ -851,9 +849,6 @@ func (w *Widget) handleKey(ctx context.Context, m tea.KeyMsg) (tea.Cmd, bool) {
 		w.toggleSelection()
 	case "ctrl+a":
 		w.selectAll(ctx)
-	case "ctrl+v":
-		w.tableViewEnabled = !w.tableViewEnabled
-		w.refresh()
 	case "ctrl+w":
 		return w.ToggleColumnsMode(ctx), true
 	case "*":
@@ -1133,10 +1128,6 @@ func (w *Widget) enterItem(ctx context.Context) tea.Cmd {
 	}
 	w.folderHandler(false, id, next)
 	return nil
-}
-
-func (w *Widget) refresh() {
-	w.ClearPositionMemory()
 }
 
 // Namespace reports the active namespace when the backing folder exposes one.
