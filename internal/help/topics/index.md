@@ -27,10 +27,15 @@ dialog or view opens its page; this index lists them all. See
 - [Resource visibility](resource-visibility.md)
 - [Hotlist and saved views](hotlist.md)
 - [Panel history](history.md)
-- [Menu bar](menu-bar.md)
-- [Terminal setup](terminal-setup.md)
 - [Row filter](row-filter.md)
 - [Shell, terminal and attach](shell.md)
+
+## Keys and settings
+
+- [Keys](keys.md)
+- [Menu bar](menu-bar.md)
+- [Terminal setup](terminal-setup.md)
+- [Configuration file](config-file.md)
 
 ## Special folders
 

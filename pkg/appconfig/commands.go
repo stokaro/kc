@@ -90,31 +90,33 @@ const commandChordPrefix = "C-x"
 // in the notation ParseHotkey returns. Each M-<letter> also has an Esc
 // <letter> fallback, so a user key must not take the letter either.
 // builtin_hotkeys_test.go derives the keys from internal/ui and fails when
-// this list misses one or names one kc no longer handles.
+// this list misses one or names one kc no longer handles. The text says
+// what the key does: the error for a custom hotkey on it quotes it, and
+// the Keys help page (internal/help) lists it.
 var builtinHotkeys = map[string]string{
 	"M-a":     "copy all in the viewer",
-	"M-A":     "copy original log records",
+	"M-A":     "copy the original log records in the logs viewer",
 	"M-b":     "used-by objects",
-	"M-c":     "copy command",
+	"M-c":     "copy the kubectl command",
 	"M-d":     "required objects; the fields of a log line in the viewer",
 	"M-e":     "explain fields",
 	"M-f":     "row filter",
-	"M-g":     "log filter",
+	"M-g":     "the filter of the logs viewer",
 	"M-H":     "history list",
-	"M-i":     "open the overview",
+	"M-i":     "the cluster overview",
 	"M-j":     "owners",
 	"M-k":     "access view",
 	"M-l":     "local directory panel",
 	"M-m":     "show one source of a merged log alone in the viewer",
 	"M-n":     "node actions",
-	"M-o":     "sort by column",
+	"M-o":     "sort by the next column",
 	"M-p":     "port forward",
 	"M-r":     "reverse sort",
-	"M-s":     "quick search",
+	"M-s":     "quick search; the sources of a merged logs viewer",
 	"M-t":     "attach to a container",
 	"M-u":     "history forward",
-	"M-v":     "raw or formatted logs",
-	"M-w":     "cycle panel width",
+	"M-v":     "raw or formatted lines in the logs viewer",
+	"M-w":     "the width of the active panel",
 	"M-x":     "shell in a container",
 	"M-y":     "history back",
 	"M-z":     "undo the last log field action in the viewer",

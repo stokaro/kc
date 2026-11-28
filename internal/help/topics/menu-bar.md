@@ -27,7 +27,8 @@ way to reach an action where the terminal does not send the key (see
   Cluster overview, History back, forward and list, Message log, Help.
   The message log keeps the last 200 messages of the bottom line,
   newest first and whole.
-- Options: Panel width, Left and Right panel options, Menu bar visible.
+- Options: Panel width, Left and Right panel options, Menu bar visible,
+  Configuration file... (see [Configuration file](config-file.md)).
 
 Entries that do not apply to the current selection are gray. The left
 and right menus act on their own panel; File acts on the active one.

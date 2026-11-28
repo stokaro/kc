@@ -13,6 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/help"
+	"github.com/stokaro/kc/internal/ui/dialog"
 	uistyles "github.com/stokaro/kc/internal/ui/styles"
 )
 
@@ -49,34 +50,40 @@ type helpLink struct {
 	spans  []helpSpan
 }
 
-// helpPlace is a page in the Prev history, with where the reader was.
+// helpPlace is a page in the Prev history, with where the reader was. md
+// holds a page that has no file, such as search results.
 type helpPlace struct {
 	page   help.ID
+	md     string
 	scroll int
 	focus  int
 }
 
 // HelpViewer shows the help pages in a window. Tab moves between links,
-// Enter follows one, F3 goes back, F2 opens the index and F1 the page
-// about the help itself.
+// Enter follows one, F3 goes back, F2 opens the index, F1 the page about
+// the help itself and F7 searches every page.
 type HelpViewer struct {
-	page   help.ID
-	back   []helpPlace
-	md     string
-	lines  []string
-	links  []helpLink
-	focus  int // index into links, -1 for none
-	width  int // the content area inside the frame
-	height int
-	scroll int
-	wrap   int // the text width lines were rendered for
+	page help.ID
+	back []helpPlace
+	md   string
+	// query is the input line F7 opens on the last row of the window,
+	// while searching is true. It keeps the last text, selected.
+	query     dialog.Field
+	searching bool
+	lines     []string
+	links     []helpLink
+	focus     int // index into links, -1 for none
+	width     int // the content area inside the frame
+	height    int
+	scroll    int
+	wrap      int // the text width lines were rendered for
 	// close hides the window; F10 calls it (Esc is the modal's).
 	close func() tea.Cmd
 }
 
 // NewHelpViewer returns a viewer showing page.
 func NewHelpViewer(page help.ID) *HelpViewer {
-	v := &HelpViewer{focus: -1}
+	v := &HelpViewer{focus: -1, query: dialog.NewInput(dialog.Normal(), "")}
 	v.show(page)
 	return v
 }
@@ -95,16 +102,27 @@ func (v *HelpViewer) Open(page help.ID) {
 	if page == v.page {
 		return
 	}
-	if v.page != "" {
-		v.back = append(v.back, helpPlace{page: v.page, scroll: v.scroll, focus: v.focus})
-	}
+	v.remember()
 	v.show(page)
+}
+
+// remember puts the page shown on the Prev history.
+func (v *HelpViewer) remember() {
+	if v.page == "" {
+		return
+	}
+	place := helpPlace{page: v.page, scroll: v.scroll, focus: v.focus}
+	if _, ok := help.Lookup(v.page); !ok {
+		place.md = v.md
+	}
+	v.back = append(v.back, place)
 }
 
 // Reset shows page with an empty history, as on a fresh F1.
 func (v *HelpViewer) Reset(page help.ID) {
 	v.back = nil
 	v.page = ""
+	v.searching = false
 	v.show(page)
 }
 
@@ -114,8 +132,13 @@ func (v *HelpViewer) show(page help.ID) {
 		topic, _ = help.Lookup(help.Index)
 		page = help.Index
 	}
+	v.showMarkdown(page, topic.Markdown)
+}
+
+// showMarkdown shows md as the page named page.
+func (v *HelpViewer) showMarkdown(page help.ID, md string) {
 	v.page = page
-	v.md = topic.Markdown
+	v.md = md
 	v.scroll = 0
 	v.wrap = 0
 	v.render()
@@ -132,7 +155,11 @@ func (v *HelpViewer) Back() bool {
 	}
 	prev := v.back[len(v.back)-1]
 	v.back = v.back[:len(v.back)-1]
-	v.show(prev.page)
+	if prev.md != "" {
+		v.showMarkdown(prev.page, prev.md)
+	} else {
+		v.show(prev.page)
+	}
 	v.scroll = prev.scroll
 	v.focus = min(prev.focus, len(v.links)-1)
 	v.clampScroll()
@@ -284,15 +311,88 @@ func collectHelpLinks(raw []string, md string) ([]string, []helpLink) {
 }
 
 func (v *HelpViewer) clampScroll() {
-	maxScroll := max(len(v.lines)-max(1, v.height), 0)
+	maxScroll := max(len(v.lines)-max(1, v.textHeight()), 0)
 	v.scroll = clampInt(v.scroll, 0, maxScroll)
+}
+
+// textHeight is the number of rows the page has: the last row shows the
+// search text while it is typed.
+func (v *HelpViewer) textHeight() int {
+	if v.searching {
+		return max(0, v.height-1)
+	}
+	return v.height
+}
+
+// HandleModalEscape ends a search instead of closing the window.
+func (v *HelpViewer) HandleModalEscape(tea.KeyMsg) (bool, tea.Cmd) {
+	if !v.searching {
+		return false, nil
+	}
+	v.endSearch()
+	return true, nil
+}
+
+// searchLabel is drawn before the search input line.
+const searchLabel = " Search: "
+
+// startSearch opens the search line with the last text selected, so a
+// typed key replaces it and a cursor key keeps it for editing.
+func (v *HelpViewer) startSearch() tea.Cmd {
+	v.searching = true
+	v.query.SetValue(v.query.Value())
+	v.clampScroll()
+	return v.query.Focus()
+}
+
+func (v *HelpViewer) endSearch() {
+	v.searching = false
+	v.query.Blur()
+	v.clampScroll()
+}
+
+// searchKey handles a key or a paste while the search line is open: Enter
+// shows the pages that hold the text, Esc (HandleModalEscape), C-c or C-g
+// ends the search, F10 still closes the window, and the input line takes
+// the rest.
+func (v *HelpViewer) searchKey(msg tea.Msg) tea.Cmd {
+	if key, ok := msg.(tea.KeyMsg); ok {
+		switch key.String() {
+		case "enter":
+			v.endSearch()
+			if q := strings.TrimSpace(v.query.Value()); q != "" {
+				v.remember()
+				v.showMarkdown(help.SearchID, help.SearchPage(q))
+			}
+			return nil
+		case "ctrl+c", "ctrl+g":
+			v.endSearch()
+			return nil
+		case "f10":
+			v.endSearch()
+			if v.close != nil {
+				return v.close()
+			}
+			return nil
+		}
+	}
+	var cmd tea.Cmd
+	v.query, cmd = v.query.Update(msg)
+	return cmd
 }
 
 // Update handles the keys and the mouse.
 func (v *HelpViewer) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
 	case tea.KeyMsg:
+		if v.searching {
+			return v, v.searchKey(m)
+		}
 		return v, v.handleKey(m.String())
+	case tea.PasteMsg:
+		if v.searching {
+			return v, v.searchKey(m)
+		}
 	case tea.MouseWheelMsg:
 		switch m.Mouse().Button {
 		case tea.MouseWheelUp:
@@ -339,6 +439,8 @@ func (v *HelpViewer) handleKey(key string) tea.Cmd {
 		v.Open(help.Index)
 	case "f1":
 		v.Open(help.Help)
+	case "f7", "/":
+		return v.startSearch()
 	case "f10", "q":
 		if v.close != nil {
 			return v.close()
@@ -375,7 +477,7 @@ func (v *HelpViewer) moveFocus(delta int) {
 	line := first[0].line
 	if line < v.scroll {
 		v.scroll = line
-	} else if h := max(1, v.height); line >= v.scroll+h {
+	} else if h := max(1, v.textHeight()); line >= v.scroll+h {
 		v.scroll = line - h + 1
 	}
 	v.clampScroll()
@@ -404,7 +506,7 @@ func (v *HelpViewer) firstVisibleLink(delta int) int {
 }
 
 func (v *HelpViewer) linkVisible(i int) bool {
-	h := v.height
+	h := v.textHeight()
 	if h <= 0 {
 		return true
 	}
@@ -428,7 +530,7 @@ func (v *HelpViewer) linkAt(x, y int) int {
 	return -1
 }
 
-func (v *HelpViewer) pageSize() int { return max(1, v.height-1) }
+func (v *HelpViewer) pageSize() int { return max(1, v.textHeight()-1) }
 
 func (v *HelpViewer) scrollBy(delta int) {
 	v.scroll += delta
@@ -444,7 +546,7 @@ func (v *HelpViewer) View() tea.View {
 	pad := strings.Repeat(" ", helpPadX)
 	right := max(0, v.width-wrap-helpPadX)
 	buf := make([]string, v.height)
-	for i := range v.height {
+	for i := range v.textHeight() {
 		n := v.scroll + i
 		line := ""
 		if n < len(v.lines) {
@@ -452,7 +554,19 @@ func (v *HelpViewer) View() tea.View {
 		}
 		buf[i] = wrapWithModalColors(pad + padTo(line, wrap) + strings.Repeat(" ", right))
 	}
-	return tea.NewView(strings.Join(buf, "\n"))
+	var cursor *tea.Cursor
+	if v.searching {
+		label := ansi.StringWidth(searchLabel)
+		v.query.SetWidth(max(1, v.width-label-helpPadX-1))
+		line := wrapWithModalColors(searchLabel) + v.query.View()
+		buf[v.height-1] = line + wrapWithModalColors(strings.Repeat(" ", max(0, v.width-ansi.StringWidth(line))))
+		if c := v.query.Cursor(); c != nil {
+			cursor = tea.NewCursor(label+c.X, v.height-1)
+		}
+	}
+	view := tea.NewView(strings.Join(buf, "\n"))
+	view.Cursor = cursor
+	return view
 }
 
 // styleLinks paints the links on line n.
@@ -503,6 +617,7 @@ func (v *HelpViewer) FooterHints() []FooterHint {
 		{Key: "F1", Label: "Help", Enabled: v.page != help.Help},
 		{Key: "F2", Label: "Index", Enabled: v.page != help.Index},
 		{Key: "F3", Label: "Prev", Enabled: len(v.back) > 0},
+		{Key: "F7", Label: "Search", Enabled: !v.searching},
 		{Key: "F10", Label: "Quit", Enabled: true},
 	}
 }

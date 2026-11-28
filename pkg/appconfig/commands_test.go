@@ -100,9 +100,9 @@ func TestValidateCommandsRefusesLaterBuiltinKeys(t *testing.T) {
 	t.Parallel()
 	for key, what := range map[string]string{
 		"M-n": "node actions",
-		"M-v": "raw or formatted logs",
-		"M-g": "log filter",
-		"M-A": "copy original log records",
+		"M-v": "raw or formatted lines in the logs viewer",
+		"M-g": "the filter of the logs viewer",
+		"M-A": "copy the original log records in the logs viewer",
 	} {
 		t.Run(key, func(t *testing.T) {
 			t.Parallel()

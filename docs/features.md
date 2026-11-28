@@ -23,7 +23,7 @@ A summary of what kc does. The [F1 help pages](../internal/help/topics/index.md)
 
 ## Help
 
-`F1` opens the help page of what has focus: the dialog on top (for example the investigation window, `C-x w`), the mode of the active panel, or the special folder or row under the cursor. Elsewhere it opens the index. In the help window `Tab` selects a link, `Enter` follows it, `F3` goes back, `F2` opens the index and `F10` or `Esc` closes it, returning to the dialog as you left it.
+`F1` opens the help page of what has focus: the dialog on top (for example the investigation window, `C-x w`), the mode of the active panel, or the special folder or row under the cursor. Elsewhere it opens the index. In the help window `Tab` selects a link, `Enter` follows it, `F3` goes back, `F2` opens the index, `F7` searches every page and `F10` or `Esc` closes it, returning to the dialog as you left it. The [Keys](../internal/help/topics/keys.md) page lists every key of the panels; it is generated from kc's key tables. Options > Configuration file... shows where `~/.kc/config.yaml` is, whether it loaded, and opens it in your editor ([Configuration file](../internal/help/topics/config-file.md)).
 
 The pages are in [`internal/help/topics`](../internal/help/topics/index.md) and ship inside the binary. They are the reference for each feature; this page gives a summary and links to them.
 
