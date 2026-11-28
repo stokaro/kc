@@ -161,21 +161,7 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 		}
 
 	case "tab":
-		leftWidth, rightWidth := a.panelWidths()
-		if leftWidth <= 0 && rightWidth <= 0 {
-			return a, nil
-		}
-		if leftWidth <= 0 {
-			a.setActivePanel(1, "tab switch right-only")
-			return a, nil
-		}
-		if rightWidth <= 0 {
-			a.setActivePanel(0, "tab switch left-only")
-			return a, nil
-		}
-		// Switch between panels when both are visible
-		a.setActivePanel((a.activePanel+1)%2, "tab key toggle")
-		return a, nil
+		return a, a.switchPanels()
 
 	case "f10":
 		// F10 quits, after a question while sessions would stop; in the

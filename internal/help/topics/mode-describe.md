@@ -45,8 +45,9 @@ without opening a viewer for each one.
   appear with the next change of the object or when you select it again.
 - Describe sends the same API requests as kubectl, with a 10 second
   timeout per request.
-- The panel is read-only: `F3`, `F4`, `F5` and `F8` do nothing here. Use
-  the list in the other panel for those.
+- The panel is read-only: `F3`, `F4`, `F5`, `F7` and `F8` do nothing
+  here. Use the list in the other panel for those; `F3` there opens the
+  object in a viewer that searches (`F7`).
 
 ## See also
 

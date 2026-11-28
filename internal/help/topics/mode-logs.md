@@ -71,8 +71,9 @@ start of the window instead of its tail, and the header shows the window.
 - Tail, since and timestamps stay when the cursor moves to another pod.
   A chosen container and Previous are cleared, since another pod may
   not have them. "All containers" stays.
-- The log filter (`M-g`), the fields view (`M-d`) and the raw view
-  (`M-v`) are only in the full-screen logs viewer. Press `F3` in the
+- The log filter (`M-g`), the fields view (`M-d`), the raw view
+  (`M-v`) and search (`F7`) are only in the full-screen logs viewer;
+  `F7` does nothing in the panel. Press `F3` in the
   panel to expand its session, or `Enter` or `F3` on a `logs` row for a
   viewer with its own stream. The expanded viewer gets the lines as
   read, so `M-v` there shows them raw.

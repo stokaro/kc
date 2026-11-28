@@ -57,7 +57,11 @@ of running in the shell:
 - `cd -` returns to the place before the last jump; `cd` or `cd ~` goes
   to the root in the namespace kc started in.
 
-kc waits up to 10 seconds for each part of the path to appear. Only
+kc waits up to 10 seconds for each part of the path to appear. A `cd`
+that fails, such as `cd /namespaces/nope`, says why and leaves the
+panel where it was, scope and cursor included, as a shell's `cd` does.
+The marks stay too, unless the panel already showed a folder on the
+way. Only
 plain `cd` lines are taken over: after `Tab`, a cursor key, or with
 shell syntax such as `&&` or `$`, the line goes to the shell.
 `builtin cd` always reaches the shell.

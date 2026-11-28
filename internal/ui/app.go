@@ -925,16 +925,20 @@ func (a *App) resizePanelsForCurrentLayout() []tea.Cmd {
 
 var panelWidthCycle = panelWidthPercentOptions
 
+// panelWidthEven is the width M-w goes back to after 100%, and the one
+// Tab gives a panel it brings back: both panels at half the screen
+// (ADR 0384).
+const panelWidthEven = 50
+
+// nextPanelWidthPercent is the width M-w gives a panel of width current:
+// the next wider one, and after 100% the even split.
 func nextPanelWidthPercent(current int) int {
-	if len(panelWidthCycle) == 0 {
-		return current
-	}
 	for _, candidate := range panelWidthCycle {
 		if candidate > current {
 			return candidate
 		}
 	}
-	return panelWidthCycle[len(panelWidthCycle)-1]
+	return panelWidthEven
 }
 
 func (a *App) cyclePanelWidth(panelIdx int) []tea.Cmd {
@@ -992,17 +996,20 @@ func (a *App) syncPanelConfig(panel *Panel) {
 	cfg.Panel.Table.Mode = appconfig.TableMode(panel.TableMode())
 }
 
+// panelResourceOptions returns the resource view options of panel.
+func (a *App) panelResourceOptions(panel *Panel) (show bool, order appconfig.ResourcesViewOrder, favorites []string) {
+	show, orderStr := panel.ResourceViewOptions()
+	if cfg := a.ensurePanelConfig(panel); cfg != nil {
+		favorites = cfg.Resources.Favorites
+	}
+	return show, appconfig.ResourcesViewOrder(orderStr), favorites
+}
+
 func (a *App) applyResourceOptions(panel *Panel) {
 	if panel == nil {
 		return
 	}
-	show, orderStr := panel.ResourceViewOptions()
-	order := appconfig.ResourcesViewOrder(orderStr)
-	cfg := a.ensurePanelConfig(panel)
-	var favorites []string
-	if cfg != nil {
-		favorites = cfg.Resources.Favorites
-	}
+	show, order, favorites := a.panelResourceOptions(panel)
 	applyResourceOptionsToFolder(panel.Folder(), show, order, favorites)
 	if nav := a.navigatorForPanel(panel); nav != nil {
 		if cur := nav.Current(); cur != nil {
@@ -1489,7 +1496,7 @@ func (a *App) cyclePanelMode(idx int) tea.Cmd {
 	if panel == nil {
 		return nil
 	}
-	next := NextPanelMode(panel.Mode())
+	next := NextPanelMode(panel.Mode(), panel.AvailableModes())
 	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
 	defer cancel()
 	return a.setPanelMode(ctx, panel, next, fmt.Sprintf("cycle panel %d mode", idx))

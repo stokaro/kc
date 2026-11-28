@@ -40,7 +40,7 @@ func TestPanelModeSwitchesToManifest(t *testing.T) {
 func TestNextPanelModeCycles(t *testing.T) {
 	modes := PanelModeOrder()
 	for i := range modes {
-		next := NextPanelMode(modes[i])
+		next := NextPanelMode(modes[i], modes)
 		if next == modes[i] {
 			t.Fatalf("mode did not advance for %v", modes[i])
 		}

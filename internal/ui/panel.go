@@ -84,6 +84,8 @@ type Panel struct {
 	// typeMark is drawn at the right of the top border inside a resource
 	// type that the type list above leaves out, such as "outside Work".
 	typeMark string
+	// fullWidth: the panel fills the screen and the other one is hidden.
+	fullWidth bool
 }
 
 const panelContextTimeout = 250 * time.Millisecond
@@ -910,6 +912,9 @@ func (p *Panel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return p, nil
 		}
 	}
+	if p.modeDropsKey(msg) {
+		return p, nil
+	}
 	if widget := p.ensureActiveWidget(ctx); widget != nil {
 		if cmd, handled := widget.Update(ctx, msg); handled {
 			p.invalidateRenderCache()
@@ -1362,6 +1367,11 @@ func (p *Panel) renderFrame(content string, info panelcontent.FrameInfo, title s
 	pathRoom := min(lipgloss.Width(labelStyle.Render(title))+1, availableForLabel/3)
 	alert := renderFrameAlert(info.Alert, topBorderStyler(border.Top), availableForLabel-pathRoom)
 	availableForLabel -= lipgloss.Width(alert)
+	hint := ""
+	if p.fullWidth {
+		hint = renderFullWidthHint(topBorderStyler(border.Top), availableForLabel-pathRoom)
+		availableForLabel -= lipgloss.Width(hint)
+	}
 	// The mark belongs to the list the path names, so other modes leave it
 	// out.
 	mark := ""
@@ -1379,7 +1389,7 @@ func (p *Panel) renderFrame(content string, info panelcontent.FrameInfo, title s
 	rightGapWidth := gapWidth - leftGapWidth
 	leftGap := topBorderStyler(strings.Repeat(border.Top, leftGapWidth))
 	rightGap := topBorderStyler(strings.Repeat(border.Top, rightGapWidth))
-	top := topLeft + leftGap + renderedLabel + rightGap + alert + mark + topIndicator + topRight
+	top := topLeft + leftGap + renderedLabel + rightGap + hint + alert + mark + topIndicator + topRight
 
 	bottomView := boxStyle.
 		BorderTop(false).

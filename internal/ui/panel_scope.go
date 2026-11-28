@@ -376,13 +376,19 @@ func (a *App) scopeLabelAt(m tea.Mouse) bool {
 // stops the background work of its folders.
 func (a *App) replaceNavigator(idx int, nav *navui.Navigator) {
 	old := a.navigatorFor(idx)
+	a.setNavigator(idx, nav)
+	if old != nil && old != nav {
+		old.Close()
+	}
+}
+
+// setNavigator installs nav for a panel and leaves the old one open, for a
+// caller that closes or keeps it.
+func (a *App) setNavigator(idx int, nav *navui.Navigator) {
 	if idx == 0 {
 		a.leftNav = nav
 	} else {
 		a.rightNav = nav
-	}
-	if old != nil && old != nav {
-		old.Close()
 	}
 }
 
