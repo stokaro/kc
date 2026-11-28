@@ -36,7 +36,8 @@ highlighted by its type. Container logs have their own viewer.
   editor, where that applies.
 - `F3`, `F10`, `q` or `Esc` closes the viewer. A lone `Esc` closes it once
   the Esc timeout passes, so `Esc` followed by a digit still works as
-  a function key.
+  a function key. While it waits, the bar at the bottom starts with
+  `Esc-`. `q` and `Esc Esc` close at once.
 
 ## Search
 

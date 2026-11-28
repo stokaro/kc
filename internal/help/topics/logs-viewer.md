@@ -100,7 +100,10 @@ ends with `[kc] line truncated: ...`.
   older lines were dropped.
 - `M-c` copies the kubectl command.
 - Drag with the left mouse button to select text; releasing copies it.
-- `F3`, `F10`, `q` or `Esc` close the viewer and stop the stream.
+- `F3`, `F10`, `q` or `Esc` close the viewer and stop the stream. A lone `Esc` closes it once
+  the Esc timeout passes, so `Esc` followed by a digit still works as
+  a function key. While it waits, the bar at the bottom starts with
+  `Esc-`. `q` and `Esc Esc` close at once.
 
 ## Limits
 - The command line does not show the source filter of a merged log;

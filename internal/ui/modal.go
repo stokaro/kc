@@ -843,19 +843,31 @@ func (m *Modal) buildFooter(includeEsc bool) string {
 }
 
 // footerStatus returns the content's footer status and the width it
-// takes, or "" and 0 when the content has none. naturalTotal is the width
-// the keys need. A fullscreen modal shows the status on its title line
-// instead (see titleStatus), so its key bar keeps the whole width.
-func (m *Modal) footerStatus(naturalTotal int, numbered bool) (status string, width int) {
+// takes, or "" and 0 when the content has none. lineWidth is the width of
+// the key bar, naturalTotal the width the keys need. A fullscreen modal
+// shows the status on its title line instead (see titleStatus), so its
+// key bar keeps the whole width.
+func (m *Modal) footerStatus(lineWidth, naturalTotal int, numbered bool) (status string, width int) {
 	if m.mode == ModalModeFullscreen {
 		return "", 0
 	}
 	if numbered {
 		// Give the status only the room its text needs (up to a third of
 		// the line) so the numbered slots stay readable.
-		return m.contentStatus(m.width/3, true)
+		return m.contentStatus(lineWidth/3, true)
 	}
-	return m.contentStatus(m.width-naturalTotal-1, false)
+	return m.contentStatus(lineWidth-naturalTotal-1, false)
+}
+
+// escMarker is "Esc-" while a lone Esc waits in a modal that closes when
+// the Esc timeout passes: a viewer. The key bar shows it, as the panels
+// show theirs, so the second it takes to close is not a mystery and
+// Esc Esc reads as the way to close at once.
+func (m *Modal) escMarker() string {
+	if m.escPressed && m.closeOnEscTimeout {
+		return "Esc-"
+	}
+	return ""
 }
 
 // contentStatus asks the content for its status in at most width cells,
@@ -894,14 +906,20 @@ func (m *Modal) renderFooterSlots(keys []functionKey, hotkeys []string, numbered
 		naturalTotal += natural[i]
 	}
 
-	status, statusWidth := m.footerStatus(naturalTotal, numbered)
+	// A pending Esc takes the left of the line; the keys and the status
+	// share the rest, and their hotspots move right by its width.
+	marker := m.escMarker()
+	mw := prefixMarkerWidth(marker, m.width)
+	lineWidth := m.width - mw
 
-	barWidth := m.width
+	status, statusWidth := m.footerStatus(lineWidth, naturalTotal, numbered)
+
+	barWidth := lineWidth
 	var starts []int
 	switch {
 	case statusWidth == 0 || numbered:
 		if statusWidth > 0 {
-			barWidth = max(0, m.width-statusWidth-1)
+			barWidth = max(0, lineWidth-statusWidth-1)
 		}
 		keep := len(keys)
 		if numbered {
@@ -911,7 +929,7 @@ func (m *Modal) renderFooterSlots(keys []functionKey, hotkeys []string, numbered
 		n, starts = layoutFooterSlots(natural, keep, barWidth)
 		keys, hotkeys = keys[:n], hotkeys[:n]
 	default:
-		barWidth = min(naturalTotal, m.width)
+		barWidth = min(naturalTotal, lineWidth)
 		starts = make([]int, len(keys)+1)
 		for i, w := range natural {
 			starts[i+1] = min(barWidth, starts[i]+w)
@@ -921,16 +939,19 @@ func (m *Modal) renderFooterSlots(keys []functionKey, hotkeys []string, numbered
 	for i, k := range keys {
 		m.footerHotspots = append(m.footerHotspots, footerHotspot{
 			key:     hotkeys[i],
-			start:   starts[i],
-			end:     starts[i+1],
+			start:   mw + starts[i],
+			end:     mw + starts[i+1],
 			enabled: k.Enabled && strings.TrimSpace(k.Label) != "",
 		})
 	}
 	footer := renderFunctionKeySlotsAt(keys, starts)
+	if mw > 0 {
+		footer = prefixMarkerStyle.Render(truncateStringToWidth(" "+marker+" ", mw)) + footer
+	}
 	if status == "" {
 		return footer
 	}
-	start := barWidth + 1
+	start := mw + barWidth + 1
 	m.footerHotspots = append(m.footerHotspots, footerHotspot{
 		start: start,
 		end:   start + lipgloss.Width(status),
