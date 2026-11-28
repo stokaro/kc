@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"net/url"
@@ -84,6 +85,10 @@ type shellJob struct {
 	shown   bool
 	out     tailBuffer
 	typed   string // the line typed on the shell line, when kc knew it
+	// untilD is all the shell printed since Enter after the echo of the
+	// typed line, for a shell that sends D marks; nil for others, and for
+	// a command that started without Enter.
+	untilD *tailBuffer
 }
 
 // shellWatch follows the commands of one shell. The pty reader calls
@@ -108,12 +113,14 @@ type shellWatch struct {
 	// sawD: the shell sends OSC 133 D marks, so a D ends each command.
 	sawD bool
 	// entered: Enter ran a line on the shell; enteredText is the line
-	// when kc knew it. enterOut is what followed, for a shell that sends
-	// D but not C marks.
+	// when kc knew it. enterOut is what followed after the echo, for a
+	// shell that sends D but not C marks; inEcho is true until the echo
+	// ended.
 	entered     bool
 	enteredText string
 	enteredAt   time.Time
 	enterOut    tailBuffer
+	inEcho      bool
 	job         *shellJob
 	// shellSince is when the shell took the terminal back from the job.
 	shellSince time.Time
@@ -214,6 +221,7 @@ func (w *shellWatch) enter(text string) {
 		w.enteredText = strings.TrimSpace(text)
 		w.enteredAt = w.now()
 		w.enterOut.reset()
+		w.inEcho = true
 	}
 	w.mu.Unlock()
 	select {
@@ -280,11 +288,11 @@ func (w *shellWatch) foreground(g int) bool {
 	held := now.Sub(w.shellSince)
 	switch {
 	case !w.sawD && !w.job.sawC && held >= shellEndDelay:
-		w.endJob(0, false)
+		w.endJob(0, false, false)
 		return true
 	case w.job.pgrp > 0 && held >= shellMarkTimeout:
 		// The shell sent D marks before but not for this command.
-		w.endJob(0, false)
+		w.endJob(0, false, false)
 		return true
 	}
 	return false
@@ -298,22 +306,31 @@ func (w *shellWatch) startJob(pgrp int) {
 		j.command = w.enteredText
 		j.typed = w.enteredText
 	}
+	if w.sawD && w.entered {
+		j.untilD = &tailBuffer{limit: shellOutputLimit}
+		_, _ = j.untilD.Write([]byte(w.enterOut.String()))
+	}
 	w.entered = false
 	w.shellSince = time.Time{}
 	w.job = j
 }
 
-// endJob ends the command that runs. w.mu is held.
-func (w *shellWatch) endJob(status int, haveStatus bool) {
+// endJob ends the command that runs; byMark is true for a D mark. w.mu is
+// held.
+func (w *shellWatch) endJob(status int, haveStatus, byMark bool) {
 	j := w.job
 	w.job = nil
 	w.shellSince = time.Time{}
+	out := skipTypedEcho(j.out.String(), j.typed)
+	if byMark && !j.sawC && j.untilD != nil {
+		out = trimPromptSP(j.untilD.String())
+	}
 	w.done = shellDone{
 		seq:        w.done.seq + 1,
 		command:    j.command,
 		status:     status,
 		haveStatus: haveStatus,
-		lastLine:   lastOutputLine(skipTypedEcho(j.out.String(), j.typed)),
+		lastLine:   lastOutputLine(out),
 	}
 }
 
@@ -330,6 +347,36 @@ func skipTypedEcho(out, typed string) string {
 	first, rest, ok := strings.Cut(out, "\n")
 	if ok && strings.HasSuffix(strings.TrimSpace(ansi.Strip(first)), typed) {
 		return rest
+	}
+	return out
+}
+
+// pastEcho returns p without the echo of the typed line. kc records Enter
+// before the shell reads it, so all the shell prints after Enter up to its
+// first newline is the echo: the part of the typed line kc had not read
+// yet, and the newline. Unlike skipTypedEcho, this also drops an echo
+// that kc read in parts. w.mu is held.
+func (w *shellWatch) pastEcho(p []byte) []byte {
+	if !w.inEcho {
+		return p
+	}
+	_, rest, ok := bytes.Cut(p, []byte{'\n'})
+	if !ok {
+		return nil
+	}
+	w.inEcho = false
+	return rest
+}
+
+// trimPromptSP drops a last line that ends with a carriage return instead
+// of a newline, escape sequences aside. Between a command and the D mark
+// of its precmd hook, zsh prints its PROMPT_SP mark: `%`, spaces and
+// carriage returns that leave the line blank, which are no output of the
+// command. Output that ends that way without a newline is lost with it.
+func trimPromptSP(out string) string {
+	i := strings.LastIndexByte(out, '\n') + 1
+	if strings.HasSuffix(ansi.Strip(out[i:]), "\r") {
+		return out[:i]
 	}
 	return out
 }
@@ -358,18 +405,25 @@ func (w *shellWatch) output(p []byte) {
 
 // capture keeps output of the command that runs: what follows its C mark,
 // or what was read while its process group held the terminal (the shell
-// prints its prompt only after it took the terminal back). Without a
-// command, it keeps what follows Enter for a shell that sends D marks
-// only. w.mu is held.
+// prints its prompt only after it took the terminal back). For a shell
+// that sends D marks it also keeps all that follows Enter, which is the
+// command's output when a D mark ends it: kc may read the last line only
+// after the shell took the terminal back. Without a command, it keeps what
+// follows Enter for such a shell. w.mu is held.
 func (w *shellWatch) capture(p []byte, held bool) {
 	if len(p) == 0 {
 		return
 	}
 	switch {
-	case w.job != nil && (w.job.sawC || held):
-		_, _ = w.job.out.Write(p)
-	case w.job == nil && w.entered && w.sawD:
-		_, _ = w.enterOut.Write(p)
+	case w.job != nil:
+		if w.job.sawC || held {
+			_, _ = w.job.out.Write(p)
+		}
+		if w.job.untilD != nil {
+			_, _ = w.job.untilD.Write(w.pastEcho(p))
+		}
+	case w.entered && w.sawD:
+		_, _ = w.enterOut.Write(w.pastEcho(p))
 	}
 }
 
@@ -393,7 +447,7 @@ func (w *shellWatch) mark(body string) bool {
 		status, haveStatus := markStatus(params)
 		switch {
 		case w.job != nil:
-			w.endJob(status, haveStatus)
+			w.endJob(status, haveStatus, true)
 			return true
 		case w.entered:
 			// A shell that sends D but not C marks ran a builtin.
@@ -403,7 +457,7 @@ func (w *shellWatch) mark(body string) bool {
 				command:    w.enteredText,
 				status:     status,
 				haveStatus: haveStatus,
-				lastLine:   lastOutputLine(w.enterOut.String()),
+				lastLine:   lastOutputLine(trimPromptSP(w.enterOut.String())),
 			}
 			return true
 		}
