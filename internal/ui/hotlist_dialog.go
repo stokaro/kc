@@ -17,7 +17,20 @@ const (
 	hotlistKey      = "ctrl+\\"
 	hotlistModalKey = "hotlist"
 	historyModalKey = "history_list"
+	// hotlistUndoKey puts back the entry the last Del removed, or the
+	// settings the last F4 replaced.
+	hotlistUndoKey = "ctrl+z"
 )
+
+// hotlistUndo is the hotlist before a removal or a view update.
+type hotlistUndo struct {
+	entries []hotlist.Entry
+	at      int    // the entry to highlight once it is back
+	what    string // what comes back, for the message
+}
+
+// hotlistEmptyText stands in the empty hotlist for the entries.
+const hotlistEmptyText = "No entries yet. Ins adds the active panel's place, F2 saves it as a view."
 
 // locationChoice shows a location as the path, with "context : namespace"
 // as the note. Value is the index into the list the choices came from.
@@ -89,7 +102,9 @@ func (a *App) loadHotlist() tea.Cmd {
 	return nil
 }
 
-// setHotlist saves entries and keeps them when the save works.
+// setHotlist saves entries and keeps them when the save works. A change
+// ends the undo of the one before: putting the old list back would undo
+// this change too.
 func (a *App) setHotlist(entries []hotlist.Entry) error {
 	if a.hotlistPath == "" {
 		return fmt.Errorf("hotlist: no file path")
@@ -98,7 +113,34 @@ func (a *App) setHotlist(entries []hotlist.Entry) error {
 		return err
 	}
 	a.hotlist = entries
+	a.hotlistUndo = nil
 	return nil
+}
+
+// changeHotlistUndoably runs change, which saves a new hotlist, and keeps
+// the list from before it for C-z. The list operations copy, so the old
+// slice stays as it was.
+func (a *App) changeHotlistUndoably(at int, what string, change func() error) error {
+	before := a.hotlist
+	if err := change(); err != nil {
+		return err
+	}
+	a.hotlistUndo = &hotlistUndo{entries: before, at: at, what: what}
+	return nil
+}
+
+// undoHotlist puts back the hotlist from before the last removal or view
+// update.
+func (a *App) undoHotlist() tea.Cmd {
+	u := a.hotlistUndo
+	if u == nil {
+		return a.ShowInfo("Nothing to undo: C-z puts back what Del removed or F4 replaced", 3*time.Second)
+	}
+	if err := a.setHotlist(u.entries); err != nil {
+		return a.ShowToast("Cannot undo: "+err.Error(), 3*time.Second)
+	}
+	a.refreshHotlistDialog(u.at)
+	return a.ShowInfo("Put back "+u.what, 2*time.Second)
 }
 
 // addCurrentToHotlist adds the active panel's location to the hotlist.
@@ -117,16 +159,23 @@ func (a *App) addCurrentToHotlist() (string, error) {
 	return "Added " + loc.Path, nil
 }
 
-// removeFromHotlist removes hotlist entry i.
-func (a *App) removeFromHotlist(i int) error {
+// removeFromHotlist removes hotlist entry i and keeps it for C-z.
+func (a *App) removeFromHotlist(i int) (string, error) {
 	if i < 0 || i >= len(a.hotlist) {
-		return nil
+		return "", nil
 	}
-	return a.setHotlist(hotlist.Remove(a.hotlist, i))
+	label := a.hotlist[i].Label()
+	err := a.changeHotlistUndoably(i, label, func() error {
+		return a.setHotlist(hotlist.Remove(a.hotlist, i))
+	})
+	if err != nil {
+		return "", err
+	}
+	return "Removed " + label + "; C-z puts it back", nil
 }
 
 // hotlistTitle names the hotlist keys.
-const hotlistTitle = "Hotlist: Enter go, Ins add, F2 save view, F4 update view, F6 rename, Del remove"
+const hotlistTitle = "Hotlist: Enter go, Ins add, F2 save view, F4 update, F6 rename, Del remove, C-z undo"
 
 // showHotlist opens the hotlist (C-\): Enter goes to the entry and applies
 // a saved view, Ins adds the active panel's location, F2 saves it as a
@@ -162,12 +211,17 @@ func (a *App) showHotlist() tea.Cmd {
 			if !ok {
 				return true, nil
 			}
-			msg, err := a.updateSavedView(idx, i)
+			var msg string
+			err := a.changeHotlistUndoably(i, "the old settings of "+a.hotlist[i].Label(), func() error {
+				var err error
+				msg, err = a.updateSavedView(idx, i)
+				return err
+			})
 			if err != nil {
 				return true, a.ShowToast("Cannot update the view: "+err.Error(), 3*time.Second)
 			}
 			a.refreshHotlistDialog(i)
-			return true, a.ShowInfo(msg, 2*time.Second)
+			return true, a.ShowInfo(msg+"; C-z puts the old settings back", 3*time.Second)
 		case "f6":
 			i, ok := choiceIndex(c, len(a.hotlist))
 			if !ok {
@@ -179,21 +233,28 @@ func (a *App) showHotlist() tea.Cmd {
 			if !ok {
 				return true, nil
 			}
-			if err := a.removeFromHotlist(i); err != nil {
+			msg, err := a.removeFromHotlist(i)
+			if err != nil {
 				return true, a.ShowToast("Cannot remove from hotlist: "+err.Error(), 3*time.Second)
 			}
 			a.refreshHotlistDialog(-1)
-			return true, nil
+			return true, a.ShowInfo(msg, 3*time.Second)
+		case hotlistUndoKey:
+			return true, a.undoHotlist()
 		}
 		return false, nil
 	}
+	picker.emptyText = hotlistEmptyText
 	modal := NewModal(hotlistTitle, picker)
 	modal.SetCloseOnSingleEsc(true)
 	a.modalManager.Register(hotlistModalKey, modal)
-	a.configureModalWindow(modal, picker, idx, "", 84, hotlistHeight(len(a.hotlist)))
+	a.configureModalWindow(modal, picker, idx, "", hotlistWidth, hotlistHeight(len(a.hotlist)))
 	a.showModal(hotlistModalKey)
 	return nil
 }
+
+// hotlistWidth fits the title with its keys.
+const hotlistWidth = 90
 
 // hotlistHeight is the dialog height for n entries.
 func hotlistHeight(n int) int { return min(max(n, 4)+3, 20) }
@@ -215,7 +276,7 @@ func (a *App) refreshHotlistDialog(at int) {
 	if at >= 0 {
 		picker.selectValue(strconv.Itoa(at))
 	}
-	a.configureModalWindow(modal, picker, a.activePanel, "", 84, hotlistHeight(len(a.hotlist)))
+	a.configureModalWindow(modal, picker, a.activePanel, "", hotlistWidth, hotlistHeight(len(a.hotlist)))
 	a.invalidateView("hotlist changed")
 }
 

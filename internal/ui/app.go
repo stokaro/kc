@@ -359,6 +359,9 @@ type App struct {
 	pendingJumps [2]*pendingJump
 	hotlist      []hotlist.Entry
 	hotlistPath  string // empty until Init; tests set it
+	// hotlistUndo is the hotlist before the last removal or view update,
+	// which C-z in the hotlist puts back; nil when there is none.
+	hotlistUndo *hotlistUndo
 	// panelNavs are the running NavigatePanel walks, one per panel.
 	panelNavs   [2]*panelNavigation
 	panelNavGen uint64
