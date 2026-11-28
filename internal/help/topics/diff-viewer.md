@@ -32,19 +32,21 @@ you read both objects again.
 ## Keys
 
 - `n`, `Space` or `Enter` goes to the next change; `p` or `Backspace`
-  to the previous one.
+  to the previous one. While a search has matches, `n` goes to the next
+  match instead (the key bar then reads `n Next match`).
 - `r` switches between the configuration and the raw view.
 - `s` adds `status` to the configuration view, or removes it.
 - `C-r` reads both objects again. A failed read keeps the old diff and
   shows the error on the last line.
-- `F7` (or `/`) searches. Because `n` moves between changes, search
-  continues with `Shift-F7`, and `N` goes back.
+- `F7` (or `/`) searches. `n` or `Shift-F7` goes to the next match,
+  `N` to the previous one; `Space` and `Enter` still go to the next
+  change.
 - `F2` opens the viewer options: color theme and wrap mode.
 - `M-a` copies the whole diff; `M-c` copies the command on the last
   line, `diff -u <(kubectl get ...) <(kubectl get ...)`. In the raw
   view it adds `--show-managed-fields`.
 - Scrolling and mouse selection work as in the [viewer](viewer.md).
-- `F3`, `F10` or `Esc` closes the viewer.
+- `F3`, `F10`, `q` or `Esc` closes the viewer.
 
 ## Limits
 

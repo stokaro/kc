@@ -587,9 +587,10 @@ func (w *Widget) handleKey(key string) (tea.Cmd, bool) {
 		w.adjustHorizontal(-1)
 	case "right", "l":
 		w.adjustHorizontal(1)
-	case "pgup", "ctrl+b":
+	case "pgup", "ctrl+b", "b":
 		w.scrollBy(-w.page())
-	case "pgdown":
+	case "pgdown", "space", " ":
+		// Space and b page as in less, mc's viewer and the help viewer.
 		w.scrollBy(w.page())
 	case "ctrl+f", "f7", "/":
 		return w.beginSearch(), true
@@ -604,8 +605,9 @@ func (w *Widget) handleKey(key string) (tea.Cmd, bool) {
 		w.hOffset = w.maxHorizontalOffset()
 	case "f2":
 		return runCallback(w.onOptions)
-	case "f3", "f10":
+	case "f3", "f10", "q":
 		// F3 toggles the viewer like in Midnight Commander: it closes it.
+		// q closes it as in less and the help viewer.
 		return runCallback(w.onClose)
 	case "shift+f7", "n":
 		if w.nextMatch() {

@@ -333,7 +333,7 @@ func (v *HelpViewer) handleKey(key string) tea.Cmd {
 		v.moveFocus(-1)
 	case "enter", "right", "l":
 		v.follow()
-	case "f3", "backspace", "left", "h":
+	case "f3", "backspace", "ctrl+h", "left", "h":
 		v.Back()
 	case "f2":
 		v.Open(help.Index)

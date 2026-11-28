@@ -25,17 +25,21 @@ Lines that hold one JSON object are shown formatted: time, level
 Other lines are shown as they are. `M-v` switches to the raw lines and
 back; the filter, the search and follow mode stay.
 
-The status line, at the right end of the top line, shows the stream
-options (`tail 200, since 1h, timestamps`), the view (`formatted, 12 of
-40 lines`), the filter, and the stream state: `(connecting)`,
+The status line, at the right end of the top line, starts with
+`following` while the view shows the end of a live stream. After you
+scroll up it reads `paused, 12 new lines (End follows)`: the view stays
+where it is and counts the lines that came in below it. Then come the
+stream options (`tail 200, since 1h, timestamps`), the view
+(`formatted, 12 of 40 lines`), the filter, and the stream state:
+`(connecting)`,
 `(reconnecting)`, `(ended)` or `(failed)`. `(reconnecting)` shows only
 while a retry is pending; a stream that gave up or was refused shows
-`(failed)`. A merged log starts with its coverage, for example
+`(failed)`. A merged log starts with its coverage, before `following`, for example
 `incomplete: 50 streaming, 20 waiting (limit 50)` or
 `0 streaming, 1 waiting (CrashLoopBackOff)`. While a search is
 applied it shows the search (`/timeout (2/7)`) and, after `|`, what
 the search must not hide: missing sources, a stream that is not
-streaming, and dropped lines. A narrow line cuts the search first.
+streaming, dropped lines, and new lines below a paused view. A narrow line cuts the search first.
 
 The line above the key bar shows the `kubectl logs` command that
 prints the same stream. A merged log shows it with `-l <selector>
@@ -59,7 +63,8 @@ ends with `[kc] line truncated: ...`.
 
 ## Keys
 - `End` follows the end of the log again; scrolling up pauses it.
-- `Up`, `Down`, `PgUp`, `PgDn`, `Home` and the mouse wheel scroll.
+- `Up`, `Down`, `PgUp`, `PgDn` (`b`, `Space`), `Home` and the mouse
+  wheel scroll.
 - `F7` searches; `n` or `Shift-F7` finds the next match, `N` the
   previous one.
 - `F2` opens the options: tail lines, since, timestamps, previous, wrap
@@ -95,7 +100,7 @@ ends with `[kc] line truncated: ...`.
   older lines were dropped.
 - `M-c` copies the kubectl command.
 - Drag with the left mouse button to select text; releasing copies it.
-- `F3`, `F10` or `Esc` close the viewer and stop the stream.
+- `F3`, `F10`, `q` or `Esc` close the viewer and stop the stream.
 
 ## Limits
 - The command line does not show the source filter of a merged log;

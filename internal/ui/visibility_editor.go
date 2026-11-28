@@ -563,7 +563,7 @@ func (m *VisibilityEditorModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.move(-len(m.visible))
 	case "end":
 		m.move(len(m.visible))
-	case "backspace":
+	case "backspace", "ctrl+h": // terminals send DEL or ^H
 		if r := []rune(m.filter); len(r) > 0 {
 			m.filter = string(r[:len(r)-1])
 			m.refilter()
