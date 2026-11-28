@@ -70,8 +70,45 @@ func (a *App) renderCommandLine() string {
 	if a.toastOnCommandLine() {
 		return renderToast(a.toastText, a.toastInfo, a.width)
 	}
+	if command, ok := a.runningShellCommand(); ok {
+		return renderRunningLine(command, a.width)
+	}
 	line := a.panelCommandLine()
 	return renderLabeledCommandLine(line.Label, line.Show, a.width)
+}
+
+// runningShellCommand is the command the shell runs, while the command
+// line says so instead of showing the panel's command.
+func (a *App) runningShellCommand() (string, bool) {
+	if a.terminal == nil {
+		return "", false
+	}
+	return a.terminal.RunningCommand()
+}
+
+// renderRunningLine says which command the shell runs and how to see or
+// stop it: "running: kubectl get pods -w · C-o view · C-c stop".
+func renderRunningLine(command string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	label := " running"
+	if command != "" {
+		label += ": "
+	}
+	sep := commandLineStyle.Render(" · ")
+	hint := sep + commandLineKey.Render("C-o") + commandLineStyle.Render(" view") +
+		sep + commandLineKey.Render("C-c") + commandLineStyle.Render(" stop ")
+	room := width - lipgloss.Width(label) - lipgloss.Width(hint)
+	if room < 10 {
+		hint = ""
+		room = width - lipgloss.Width(label)
+	}
+	if lipgloss.Width(command) > room {
+		command = truncateStringToWidth(command, max(0, room-1)) + "…"
+	}
+	body := commandLineLabel.Render(label) + commandLineCommand.Render(command) + hint
+	return body + commandLineStyle.Render(strings.Repeat(" ", max(0, width-lipgloss.Width(body))))
 }
 
 // toastOnCommandLine reports whether the toast covers the command line. It
@@ -147,6 +184,9 @@ func (a *App) commandLineY() int {
 
 // commandLineCopyHit reports whether x falls on the copy button.
 func (a *App) commandLineCopyHit(x int) bool {
+	if _, running := a.runningShellCommand(); running {
+		return false
+	}
 	return !a.toastOnCommandLine() && a.panelCommand() != "" && x >= a.width-lipgloss.Width(renderCopyHint()) && x < a.width
 }
 
