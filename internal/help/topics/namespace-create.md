@@ -32,12 +32,13 @@ object kc creates from a key, as mc's `F7` makes a directory.
 
 ## Limits
 
-- `F7` works only in `/namespaces`. Elsewhere in a list it is grayed
-  out; in viewers `F7` is search.
-- The key is grayed out when kc's access check says you may not create
-  namespaces in the current context.
-- Read-only mode refuses it with "Read-only mode: Create namespace is
-  disabled", before the dialog opens.
+- `F7` works only in `/namespaces`. Elsewhere its slot in the function
+  bar is empty and the key does nothing, also in read-only mode; in
+  viewers `F7` is search.
+- In `/namespaces` the key is grayed out when kc's access check says you
+  may not create namespaces in the current context.
+- Read-only mode refuses it in `/namespaces` with "Read-only mode:
+  Create namespace is disabled", before the dialog opens.
 - The dialog sets only the name. Labels, such as a pod security level,
   need `F4` on the new namespace or kubectl.
 - Creating a namespace does not change the panel's namespace scope.

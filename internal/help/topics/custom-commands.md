@@ -84,7 +84,10 @@ shell.
 
 ## Keys
 
-- `F2` opens the menu; `Up`, `Down` and `Enter` run a command.
+- `F2` opens the menu; `Up`, `Down` and `Enter` run a command. When
+  nothing is in it for the row, `F2` is grayed out and says "No user
+  menu entries", or "No user menu entry applies here" when you have
+  commands but none fits the row.
 - `Esc` closes the menu.
 - In the prompt dialog: `Tab` or `Down` go to the next field, `Left`,
   `Right` and `Space` cycle a choice, `Enter` runs, `Esc` cancels.

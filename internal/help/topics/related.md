@@ -76,6 +76,7 @@ at once.
 - `M-j` (or `Esc j`) opens owners.
 - `M-b` (or `Esc b`) opens used by.
 - `M-d` (or `Esc d`) opens requires. The File menu calls it Requires.
+  In a Logs panel `M-d` is the logs viewer's Fields and says so.
 - `Enter` on a row opens its child folder, as in its own list.
 - `F3` on a row shows its YAML.
 - `M-j`, `M-b` and `M-d` work on the rows too, one step at a time.

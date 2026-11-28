@@ -1404,13 +1404,7 @@ func (a *App) capabilitiesForPanel(panel *Panel) PanelCapabilities {
 	if caps.HasContextMenu {
 		caps.HasContextMenu = a.hasApplicableCommands(panel)
 	}
-	caps = maskCapabilitiesForMode(panel.Mode(), panel.HasCommandFocus(), caps)
-	if panel.Mode() == PanelModeLogs {
-		// F3 expands the panel's log session full screen.
-		w := panel.logsWidget()
-		caps.CanView = w != nil && w.HasSession()
-	}
-	return caps
+	return panel.modeCapabilities(caps)
 }
 
 func maskCapabilitiesForMode(mode PanelViewMode, commandFocused bool, caps PanelCapabilities) PanelCapabilities {
@@ -1424,6 +1418,7 @@ func maskCapabilitiesForMode(mode PanelViewMode, commandFocused bool, caps Panel
 		caps.CanEdit = false
 		caps.CanDelete = false
 		caps.CanCreateNS = false
+		caps.OffersCreateNS = false
 		if mode == PanelModeLogs {
 			// F2 opens the log options (Panel.modeAction); the user menu
 			// would act on rows the panel does not show.
@@ -1438,6 +1433,7 @@ func maskCapabilitiesForMode(mode PanelViewMode, commandFocused bool, caps Panel
 		caps.CanEdit = false
 		caps.CanDelete = false
 		caps.CanCreateNS = false
+		caps.OffersCreateNS = false
 		if commandFocused {
 			caps.HasHelp = false
 			caps.HasOptions = false
@@ -3017,11 +3013,6 @@ func (a *App) refreshPanelAfterEdit(panelIdx int) {
 	}
 }
 
-func (a *App) renameMoveItem() tea.Cmd {
-	// TODO: Implement rename/move functionality (F6)
-	return nil
-}
-
 //nolint:gocyclo // a chain of early returns, one per reason the item cannot be copied
 func (a *App) copyItemForPanel(panel *Panel) tea.Cmd {
 	if panel == nil {
@@ -4151,6 +4142,15 @@ func commandConnOf(panel *Panel) *panelConn {
 	return nil
 }
 
+// emptyUserMenuText says why F2 opens no menu: no custom command is
+// configured, or none of them applies to the rows.
+func emptyUserMenuText(configured bool) string {
+	if configured {
+		return "No user menu entry applies here; see Custom commands in help (F1)"
+	}
+	return "No user menu entries; see Custom commands in help (F1)"
+}
+
 //nolint:gocognit,gocyclo // resolves the target namespace through a chain of fallbacks and logs each
 func (a *App) showContextMenuForPanel(p *Panel) tea.Cmd {
 	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
@@ -4215,7 +4215,8 @@ func (a *App) showContextMenuForPanel(p *Panel) tea.Cmd {
 
 	builtin := a.objectActionsFor(p)
 	if len(available) == 0 && len(builtin.actions) == 0 {
-		return nil
+		// The function key bar grays F2 then; the key says why.
+		return a.ShowInfo(emptyUserMenuText(len(a.cfg.Commands) > 0), 3*time.Second)
 	}
 
 	// Create selector

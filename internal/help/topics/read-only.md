@@ -10,7 +10,10 @@ cannot delete or edit anything while you browse.
   panel shows its own context: with prod on the left and staging on the
   right, only the left frame says `RO`.
 - The keys that would write are grayed out in the function bar.
-- Pressing one anyway shows "Read-only mode: <action> is disabled".
+- Pressing one anyway shows "Read-only mode: <action> is disabled",
+  where the key would work: `F7` only in `/namespaces`. In a Describe,
+  Manifest, Logs or Info panel `F4`, `F7` and `F8` do nothing, as
+  without read-only mode.
 - A context switch says "Context: <name> (read-only)".
 - A red bar above the command line says when the configuration file
   did not load; see below.
