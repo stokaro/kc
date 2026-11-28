@@ -95,10 +95,13 @@ func (a *App) hasApplicableCommands(panel *Panel) bool {
 type DiscoveryRefreshedMsg struct{}
 
 // kubectlEditFinishedMsg notifies that a kubectl edit invocation exited.
+// resource names the object for messages (kubectlResourceName); output is
+// what kubectl printed after its editor closed.
 type kubectlEditFinishedMsg struct {
-	err         error
-	panelIndex  int
-	resourceRef string
+	err        error
+	panelIndex int
+	resource   string
+	output     []string
 }
 
 type namespaceCreatedMsg struct {
@@ -2488,19 +2491,26 @@ func (a *App) runKubectlEdit(conn *panelConn, panelIdx int, panelPath string, ob
 		}
 		return a.ShowToast("kubectl edit failed: active context has no kubeconfig file", 5*time.Second)
 	}
-	resourceRef := kubectlResourceRef(obj.GVR(), obj.Name())
-	cmd, commandStr := kubectlEditCommand(ec, resourceRef)
+	cmd, commandStr := kubectlEditCommand(ec, kubectlResourceRef(obj.GVR(), obj.Name()))
 
 	log.Info("launching kubectl edit", "command", commandStr)
-	a.logCommandToTerminal(commandStr)
 
 	a.leaveForEditor("kubectl edit exit terminal")
 
-	return tea.ExecProcess(cmd, func(err error) tea.Msg {
+	// The session prints the command on the released terminal and keeps
+	// what kubectl prints for the result (#383).
+	session := newKubectlEditSession(cmd, commandStr)
+	run := a.execCommand
+	if run == nil {
+		run = tea.Exec
+	}
+	resource := kubectlResourceName(obj.GVR(), obj.Name())
+	return run(session, func(err error) tea.Msg {
 		return kubectlEditFinishedMsg{
-			err:         err,
-			panelIndex:  panelIdx,
-			resourceRef: resourceRef,
+			err:        err,
+			panelIndex: panelIdx,
+			resource:   resource,
+			output:     session.output(),
 		}
 	})
 }

@@ -69,6 +69,12 @@ the copy button at its right copies it.
   a pod's Restarts shows the count only; the wide mode adds the time of
   the last restart, as in `8 (5m58s ago)`.
 - `C-r` reads the list again ("Reread" in the Left and Right menus).
+- `F4` runs `kubectl edit` on the row in `$KUBE_EDITOR`, else `$EDITOR`,
+  else `vi`. When kubectl exits, the line above the shell line shows its
+  last words, such as `configmap/demo edited` or `Edit cancelled, no
+  changes made.`. When kubectl refuses the change, a dialog shows its
+  error and the file where it saved your changes; `Copy path` copies the
+  path, `Enter` or `Esc` closes it.
 - `Ins` or `C-t` marks the row, `*` inverts the marks, `C-a` marks all.
   `+` (Select group) and `-` (Unselect group) ask for a shell pattern and
   mark or unmark the rows whose name matches it: `*` any text, `?` one

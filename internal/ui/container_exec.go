@@ -321,10 +321,12 @@ func (s *execSession) Run() error {
 
 func (s *execSession) stderrTail() string { return s.tail.String() }
 
-// tailBuffer keeps the last bytes written to it.
+// tailBuffer keeps the last bytes written to it: limit bytes, or
+// tailBufferSize when limit is 0.
 type tailBuffer struct {
-	mu  sync.Mutex
-	buf []byte
+	mu    sync.Mutex
+	buf   []byte
+	limit int
 }
 
 const tailBufferSize = 4096
@@ -332,8 +334,12 @@ const tailBufferSize = 4096
 func (b *tailBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	limit := b.limit
+	if limit <= 0 {
+		limit = tailBufferSize
+	}
 	b.buf = append(b.buf, p...)
-	if over := len(b.buf) - tailBufferSize; over > 0 {
+	if over := len(b.buf) - limit; over > 0 {
 		b.buf = append([]byte(nil), b.buf[over:]...)
 	}
 	return len(p), nil

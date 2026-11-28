@@ -36,6 +36,7 @@ var modalHelpPages = map[string]help.ID{
 	"confirm_action":           help.Confirm,
 	quitModal:                  help.Confirm,
 	attachModal:                help.Shell,
+	editResultModal:            help.Panels,
 	"context_picker":           help.ContextNamespace,
 	"namespace_picker":         help.ContextNamespace,
 	diagnosticStopModal:        help.Diagnostics,
