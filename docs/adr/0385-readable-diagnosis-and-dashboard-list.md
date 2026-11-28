@@ -53,7 +53,12 @@ jumping while the cursor moves.
    The viewer opens this text wrapped whatever `viewer.mode` says
    (`models.WrappedViewable`): it is prose, read without panning. It is
    the text of the read the row came from; `C-r` in the viewer shows the
-   same text, and the folder itself refreshes as before.
+   same text, and the folder itself refreshes as before. The viewer shows
+   `text/plain` as plain text: chroma also gives that type to its Nu
+   shell lexer and picked it, which colored words such as `to`, `last`
+   and `code =` as keywords, and the text as one token made the wrapped
+   lines bold. This also changes the overview's and the explain folders'
+   texts, which are `text/plain` too.
 4. **Evidence is not cut in the model.** Event messages are cited
    whole. The table and the status line cut to their width; `F3` shows
    all of it.
