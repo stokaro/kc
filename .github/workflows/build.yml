@@ -53,7 +53,8 @@ jobs:
           echo "KUBEBUILDER_ASSETS=${assets}" >> "$GITHUB_ENV"
 
       # The shell hook tests start each shell that is installed and skip the
-      # others. fish 3 needs kc's hook; fish 4 sends the marks itself.
+      # others. With fish 4, which sends the marks itself, the fish test
+      # checks that kc's hook stays out of the way.
       - name: Install zsh, fish and busybox for the shell hook tests
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         run: |

@@ -81,6 +81,10 @@ func hookShells() []hookShell {
 	const zshrc = "setopt nounset prompt_subst\nPS1='[$__user_status] $ '\n" +
 		"__user_precmd() { __user_status=$?; false }\nprecmd() { return 4 }\n" +
 		"precmd_functions+=(__user_precmd)\nalias printf='echo ALIASED' builtin='echo ALIASED'\n"
+	// Ubuntu's /etc/zsh/zshrc runs compinit, which asks whether to go on
+	// when a function directory is writable by others, as on GitHub's
+	// runners; the user's .zshenv turns that off, as Ubuntu suggests.
+	const zshenv = "skip_global_compinit=1\n"
 	const plainEnv = `echo "env:${KC_ORIG_ENV-}${KC_ORIG_ZDOTDIR-}:${ZDOTDIR-unset}:${ENV-unset}"`
 	return []hookShell{
 		{
@@ -102,7 +106,7 @@ func hookShells() []hookShell {
 		{
 			name:     "zsh",
 			path:     lookPath("zsh"),
-			files:    map[string]string{".zshrc": zshrc},
+			files:    map[string]string{".zshenv": zshenv, ".zshrc": zshrc},
 			userSaw:  "[3] $",
 			envCheck: plainEnv, envWant: "env::unset:unset",
 		},
@@ -110,7 +114,7 @@ func hookShells() []hookShell {
 			name: "zsh with ZDOTDIR",
 			path: lookPath("zsh"),
 			files: map[string]string{
-				"zdot/.zshenv": "export FROM_ZSHENV=yes\n",
+				"zdot/.zshenv": zshenv + "export FROM_ZSHENV=yes\n",
 				"zdot/.zshrc":  strings.Replace(zshrc, "PS1='[", "PS1='[$FROM_ZSHENV ", 1),
 			},
 			env:      func(home string) []string { return []string{"ZDOTDIR=" + home + "/zdot"} },
@@ -182,8 +186,28 @@ func startHookShell(t *testing.T, sh hookShell, integration bool) *appLoop {
 	l := newAppLoop(t, app)
 	l.run(app.terminal.Init())
 	watch = app.terminal.watch
-	l.until(10*time.Second, "the prompt", func() bool { return l.showsLine("$") })
+	l.untilShown(10*time.Second, "the prompt", func() bool { return l.showsLine("$") })
 	return l
+}
+
+// untilShown is until with the terminal's screen in the failure.
+func (l *appLoop) untilShown(timeout time.Duration, what string, cond func() bool) {
+	l.t.Helper()
+	deadline := time.After(timeout)
+	for !cond() {
+		select {
+		case msg := <-l.msgs:
+			l.handle(msg)
+		case <-deadline:
+			var screen []string
+			for line := range strings.SplitSeq(ansi.Strip(l.screen()), "\n") {
+				if line = strings.TrimRight(line, " "); line != "" {
+					screen = append(screen, line)
+				}
+			}
+			l.t.Fatalf("after %s: %s did not happen (toasts %q); screen:\n%s", timeout, what, l.toastTexts(), strings.Join(screen, "\n"))
+		}
+	}
 }
 
 // killShell kills the shell of watch and waits until it is reaped. Closing
@@ -235,14 +259,14 @@ func (l *appLoop) enterLine(s string) {
 	for _, r := range s {
 		l.handle(tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	l.until(10*time.Second, "the echo of "+s, func() bool { return l.showsLine(s) })
+	l.untilShown(10*time.Second, "the echo of "+s, func() bool { return l.showsLine(s) })
 	l.handle(tea.KeyPressMsg{Code: tea.KeyEnter})
 }
 
 // expectNotice waits for the notice text and checks its color.
 func (l *appLoop) expectNotice(text string, red bool) {
 	l.t.Helper()
-	l.until(10*time.Second, "the notice "+text, l.toastSaid(text))
+	l.untilShown(10*time.Second, "the notice "+text, l.toastSaid(text))
 	if m, _ := l.lastToast(); m.info == red {
 		l.t.Fatalf("notice %q: info %v, want red %v", text, m.info, red)
 	}
@@ -251,8 +275,9 @@ func (l *appLoop) expectNotice(text string, red bool) {
 // With kc's status hook, bash, zsh, sh, dash, ash and fish 3 report the
 // exit status of each command, also when the user's own prompt hooks reset
 // it; those hooks still see the status, and the environment the user's
-// startup files see is theirs (#383). On main the shell line said nothing
-// after false and true, and "done" after sh -c 'exit 3'.
+// startup files see is theirs (#383). fish 4 sends its own marks, and the
+// hook leaves it alone. On main the shell line said nothing after false
+// and true, and "done" after sh -c 'exit 3'.
 func TestShellHookReportsExitStatus(t *testing.T) {
 	for _, sh := range hookShells() {
 		t.Run(sh.name, func(t *testing.T) {
@@ -265,7 +290,7 @@ func TestShellHookReportsExitStatus(t *testing.T) {
 			l.enterLine(`sh -c 'echo "error: boom"; exit 3'`)
 			l.expectNotice("exit 3 · error: boom · C-o shows all", true)
 			if sh.userSaw != "" {
-				l.until(10*time.Second, "the user's prompt "+sh.userSaw, func() bool { return l.showsLine(sh.userSaw) })
+				l.untilShown(10*time.Second, "the user's prompt "+sh.userSaw, func() bool { return l.showsLine(sh.userSaw) })
 			}
 			if sh.envCheck != "" {
 				l.enterLine(sh.envCheck)
