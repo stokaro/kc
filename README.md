@@ -4,7 +4,7 @@
 
 ![An animated tour of kc with a caption per scene: the two panels, quick search, the cluster overview, diagnosis of broken objects, logs and more](docs/demo.gif)
 
-kc is a two-panel Kubernetes TUI in the style of Midnight Commander. You browse contexts, namespaces, resource types and objects like folders and files, and the lists stay live through controller-runtime informers. The second panel shows what the first one points at: its YAML, Describe, logs, or CPU and memory use. Or it browses a context of its own, so staging and prod sit side by side. Every change to the cluster asks first, in a dialog that names the context.
+kc is a two-panel Kubernetes TUI in the style of Midnight Commander. You browse contexts, namespaces, resource types and objects like folders and files, and the lists stay live through controller-runtime informers. The second panel shows what the first one points at: its YAML, Describe, logs, or CPU and memory use. Or it browses a context of its own, so staging and prod sit side by side. The changes kc makes itself, such as delete, scale or drain, ask first in a red dialog that names the context; `F4` hands the object to `kubectl edit`, and your own commands ask when you give them `confirm`.
 
 kc started as a fork of [Kubernetes Commander by Stefan Schimanski](https://github.com/sttts/kc) and is developed independently; report issues [here](https://github.com/stokaro/kc/issues), not upstream. See [NOTICE](NOTICE).
 
@@ -67,7 +67,7 @@ No `fn`, no Meta key? `Esc` then a digit works as the F-key (`Esc 3` is `F3`), `
 
 - [Features](docs/features.md): what kc does, with links to the help pages.
 - [Key bindings](docs/keys.md): every key of the panels and viewers.
-- [Command line](docs/cli.md): `kc get`, `kc logs`, `kc overview`, `kc dashboard` and the scope flags.
+- [Command line](docs/cli.md): `kc get`, `kc logs`, `kc overview`, `kc dashboard`, the scope flags, the files in `~/.kc` and [troubleshooting](docs/cli.md#troubleshooting) with the debug log.
 - [Configuration](docs/configuration.md): `~/.kc/config.yaml`, custom columns, custom resource health, panel colors. [`config-default.yaml`](config-default.yaml) lists every setting with its default.
 - [Custom commands](docs/commands.md): your own commands in the `F2` menu.
 - [Installing kc](docs/install.md).

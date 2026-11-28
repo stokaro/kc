@@ -29,7 +29,7 @@
 - `metricsHistory.window`, `metricsHistory.timeout`, `metricsHistory.backends` – past workload usage from Prometheus in the Info panel mode (off by default; see [Cluster Overview](features.md#cluster-overview)). `C-x m` tests a backend and saves it for the current context; see [Metric sources](../internal/help/topics/metric-sources.md). The dashboard (`C-x g`, `kc dashboard`) reads the same backend; see [Dashboard](../internal/help/topics/dashboard.md).
 - `charts.graphics` – how the dashboard draws its charts and Info mode its bars and history: `auto` (the default) draws images in iTerm2 3.7 or later, kitty and Ghostty, and under tmux with `allow-passthrough on`; `text` always draws text (braille or blocks in the charts); `kitty` always draws images. See [Dashboard](../internal/help/topics/dashboard.md) and [Info mode](../internal/help/topics/mode-info.md).
 
-Run `kc` once to materialize defaults or inspect `config-default.yaml`.
+kc reads the file once, at start, and does not create it. Without the file kc uses the defaults. [`config-default.yaml`](../config-default.yaml) lists every setting with its default; your file needs only the settings you change. When you save a setting from kc (`C-s` in an options dialog, Options > Menu bar visible, the resource visibility editor, `C-x m`), kc creates the file, or rewrites it with every setting and its current value. It keeps keys it does not know, but not comments. kc does not save over a file that did not load; see [When the file does not load](#when-the-file-does-not-load). `kc --v=1` writes a debug log; see [Troubleshooting](cli.md#troubleshooting).
 
 ## Custom Columns
 

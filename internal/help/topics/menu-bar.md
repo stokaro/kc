@@ -1,11 +1,12 @@
 # Menu bar
 
-The menu bar on the top row, as in mc, holds every panel action in five
+The menu bar on the top row, as in mc, holds the panel actions in five
 menus: Left, File, Command, Options and Right. Each entry shows its key
 on the right, so the menus also work as a key reference when you forget
 one, and every `M-` key and `C-x` chord of the panels has an entry: the
 way to reach an action where the terminal does not send the key (see
-[Terminal setup](terminal-setup.md)).
+[Terminal setup](terminal-setup.md)). Keys that act inside a viewer or
+a dialog are in that window's own key bar, not in the menus.
 
 ## How to read it
 
@@ -29,8 +30,14 @@ way to reach an action where the terminal does not send the key (see
   newest first and whole.
 - Options: Panel width, Left and Right panel options, Menu bar visible.
 
-Entries that do not apply to the current selection are gray. The left
-and right menus act on their own panel; File acts on the active one.
+An entry is gray when its action cannot run where the cursor is: the
+list entries outside a list, the entry of a function key that is gray
+(View, Edit, Copy, Create namespace, Delete, User menu, Help), Shell
+and Attach without a container, Node actions without a node, a panel
+mode the panel does not offer. Port forward, Owners, Used by, Requires,
+Explain and Check access are never gray; on a row they do not apply to,
+they say so on the bottom line. The left and right menus act on their
+own panel; File acts on the active one.
 A menu with more entries than fit on the screen shows as many as fit,
 with an arrow in its frame where more are, and scrolls as the
 highlight moves.

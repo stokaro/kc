@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	pprof "net/http/pprof"
@@ -13,6 +14,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -40,7 +42,7 @@ type cliFlags struct {
 	Namespace     string         `help:"Namespace to open on startup" short:"n"`
 	AllNamespaces bool           `help:"Open all namespaces (wins over -n, as in kubectl)" short:"A" name:"all-namespaces"`
 	PprofAddr     string         `help:"Start net/http/pprof listener on this address (e.g., localhost:6060)"`
-	Verbosity     int            `help:"klog verbosity level (same as --v)" name:"v"`
+	Verbosity     int            `help:"Write a debug log to ~/.kc/debug.log, the last one kept as debug.log.1. 1: kc's requests, 3: also informer list and watch, 6: every HTTP request, 8+: response bodies, Secrets too" name:"v"`
 	As            string         `help:"Username to impersonate for the operation (regular user or service account)"`
 	AsGroup       []string       `help:"Group to impersonate for the operation (repeatable)"`
 	AsUID         string         `help:"UID to impersonate for the operation"`
@@ -122,7 +124,9 @@ func main() {
 	}
 
 	// Configure logging. Default: silent. With -v>=1: log to stderr during startup,
-	// then to ~/.kc/debug.log only once the UI starts. With -v>=3: enable debug logs.
+	// then to ~/.kc/debug.log only once the UI starts. The level of -v is
+	// that of klog and client-go: 3 adds the informers' list and watch, 6
+	// every HTTP request.
 	switchToUILogger, debugLogPath := setupControllerRuntimeLogger(cli.Verbosity)
 	// client-go prints API deprecation warnings ("v1 Endpoints is deprecated")
 	// to stderr by default, which draws over the TUI. Send them through klog,
@@ -161,11 +165,18 @@ func main() {
 	}
 }
 
+// cliDescription is the text --help prints under the usage line: where
+// help and the settings are, since kc's own help is inside the UI.
+const cliDescription = "Kubernetes Commander (kc) - A TUI for Kubernetes.\n\n" +
+	"In kc, F1 opens the help of what has focus and F9 the menus. " +
+	"Settings are read from ~/.kc/config.yaml at start; kc runs with the defaults without it. " +
+	"--v=1 writes a debug log to ~/.kc/debug.log."
+
 // cliOptions returns the kong options main parses the command line with.
 func cliOptions() []kong.Option {
 	return []kong.Option{
 		kong.Name("kc"),
-		kong.Description("Kubernetes Commander (kc) - A TUI for Kubernetes."),
+		kong.Description(cliDescription),
 		kong.UsageOnError(),
 	}
 }
@@ -281,7 +292,7 @@ func selectNamespace(global, override string) string {
 // verbosity so klog -v and controller-runtime logr stay aligned.
 func setupControllerRuntimeLogger(verbosity int) (func(), string) {
 	// Register klog flags so we can set -v programmatically even though Kong owns CLI parsing.
-	klog.InitFlags(nil)
+	registerKlogFlags()
 
 	if verbosity < 1 {
 		ctrllog.SetLogger(logr.Discard())
@@ -315,8 +326,8 @@ func setupControllerRuntimeLogger(verbosity int) (func(), string) {
 	}
 
 	fpath := filepath.Join(dir, "debug.log")
-	_ = os.Remove(fpath)
-	f, err := os.OpenFile(fpath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	keepPreviousLog(fpath)
+	f, err := os.OpenFile(fpath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
 		ctrllog.SetLogger(logr.Discard())
 		klog.SetLogger(logr.Discard())
@@ -354,6 +365,20 @@ func setupControllerRuntimeLogger(verbosity int) (func(), string) {
 		klog.SetOutput(writer)
 		klog.SetLogger(ctrllog.Log)
 	}, fpath
+}
+
+// registerKlogFlags adds klog's flags to flag.CommandLine once; a second
+// registration panics.
+var registerKlogFlags = sync.OnceFunc(func() { klog.InitFlags(nil) })
+
+// keepPreviousLog moves the log of the previous run to path.1, replacing
+// an older one, so a run that went wrong can be read after kc was started
+// again to look at it.
+func keepPreviousLog(path string) {
+	if err := os.Rename(path, path+".1"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// The new log must not start with the old one in it.
+		_ = os.Remove(path)
+	}
 }
 
 func zapLevelForVerbosity(verbosity int) zapcore.Level {
