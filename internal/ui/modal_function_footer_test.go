@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -105,25 +106,26 @@ func TestModalCloseOnEscTimeout(t *testing.T) {
 		m := NewModal("viewer", &mockModel{})
 		m.SetCloseOnSingleEsc(false)
 		m.SetCloseOnEscTimeout(true)
+		m.SetEscTimeout(time.Millisecond)
 		m.SetOnClose(func() tea.Cmd { closed = true; return nil })
 		m.Show()
 		return m, &closed
 	}
 
 	m, closed := newModal()
-	m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	_, timeout := m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	if !m.IsVisible() {
 		t.Fatalf("a lone Esc must wait for the timeout before closing")
 	}
-	m.Update(EscTimeoutMsg{})
+	m.Update(timeout())
 	if m.IsVisible() || !*closed {
 		t.Fatalf("expected modal to close after the Esc timeout (visible=%t closed=%t)", m.IsVisible(), *closed)
 	}
 
 	m, closed = newModal()
-	m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
+	_, timeout = m.Update(tea.KeyPressMsg{Code: tea.KeyEsc})
 	m.Update(tea.KeyPressMsg{Code: '3', Text: "3"})
-	m.Update(EscTimeoutMsg{})
+	m.Update(timeout())
 	if !m.IsVisible() || *closed {
 		t.Fatalf("Esc+digit is F-key emulation and must not close the modal")
 	}

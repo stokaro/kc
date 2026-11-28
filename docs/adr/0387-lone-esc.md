@@ -41,6 +41,11 @@ while the prefix waits. Viewers did not.
    logs viewer, diff viewer, dashboard and terminal setup help pages,
    and `docs/keys.md`, say so. The generated Keys page lists only the
    panel keys and is unchanged.
+5. **A stale Esc timeout leaves a newer Esc alone.** Each Esc of a
+   viewer or dialog has a number, and its timeout carries it, as 0381
+   did for the panels. After `Esc`, a key and `Esc` again, the first
+   timeout used to close the viewer a moment after the second `Esc`,
+   before a digit or a letter could follow it.
 
 ## Alternatives considered
 

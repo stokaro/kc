@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -16,6 +17,11 @@ import (
 	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/appconfig"
 )
+
+// modalEscSeq numbers the Esc sequences of all modals, so a timeout ends
+// only the Esc it was started for, also when another modal took the place
+// of the one that started it.
+var modalEscSeq atomic.Uint64
 
 // Modal represents a modal dialog
 type Modal struct {
@@ -52,6 +58,9 @@ type Modal struct {
 	footerCursor   *tea.Cursor
 	mode           ModalMode
 	escTimeout     time.Duration
+	// escSeq is the number of the Esc that escPressed waits for; see
+	// EscTimeoutMsg.
+	escSeq uint64
 	// name and manager are set by ModalManager.Register; F1 asks the
 	// manager for the help page of this dialog.
 	name    string
@@ -306,7 +315,9 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			// Otherwise arm ESC sequence to allow ESC ESC close
 			m.escPressed = true
-			return m, tea.Tick(m.escTimeout, func(time.Time) tea.Msg { return EscTimeoutMsg{} })
+			m.escSeq = modalEscSeq.Add(1)
+			seq := m.escSeq
+			return m, tea.Tick(m.escTimeout, func(time.Time) tea.Msg { return EscTimeoutMsg{seq: seq} })
 		case "1", "2", "3", "4", "5", "6", "7", "8", "9", "0":
 			if m.escPressed {
 				if fk, ok := functionKeyFromDigit(msg.String()); ok {
@@ -346,7 +357,10 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return model, cmd
 		}
 	case EscTimeoutMsg:
-		if m.escPressed {
+		// Only the timeout of the Esc that waits now ends it: after Esc,
+		// a key and Esc again, the first timeout comes a moment after the
+		// second Esc and used to close the viewer at once.
+		if m.escPressed && msg.seq == m.escSeq {
 			// Timeout expired without second ESC; cancel sequence.
 			m.escPressed = false
 			if m.closeOnEscTimeout {

@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -68,6 +69,37 @@ func TestEscMarkerOnlyInViewers(t *testing.T) {
 		if w := ansi.StringWidth(m.buildFooter(true)); w != 100 {
 			t.Errorf("%s: the bar is %d cells wide, want 100", tc.name, w)
 		}
+	}
+}
+
+// The timeout of an earlier Esc leaves a newer one alone. After Esc, a
+// key and Esc again, the first timeout comes a moment after the second
+// Esc; it used to close the viewer then, before the second Esc had its
+// time for a digit or a letter (#387).
+func TestStaleEscTimeoutLeavesANewerEsc(t *testing.T) {
+	t.Parallel()
+	closed := false
+	m := NewModal("viewer", &hintedModel{hints: viewerHints()})
+	m.SetDimensions(80, 20)
+	m.SetCloseOnSingleEsc(false)
+	m.SetCloseOnEscTimeout(true)
+	m.SetEscTimeout(time.Millisecond)
+	m.SetOnClose(func() tea.Cmd { closed = true; return nil })
+	m.Show()
+
+	_, first := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
+	_, second := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	m.Update(first())
+	if !m.IsVisible() || closed {
+		t.Fatal("the timeout of the first Esc closed the viewer while the second Esc waited")
+	}
+	if line := ansi.Strip(m.buildFooter(true)); !strings.HasPrefix(line, " Esc- ") {
+		t.Errorf("the first timeout ended the second Esc: %q", line)
+	}
+	m.Update(second())
+	if m.IsVisible() || !closed {
+		t.Fatal("the timeout of the second Esc did not close the viewer")
 	}
 }
 

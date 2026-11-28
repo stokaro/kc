@@ -58,8 +58,10 @@ import (
 )
 
 // EscTimeoutMsg ends the Esc sequence of a dialog when its timeout
-// expires. The panels' Esc prefix has its own message, escPrefixTimeoutMsg.
-type EscTimeoutMsg struct{}
+// expires. seq numbers the Esc it was started for, so the timeout of an
+// earlier Esc leaves a newer one alone. The panels' Esc prefix has its own
+// message, escPrefixTimeoutMsg.
+type EscTimeoutMsg struct{ seq uint64 }
 
 // FolderDirtyMsg requests an immediate refresh for the given panel.
 type FolderDirtyMsg struct {
