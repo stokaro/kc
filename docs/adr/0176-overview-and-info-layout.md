@@ -1,6 +1,6 @@
 # 0176. Overview columns, Info layout, scrolling and top-pod links
 
-- Status: Accepted
+- Status: Accepted; the overview finding columns of decision 1 (Name 12, Value 10) amended by [0387](0387-fit-lists-at-80x24.md)
 - Date: 2026-11-23
 - Issue: #176
 

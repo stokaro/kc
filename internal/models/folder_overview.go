@@ -44,8 +44,11 @@ func newOverviewFolder(deps Deps, namespace string, path []string, engine *overv
 // overviewFindingColumns are the columns of finding rows. In a narrow pane
 // the name and a long value give up width, so the state stays visible
 // without horizontal panning (ADR 0176); F3 and Info show the full text.
+// The name keeps 15 cells, enough to tell "/workloads unavailable" from
+// "/workloads rolling out"; the value starts with its number and gives up
+// more.
 func overviewFindingColumns() []table.Column {
-	return []table.Column{{Title: " Name", MinWidth: 12}, {Title: "Value", MinWidth: 10}, {Title: "State"}}
+	return []table.Column{{Title: " Name", MinWidth: 15}, {Title: "Value", MinWidth: 8}, {Title: "State"}}
 }
 
 // Close stops the engine; navigators call it when they drop the folder.
