@@ -114,10 +114,10 @@ func TestWindowZoneAndDrilldown(t *testing.T) {
 	run(t, m, m.Start())
 	requireText(t, screen(t, m, 100, 30), "WINDOW 2026-11-23 14:30:00 .. 15:00:00 +05:30")
 	key(t, m, "enter")
-	if f.focuses[len(f.focuses)-1].Pod != "web-1" {
+	if f.focuses[len(f.focuses)-1].Pod != "web-2" {
 		t.Fatalf("drilldown focus = %+v", f.focuses[len(f.focuses)-1])
 	}
-	requireText(t, screen(t, m, 100, 30), "Pod web-1", "WINDOW 2026-11-23 14:30:00 .. 15:00:00 +05:30")
+	requireText(t, screen(t, m, 100, 30), "Pod web-2", "WINDOW 2026-11-23 14:30:00 .. 15:00:00 +05:30")
 }
 
 // TestSessionOutsideRetention: a fixed window before the session history

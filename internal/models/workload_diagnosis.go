@@ -763,11 +763,10 @@ func (in *workloadInput) eventLinks(namespace string, uid types.UID, fieldPath s
 	return out
 }
 
+// eventEvidence cites an event whole: the Evidence column and the status
+// line cut it to their width, and F3 on the finding shows all of it.
 func eventEvidence(e *corev1.Event) string {
 	msg := strings.TrimSpace(e.Message)
-	if len(msg) > 160 {
-		msg = msg[:157] + "..."
-	}
 	return fmt.Sprintf("%s %s: %s (x%d, last %s)", e.Type, e.Reason, msg, eventCount(e), eventTime(e).UTC().Format(time.RFC3339))
 }
 

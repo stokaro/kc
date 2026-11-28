@@ -190,8 +190,9 @@ func (m *Model) drawScreen(v *view, screen []string, rects map[widget]rect, char
 		switch wd {
 		case widgetTargets:
 			var body []string
-			body, m.itemAt = m.targetLines(v, r.w-2, r.h-2)
-			lines = frame(listTitle(v), listFooter(v), v.focus == wd, r.w, r.h, body)
+			var hidden int
+			body, m.itemAt, hidden = m.targetLines(v, r.w-2, r.h-2)
+			lines = frame(listTitle(v), moreFooter(hidden, listFooter(v)), v.focus == wd, r.w, r.h, body)
 		case widgetEvents:
 			lines = m.eventsFrame(v, r)
 		default:

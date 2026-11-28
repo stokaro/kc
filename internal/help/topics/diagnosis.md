@@ -38,10 +38,11 @@ hidden behind a warning many pods share. The ten highest-ranked symptoms
 are expanded; `more-symptoms` lists the rest, each with a link to its
 first pod. Findings about unreadable sources stay.
 
-The evidence gets the rest of the line. In a narrow panel it is cut
-first, down to 16 columns, and only then the name, resource and namespace
-columns. The bottom status line shows the full text of the row under the
-cursor.
+The evidence gets the rest of the line. In a panel too narrow for 40
+columns of it, the namespace column is left out first, then the resource
+column. Only then is the evidence cut, down to 16 columns, and the name
+after it. The bottom status line shows the full text of the row under
+the cursor, on up to three lines, and `F3` shows all of it (see Keys).
 
 In a Service, the summary shows the type and IP families, selector,
 selected and ready pods, endpoint counts and each port with its
@@ -221,6 +222,11 @@ are listed only for a pod on a node with a CSI volume.
 - `Enter` on a cited object opens its own folder; `/..` comes back.
 - `F3` on a cited object shows its YAML.
 - `F3` on a `log` row opens the logs viewer for that container.
+- `F3` or `Enter` on a finding, its `maybe` and `next` rows, or a cited
+  object that cannot be opened shows the whole finding, wrapped: the
+  title and when it was observed, the detail, every cited object with
+  its evidence, the logs, `maybe` and `next`. On a summary row it shows
+  the summary, on the note the note.
 - `M-j`, `M-b` and `M-d` work on cited objects.
 
 ## Flux and Argo CD

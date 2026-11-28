@@ -1,6 +1,6 @@
 # 0321. A dashboard that looks like kc and explains itself
 
-- Status: Accepted
+- Status: Accepted; "the list is sorted by memory" superseded by [0385](0385-readable-diagnosis-and-dashboard-list.md) (rows that are not well come first)
 - Date: 2026-11-23
 - Issue: #252
 

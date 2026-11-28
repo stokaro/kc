@@ -175,11 +175,11 @@ func newRelatedFolder(ctx context.Context, deps Deps, reader *scopedReader, rele
 		}
 	}
 	path := append(append([]string(nil), objectPath...), segment)
-	last := "Relation"
+	cols := relatedColumns("Relation")
 	if kind.lazy() {
-		last = "Evidence"
+		cols = evidenceColumns()
 	}
-	f.BaseFolder = NewBaseFolder(deps, relatedColumns(last), path)
+	f.BaseFolder = NewBaseFolder(deps, cols, path)
 	rows := newLiveObjectRowSourceWithHooks(f.populate, f.BaseFolder.markDirtyFromSource, f.startWatch)
 	rows.setTarget(liveSourceTarget{gvr: gvr, namespace: namespace, name: name})
 	rows.useBackground(deps)
@@ -201,6 +201,24 @@ const reasonMinWidth = 16
 // narrow. The bottom status line shows the reason in full.
 func relatedColumns(last string) []table.Column {
 	return []table.Column{{Title: " Name", MinWidth: 12}, {Title: "Resource", MinWidth: 7}, {Title: "Namespace", MinWidth: 7}, {Title: last, Fill: true, MinWidth: reasonMinWidth}}
+}
+
+// evidenceKeepWidth is the width the Evidence column of /diagnosis and
+// /rollout keeps before the Namespace and Resource columns are left out.
+const evidenceKeepWidth = 40
+
+// evidenceColumns are the columns of /diagnosis and /rollout. Their rows
+// are mostly about the object's own namespace, and the evidence is what
+// they are read for: while it would get fewer than evidenceKeepWidth
+// columns, the Namespace column is left out, then the Resource column.
+// Only then does the evidence narrow, down to reasonMinWidth, and the
+// name after it. The bottom status line and F3 show the full text.
+func evidenceColumns() []table.Column {
+	cols := relatedColumns("Evidence")
+	cols[1].Drop = 2
+	cols[2].Drop = 1
+	cols[3].Keep = evidenceKeepWidth
+	return cols
 }
 
 // relatedWatch is one watch of a related folder: a type in a namespace,

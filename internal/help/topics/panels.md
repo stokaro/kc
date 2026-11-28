@@ -26,8 +26,12 @@ The first row of a folder is `/..`; `Enter` on it goes back up. The frame
 title shows the path, the bottom border the context and namespace scope
 (`prod : shop`), the filter, and on the right the position and the mode
 (`3/9 • 100% • List`). In a narrow panel the position is cut first, so the
-scope and the filter stay readable. A list across all namespaces gets a
-Namespace column.
+scope and the filter stay readable. The status line above the bottom
+border shows the full text of the row under the cursor. A text wider
+than the panel wraps, to three lines at most (fewer in a short panel);
+once it has grown, the status line keeps its height until you leave the
+folder or the panel width changes, so the list does not jump while the
+cursor moves. A list across all namespaces gets a Namespace column.
 Rows kc considers faults are red: a pod that is Pending, not ready, or
 waiting in CrashLoopBackOff, ImagePullBackOff, ErrImagePull or
 CreateContainerConfigError, a Deployment with missing replicas, a node

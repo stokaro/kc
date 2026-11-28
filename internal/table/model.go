@@ -22,6 +22,16 @@ type Column struct {
 	// to MinWidth or, without one, the width of its title. The columns
 	// that name things then keep their natural width.
 	Fill bool
+	// Keep is the width a Fill column keeps in ModeScroll before the
+	// columns with a Drop give way: while it would get fewer cells than
+	// Keep (or than its text needs, when that is less), the next column
+	// with a Drop is left out. Zero never drops a column for it.
+	Keep int
+	// Drop lets the column be left out in ModeScroll so that a Fill
+	// column keeps its Keep width. The lowest Drop goes first. A dropped
+	// column is not drawn, its title neither. Zero never drops. ModeFit
+	// shows every column.
+	Drop int
 }
 
 // Row represents a single logical row in the table.

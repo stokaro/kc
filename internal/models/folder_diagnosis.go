@@ -358,6 +358,7 @@ func listTyped[T any](ctx context.Context, r RelatedReader, gvr schema.GroupVers
 
 func renderDiagnosis(deps Deps, depsFor func(RelatedRef) Deps, path []string, d diagReport) []table.Row {
 	var rows []table.Row
+	summary := strings.Join(d.Summary, "\n") + "\n"
 	for _, s := range d.Summary {
 		label, value, ok := strings.Cut(s, ": ")
 		if !ok {
@@ -365,18 +366,100 @@ func renderDiagnosis(deps Deps, depsFor func(RelatedRef) Deps, path []string, d 
 		}
 		row := NewRowItem("summary/"+label, []string{label, "", "", value}, append(slices.Clone(path), label), WhiteStyle())
 		row.details = s
-		rows = append(rows, row)
+		rows = append(rows, diagText(row, "Summary", summary))
 	}
 	for _, fd := range d.Findings {
 		rows = append(rows, findingRows(deps, depsFor, path, fd)...)
 	}
-	rows = append(rows, relatedRowsPrefixed(deps, depsFor, path, "backend/", diagRefs(d.Backends))...)
+	for _, r := range relatedRowsPrefixed(deps, depsFor, path, "backend/", diagRefs(d.Backends)) {
+		if item, ok := r.(*RowItem); ok {
+			// A backend that cannot be opened shows why.
+			r = diagText(item, "Backend", item.details+"\n")
+		}
+		rows = append(rows, r)
+	}
 	if d.Note != "" {
 		note := NewRowItem("note", []string{"note", "", "", d.Note}, append(slices.Clone(path), "note"), DimStyle())
 		note.details = d.Note
-		rows = append(rows, note)
+		rows = append(rows, diagText(note, "Note", d.Note+"\n"))
 	}
 	return rows
+}
+
+// diagTextRow is a row of a diagnosis that is text, not an object: a
+// summary line, a finding with its maybe and next rows and the objects it
+// cites that cannot be opened, the note. F3 and Enter show its full
+// text, which the Evidence column and the status line may cut.
+type diagTextRow struct {
+	*RowItem
+	title, body string
+}
+
+func diagText(row *RowItem, title, body string) *diagTextRow {
+	return &diagTextRow{RowItem: row, title: title, body: body}
+}
+
+// ViewContent returns the text the row stands for.
+//
+//revive:disable-next-line:function-result-limit the Viewable interface fixes these six results; internal/ui calls it
+func (r *diagTextRow) ViewContent() (title, body, lang, mime, filename string, err error) {
+	return r.title, r.body, "", "text/plain", "diagnosis.txt", nil
+}
+
+// WrapView reports that the text is prose: the viewer wraps it.
+func (r *diagTextRow) WrapView() bool { return true }
+
+// findingText is the whole of a finding as F3 shows it: the title with
+// its time, the detail, every cited object with its evidence, the logs,
+// the possible explanation and the next step.
+func findingText(fd diagFinding) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s: %s\n", fd.Severity, fd.Title)
+	if !fd.Observed.IsZero() {
+		fmt.Fprintf(&b, "Observed: %s\n", fd.Observed.UTC().Format(time.RFC3339))
+	}
+	if fd.Detail != "" {
+		b.WriteString("\n" + fd.Detail + "\n")
+	}
+	if len(fd.Links) > 0 {
+		b.WriteString("\nEvidence:\n")
+		for _, l := range fd.Links {
+			obj := l.Name
+			if l.Namespace != "" {
+				obj = l.Namespace + "/" + l.Name
+			}
+			if !l.GVR.Empty() {
+				obj = kubectlResource(l.GVR) + " " + obj
+			}
+			var why []string
+			for _, s := range []string{l.Evidence, l.Problem} {
+				if s != "" {
+					why = append(why, s)
+				}
+			}
+			if len(why) > 0 {
+				obj += ": " + strings.Join(why, ": ")
+			}
+			b.WriteString("- " + obj + "\n")
+		}
+	}
+	if len(fd.Logs) > 0 {
+		b.WriteString("\nLogs:\n")
+		for _, l := range fd.Logs {
+			what := "current instance"
+			if l.Spec.Previous {
+				what = "previous instance"
+			}
+			fmt.Fprintf(&b, "- %s: pod %s, container %s, %s\n", l.Label, l.Spec.Pod, l.Spec.Container, what)
+		}
+	}
+	if fd.Hint != "" {
+		b.WriteString("\nMaybe: " + fd.Hint + "\n")
+	}
+	if fd.Next != "" {
+		b.WriteString("\nNext: " + fd.Next + "\n")
+	}
+	return b.String()
 }
 
 // findingRows renders one finding: the observed fact with its time, the
@@ -390,8 +473,15 @@ func findingRows(deps Deps, depsFor func(RelatedRef) Deps, path []string, fd dia
 	}
 	row := NewRowItem(id, []string{fd.Severity.String(), "", "", title}, append(slices.Clone(path), fd.Code), diagStyle(fd.Severity))
 	row.details = strings.TrimSuffix(fd.Title+". "+fd.Detail, " ")
-	rows := []table.Row{row}
-	rows = append(rows, relatedRowsPrefixed(deps, depsFor, path, id+"/", diagRefs(fd.Links))...)
+	text := findingText(fd)
+	rows := []table.Row{diagText(row, fd.Title, text)}
+	for _, r := range relatedRowsPrefixed(deps, depsFor, path, id+"/", diagRefs(fd.Links)) {
+		if item, ok := r.(*RowItem); ok {
+			// A cited object that cannot be opened: F3 shows the finding.
+			r = diagText(item, fd.Title, text)
+		}
+		rows = append(rows, r)
+	}
 	for _, l := range fd.Logs {
 		rows = append(rows, diagLogRow(deps, depsFor, path, id, l))
 	}
@@ -401,7 +491,7 @@ func findingRows(deps Deps, depsFor func(RelatedRef) Deps, path []string, fd dia
 		}
 		r := NewRowItem(id+"/"+extra.label, []string{extra.label, "", "", extra.text}, append(slices.Clone(path), extra.label), DimStyle())
 		r.details = extra.text
-		rows = append(rows, r)
+		rows = append(rows, diagText(r, fd.Title, text))
 	}
 	return rows
 }

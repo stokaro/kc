@@ -510,15 +510,16 @@ func TestDrilldownUpAndOpen(t *testing.T) {
 		t.Errorf("o on the workload = %+v", act.Open)
 	}
 	key(t, m, "shift+tab")
+	// The crash-looping web-2 is listed first; Down selects web-1.
 	key(t, m, "down")
-	if act := key(t, m, "o"); act.Open == nil || act.Open.GVR.Resource != "pods" || act.Open.Name != "web-2" {
+	if act := key(t, m, "o"); act.Open == nil || act.Open.GVR.Resource != "pods" || act.Open.Name != "web-1" {
 		t.Errorf("o on a pod row = %+v", act.Open)
 	}
 	reads := len(f.reads)
 	key(t, m, "enter")
-	requireText(t, screen(t, m, 150, 42), "namespace shop › Deployment web › pod web-2", ".. up to Deployment shop/web")
+	requireText(t, screen(t, m, 150, 42), "namespace shop › Deployment web › pod web-1", ".. up to Deployment shop/web")
 	last := f.focuses[len(f.focuses)-1]
-	if last.Pod != "web-2" || last.PodNamespace != "shop" {
+	if last.Pod != "web-1" || last.PodNamespace != "shop" {
 		t.Errorf("drilldown focus = %+v", last)
 	}
 	if len(f.reads) != reads+1 || f.reads[len(f.reads)-1].Kind != promhistory.ScopePod {
@@ -529,7 +530,7 @@ func TestDrilldownUpAndOpen(t *testing.T) {
 	}
 	lines := screen(t, m, 150, 42)
 	requireText(t, lines, "Pods of Deployment web")
-	if contains(lines[:1], "pod web-2") {
+	if contains(lines[:1], "pod web-1") {
 		t.Error("Backspace did not leave the pod")
 	}
 	// Up from the target the dashboard opened for: the namespace scope.
@@ -619,7 +620,7 @@ func TestResume(t *testing.T) {
 	// Same context: the drilldown and the session history come back.
 	m = m.Resume(f.sources(false), web)
 	run(t, m, m.Start())
-	requireText(t, screen(t, m, 150, 42), "› pod web-1")
+	requireText(t, screen(t, m, 150, 42), "› pod web-2")
 	key(t, m, "esc")
 	requireText(t, screen(t, m, 150, 42), "3 samples")
 	// Another context starts at the target again.
@@ -630,7 +631,7 @@ func TestResume(t *testing.T) {
 	run(t, m, m.Start())
 	lines := screen(t, m, 150, 42)
 	requireText(t, lines, "kind-other › all namespaces")
-	if contains(lines, "pod web-1") {
+	if contains(lines, "pod web-2") {
 		t.Error("a dashboard of another context kept the drilldown")
 	}
 }
@@ -698,8 +699,8 @@ func TestWheelScrollsLists(t *testing.T) {
 	}
 	cmd, _ := m.Update(tea.MouseWheelMsg{Button: tea.MouseWheelDown, X: 5, Y: podRow})
 	run(t, m, cmd)
-	if act := key(t, m, "o"); act.Open == nil || act.Open.Name != "web-2" {
-		t.Errorf("o after the wheel over the pods = %+v, want web-2", act.Open)
+	if act := key(t, m, "o"); act.Open == nil || act.Open.Name != "web-1" {
+		t.Errorf("o after the wheel over the pods = %+v, want web-1", act.Open)
 	}
 	if m.EventsFocused() {
 		t.Error("the Events list has the focus after the wheel over the pods")
@@ -781,6 +782,65 @@ func TestLaneUnderSideBySideCharts(t *testing.T) {
 
 // TestShortListShowsThePodsOfTheSelection: a namespace with few
 // workloads uses the rest of the list for the pods of the selected one.
+// TestUnwellWorkloadsComeFirst: the workloads that are not well are
+// listed first, whatever memory they use, so at 80x24, where the box has
+// room for two lines, the crash-looping one shows and the box says how
+// many rows it cut.
+func TestUnwellWorkloadsComeFirst(t *testing.T) {
+	t.Parallel()
+	jobGVR := schema.GroupVersionResource{Group: "batch", Version: "v1", Resource: "jobs"}
+	workload := func(gvr schema.GroupVersionResource, name string, ready int, mem float64, problem string, oom int) models.UsageRow {
+		return models.UsageRow{
+			Workload: &models.InfoWorkload{GVR: gvr, Namespace: "batch", Name: name}, Namespace: "batch", Name: name,
+			Pods: 2, Ready: ready, Measured: 2, Problem: problem, OOMKilled: oom,
+			CPU:    models.ResourceAmount{Used: 0.1, UsedKnown: true, Requests: 1},
+			Memory: models.ResourceAmount{Used: mem, UsedKnown: true, Requests: 512 << 20},
+		}
+	}
+	a := measured()
+	// The engine's order: memory used, most first.
+	a.Rows = []models.UsageRow{
+		workload(deployGVR, "worker", 2, 300<<20, "", 0),
+		workload(jobGVR, "bigjob", 2, 200<<20, "", 0),
+		workload(deployGVR, "cache", 2, 100<<20, "", 1),
+		workload(deployGVR, "report", 0, 10<<20, "CrashLoopBackOff", 0),
+	}
+	scope := dashboard.Target{Kind: dashboard.KindScope, Namespace: "batch"}
+	f := &fakes{now: t0, amounts: a}
+
+	m := open(t, f, false, scope, 80, 24)
+	lines := screen(t, m, 80, 24)
+	requireText(t, lines, "Workloads in batch", "Deployment report", "⚠ CrashLoopBackOff", "+3 more · 4 workloads")
+	if contains(lines, "worker") {
+		t.Errorf("a healthy workload is listed before the failing one:\n%s", strings.Join(lines, "\n"))
+	}
+	if act := key(t, m, "o"); act.Open == nil || act.Open.Name != "report" {
+		t.Errorf("o on the first row = %+v, want the failing workload", act.Open)
+	}
+
+	// With room for all: failing, then an OOM kill, then the rest in the
+	// engine's order, and no marker.
+	m = open(t, f, false, scope, 120, 36)
+	lines = screen(t, m, 120, 36)
+	order := []string{"Deployment report", "Deployment cache", "Deployment worker", "Job bigjob"}
+	at := make([]int, len(order))
+	for i, name := range order {
+		at[i] = -1
+		for j, l := range lines {
+			if strings.Contains(l, name) {
+				at[i] = j
+				break
+			}
+		}
+		if at[i] < 0 || (i > 0 && at[i] <= at[i-1]) {
+			t.Fatalf("rows are not in the order %q:\n%s", order, strings.Join(lines, "\n"))
+		}
+	}
+	if contains(lines, "more ·") {
+		t.Errorf("a list that fits says it cut rows:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
 func TestShortListShowsThePodsOfTheSelection(t *testing.T) {
 	t.Parallel()
 	a := measured()
