@@ -50,10 +50,12 @@ func (s *nativeSession) TarStream(ctx context.Context, dir, name string) (io.Rea
 }
 
 // tarCreateScript runs tar cf - and keeps a heartbeat file fresh while it
-// runs. Arguments: heartbeat file, directory, name.
+// runs. Arguments: heartbeat file, directory, name. The script touches the
+// file itself first, so the loop sleeps before each touch: a short tar ends
+// and kills the loop while it sleeps, and no touch outlives the script.
 const tarCreateScript = `hb=$1 dir=$2 name=$3
 touch "$hb" 2>/dev/null
-( while kill -0 $$ 2>/dev/null; do touch "$hb" 2>/dev/null; sleep 10; done ) </dev/null >/dev/null 2>&1 &
+( while sleep 10 && kill -0 $$ 2>/dev/null; do touch "$hb" 2>/dev/null; done ) </dev/null >/dev/null 2>&1 &
 hbpid=$!
 tar -cf - -C "$dir" "./$name"
 rc=$?
