@@ -1858,10 +1858,23 @@ func (a *App) setBackdrop(modal *Modal, background string) {
 }
 
 func (a *App) configureModalWindow(modal *Modal, content any, panelIdx int, background string, fallbackWinW, fallbackWinH int) {
+	modal.SetWindowed(0, 0, background)
+	a.setBackdrop(modal, background)
+	modal.refit = func() { a.fitModalWindow(modal, content, panelIdx, fallbackWinW, fallbackWinH) }
+	modal.refit()
+}
+
+// fitModalWindow sizes and places the window of a dialog that belongs to
+// panel panelIdx (or to the screen when it is negative). The dialog may
+// be as wide as the screen: cut to its panel, a confirmation lost the end
+// of its kubectl command (#382). A dialog that fits its panel stays
+// centered over it; a wider one is centered on the screen, as mc centers
+// its dialogs.
+func (a *App) fitModalWindow(modal *Modal, content any, panelIdx, fallbackWinW, fallbackWinH int) {
 	panelWidth, panelOffset, centered := a.modalPanelMetrics(panelIdx)
 	panelHeight := a.panelsHeight()
 	headerOffset := a.menuBarRows() + panelHeaderOffset
-	maxFrameWidth := max(min(panelWidth-2, a.width-4), 6)
+	maxFrameWidth := max(a.width-4, 6)
 	maxFrameHeight := max(min(panelHeight-2, a.height-4), 6)
 	maxContentWidth := max(1, maxFrameWidth-2)
 	maxContentHeight := max(1, maxFrameHeight-2)
@@ -1904,10 +1917,12 @@ func (a *App) configureModalWindow(modal *Modal, content any, panelIdx int, back
 		setter.SetDimensions(innerW, innerH)
 	}
 	modal.SetDimensions(a.width, a.height)
-	modal.SetWindowed(winW, winH, background)
-	a.setBackdrop(modal, background)
+	modal.winWidth, modal.winHeight = winW, winH
 
 	offsetX := panelOffset + max(0, (panelWidth-winW)/2)
+	if winW > panelWidth-2 {
+		centered = true
+	}
 	panelUsable := max(0, panelHeight-headerOffset-1)
 	offsetY := headerOffset
 	if panelUsable > winH {

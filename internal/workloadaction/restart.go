@@ -114,8 +114,9 @@ func (c *RestartChange) Confirmation() Confirmation {
 			{kind, c.ref.Name},
 			{"Restarted at", c.at},
 		},
-		Notes:  withCommand(notes, c.env.Kubectl("rollout", "restart", kubectlTarget(c.ref), "-n", c.ref.Namespace)),
-		Action: "Restart",
+		Notes:   notes,
+		Command: c.env.Kubectl("rollout", "restart", kubectlTarget(c.ref), "-n", c.ref.Namespace),
+		Action:  "Restart",
 	}
 }
 

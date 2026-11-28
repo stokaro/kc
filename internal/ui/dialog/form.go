@@ -28,7 +28,7 @@ type Rule struct{}
 // Input is an input line. The Form focuses and blurs Model; the owner
 // reads its value.
 type Input struct {
-	Model *textinput.Model
+	Model *Field
 }
 
 // Check is a check box. The Form flips On when the user toggles it.
@@ -353,7 +353,7 @@ func (f *Form) View(width int) (string, *tea.Cursor, []int) {
 		case Input:
 			if it.Model != nil {
 				// One column stays free for the cursor after the text.
-				fitInput(it.Model, max(1, inner-1))
+				fitInput(&it.Model.Model, max(1, inner-1))
 				// The field stays on one line: a wrapped field would shift
 				// every row below it off the rows the frame joins.
 				field := f.Skin.Input.Width(inner).Render(ansi.Truncate(it.Model.View(), inner, ""))

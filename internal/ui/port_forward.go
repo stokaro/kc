@@ -192,6 +192,7 @@ func (m *portForwardModel) SetDimensions(w, h int) { m.modal.SetDimensions(w, h)
 func (m *portForwardModel) PreferredSize(maxW, maxH int) (width, height int) {
 	return m.modal.PreferredSize(maxW, maxH)
 }
+func (m *portForwardModel) NeedsRefit() bool          { return m.modal.NeedsRefit() }
 func (m *portForwardModel) FooterHints() []FooterHint { return m.modal.FooterHints() }
 func (m *portForwardModel) FocusInput() tea.Cmd       { return m.modal.FocusInput() }
 func (m *portForwardModel) View() tea.View            { return m.modal.View() }

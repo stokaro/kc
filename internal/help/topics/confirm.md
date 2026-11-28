@@ -24,6 +24,10 @@ From top to bottom:
   check the change or to run it yourself later. A custom command shows
   `Command:` instead, with the command as it will run.
 
+The dialog grows to the width of its lines, up to the width of the
+screen, and may cover both panels. A line that is still too long wraps
+at spaces, so the whole command stays readable.
+
 The buttons are the action, named after it (`Scale`, `Restart`, `Stop`,
 `Drain`), and `Cancel`.
 

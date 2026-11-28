@@ -3,7 +3,6 @@ package ui
 import (
 	"strings"
 
-	textinput "charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
@@ -19,7 +18,7 @@ const commandPromptModal = "command_prompt"
 // that Left/Right/Space cycle through.
 type commandPromptField struct {
 	prompt appconfig.CommandPrompt
-	input  textinput.Model
+	input  dialog.Field
 	choice int
 }
 
@@ -67,13 +66,7 @@ func NewCommandPromptModel(prompts []appconfig.CommandPrompt, defaults map[strin
 				}
 			}
 		} else {
-			f.input = textinput.New()
-			f.input.Prompt = ""
-			f.input.CharLimit = 0
-			f.input.SetVirtualCursor(false)
-			f.input.SetStyles(dialog.InputStyles(dialog.Normal()))
-			f.input.SetValue(def)
-			f.input.CursorEnd()
+			f.input = dialog.NewInput(dialog.Normal(), def)
 		}
 		m.fields = append(m.fields, f)
 	}

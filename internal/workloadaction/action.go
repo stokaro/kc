@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	appsv1 "k8s.io/api/apps/v1"
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	crclient "sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -35,6 +36,10 @@ type Env struct {
 	Context string
 	// Kubectl formats the equivalent kubectl command.
 	Kubectl func(args ...string) string
+	// Autoscalers returns the HorizontalPodAutoscalers that target ref. It
+	// may wait on access reviews and the cache, so actions call it off the
+	// UI goroutine; nil means kc cannot tell.
+	Autoscalers func(ctx context.Context, ref Ref) ([]autoscalingv2.HorizontalPodAutoscaler, error)
 }
 
 // Ref names one object by its full GVR. It matches models.ObjectRef from
@@ -149,17 +154,10 @@ func kubectlTarget(ref Ref) string {
 	return res + "/" + ref.Name
 }
 
-// withCommand appends the equivalent kubectl command to the notes,
-// wrapped to the dialog width.
-//
-// Follow-up after #80: set models.Confirmation.Command instead.
-func withCommand(notes []string, cmd string) []string {
-	out := append([]string(nil), notes...)
-	out = append(out, "", "Same as:")
-	return append(out, wrapWords(cmd, noteWidth)...)
-}
-
-// noteWidth keeps note lines narrow enough for the red dialog.
+// noteWidth keeps note lines narrow, so prose does not set the width of
+// the red dialog. The kubectl command goes in Confirmation.Command whole:
+// the dialog sizes itself to it and wraps it only when the screen is too
+// narrow (#382).
 const noteWidth = 50
 
 // wrapWords breaks s into lines of at most width characters at spaces,

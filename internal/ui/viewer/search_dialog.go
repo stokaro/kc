@@ -7,6 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	"github.com/stokaro/kc/internal/ui/dialog"
 	uistyles "github.com/stokaro/kc/internal/ui/styles"
 )
 
@@ -36,7 +37,7 @@ var (
 
 // searchDialog is the modal search form shown over the viewer.
 type searchDialog struct {
-	input textinput.Model
+	input dialog.Field
 	opts  SearchOptions
 	focus int
 	err   string
@@ -50,9 +51,10 @@ const (
 	searchDialogCanceled
 )
 
+// newSearchDialog opens the form with the previous search selected, as
+// mc does: typing replaces it, a cursor key keeps it for editing.
 func newSearchDialog(query string, opts SearchOptions) *searchDialog {
-	ti := textinput.New()
-	ti.Prompt = ""
+	ti := dialog.NewInput(dialog.Normal(), query)
 	st := textinput.DefaultLightStyles()
 	st.Focused.Text = searchDialogInput
 	st.Focused.Prompt = searchDialogInput
@@ -61,8 +63,6 @@ func newSearchDialog(query string, opts SearchOptions) *searchDialog {
 	st.Cursor.Color = lipgloss.Black
 	ti.SetStyles(st)
 	ti.SetVirtualCursor(true)
-	ti.SetValue(query)
-	ti.CursorEnd()
 	return &searchDialog{input: ti, opts: opts}
 }
 

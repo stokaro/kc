@@ -4,6 +4,8 @@ import (
 	"context"
 	"sync"
 
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
+
 	"github.com/stokaro/kc/internal/models"
 	table "github.com/stokaro/kc/internal/table"
 )
@@ -26,6 +28,9 @@ func EnvFor(deps models.Deps) Env {
 		Client:  deps.Cl.GetClient(),
 		Context: deps.CtxName,
 		Kubectl: func(args ...string) string { return models.KubectlCommand(deps, args...) },
+		Autoscalers: func(ctx context.Context, ref Ref) ([]autoscalingv2.HorizontalPodAutoscaler, error) {
+			return models.HPAsTargeting(ctx, deps, gvkOf(ref.GVR).GroupKind(), ref.Namespace, ref.Name)
+		},
 	}
 }
 

@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	textinput "charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -58,7 +57,7 @@ type TransferModel struct {
 	// dest is the "to:" line of a copy from a container; conflictsAt
 	// counts the entries that exist in a directory, to keep the note
 	// under it current while the user edits it.
-	dest        textinput.Model
+	dest        dialog.Field
 	conflictsAt func(dir string) int
 	conflicts   int
 	overwrite   bool

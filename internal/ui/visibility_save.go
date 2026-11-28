@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strings"
 
-	textinput "charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/stokaro/kc/internal/ui/dialog"
@@ -82,7 +81,7 @@ type VisibilitySaveModel struct {
 	saved   appconfig.ResourcesVisibilityConfig
 	context string
 
-	input         textinput.Model
+	input         dialog.Field
 	bindContext   bool
 	globalDefault bool
 	form          dialog.Form

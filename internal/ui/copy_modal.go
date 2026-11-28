@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	textinput "charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
@@ -30,7 +29,7 @@ const (
 // target input line, an option and the buttons.
 type CopyToLocalModel struct {
 	subject       string
-	input         textinput.Model
+	input         dialog.Field
 	overwrite     bool
 	form          dialog.Form
 	errMsg        string

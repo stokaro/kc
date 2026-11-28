@@ -2,12 +2,16 @@ package workloadaction
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	appsv1 "k8s.io/api/apps/v1"
 	autoscalingv1 "k8s.io/api/autoscaling/v1"
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -17,6 +21,12 @@ import (
 )
 
 const scaleSubresource = "scale"
+
+// autoscalerCheckTimeout bounds how long Prepare waits for the
+// HorizontalPodAutoscaler check beside the scale read. The informer of a
+// cluster that has not listed HPAs yet may take longer; the dialog then
+// says the check did not finish.
+const autoscalerCheckTimeout = 2 * time.Second
 
 func scalable(gvr schema.GroupVersionResource) bool {
 	return gvr == DeploymentsGVR || gvr == StatefulSetsGVR || gvr == ReplicaSetsGVR
@@ -41,13 +51,21 @@ func typedScaleTarget(ref Ref) (crclient.Object, error) {
 }
 
 // PrepareScale reads the current replica count through the scale
-// subresource. The returned change keeps that count until the user
-// answers its Question.
+// subresource and, beside it, the HorizontalPodAutoscalers that target the
+// object. The returned change keeps that count until the user answers its
+// Question.
 func PrepareScale(ctx context.Context, env Env, ref Ref) (Change, error) {
 	obj, err := typedScaleTarget(ref)
 	if err != nil {
 		return nil, err
 	}
+	checkCtx, cancel := context.WithTimeout(ctx, autoscalerCheckTimeout)
+	defer cancel()
+	// Buffered, so a check that outlives the wait (an access review runs on
+	// the cluster's own deadline) finishes and is dropped.
+	checked := make(chan autoscalerCheck, 1)
+	go func() { checked <- checkAutoscalers(checkCtx, env, ref) }()
+
 	ctrllog.FromContext(ctx).WithName("workloadaction").Info("client get",
 		"gvr", ref.GVR.String(), "subresource", scaleSubresource, "namespace", ref.Namespace, "name", ref.Name)
 	scale := &autoscalingv1.Scale{}
@@ -65,17 +83,96 @@ func PrepareScale(ctx context.Context, env Env, ref Ref) (Change, error) {
 			}
 		}
 	}
+	c.autoscalers = waitAutoscalers(checkCtx, checked)
 	return c, nil
 }
 
 // ScaleChange sets the replica count of a Deployment, StatefulSet or
 // ReplicaSet through its scale subresource, as kubectl scale does.
 type ScaleChange struct {
-	env        Env
-	ref        Ref
-	current    int32
-	replicas   int32
-	controller string // "Deployment web" for a controlled ReplicaSet
+	env         Env
+	ref         Ref
+	current     int32
+	replicas    int32
+	controller  string // "Deployment web" for a controlled ReplicaSet
+	autoscalers autoscalerCheck
+}
+
+// autoscalerCheck is what Prepare learned about the
+// HorizontalPodAutoscalers that target the object: the ones it found, or
+// why it does not know.
+type autoscalerCheck struct {
+	hpas []autoscalingv2.HorizontalPodAutoscaler
+	err  error
+}
+
+// errNoAutoscalerCheck is the check of an Env that cannot read HPAs.
+var errNoAutoscalerCheck = errors.New("no HPA reader")
+
+func checkAutoscalers(ctx context.Context, env Env, ref Ref) autoscalerCheck {
+	if env.Autoscalers == nil {
+		return autoscalerCheck{err: errNoAutoscalerCheck}
+	}
+	hpas, err := env.Autoscalers(ctx, ref)
+	return autoscalerCheck{hpas: hpas, err: err}
+}
+
+// waitAutoscalers returns the check's result, or a timeout when it did not
+// finish within ctx.
+func waitAutoscalers(ctx context.Context, checked <-chan autoscalerCheck) autoscalerCheck {
+	select {
+	case c := <-checked:
+		return c
+	case <-ctx.Done():
+		select {
+		case c := <-checked:
+			return c
+		default:
+			return autoscalerCheck{err: ctx.Err()}
+		}
+	}
+}
+
+// notes are the confirmation's lines about autoscalers: none when the
+// check found none, the HPAs it found, or a warning that one may exist
+// when the check was denied or did not finish.
+func (a autoscalerCheck) notes(ref Ref) []string {
+	var text string
+	switch {
+	case a.err == nil && len(a.hpas) == 0:
+		return nil
+	case a.err == nil && len(a.hpas) == 1:
+		h := a.hpas[0]
+		minR := int32(1)
+		if h.Spec.MinReplicas != nil {
+			minR = *h.Spec.MinReplicas
+		}
+		text = fmt.Sprintf("HorizontalPodAutoscaler %s targets %s (min %d, max %d) and may change the count again.",
+			h.Name, ref.Name, minR, h.Spec.MaxReplicas)
+	case a.err == nil:
+		names := make([]string, 0, len(a.hpas))
+		for _, h := range a.hpas {
+			names = append(names, h.Name)
+		}
+		text = fmt.Sprintf("HorizontalPodAutoscalers %s target %s and may change the count again.", strings.Join(names, ", "), ref.Name)
+	case apierrors.IsForbidden(a.err):
+		text = fmt.Sprintf("kc may not list HorizontalPodAutoscalers in %s; one that targets %s may change the count again.", ref.Namespace, ref.Name)
+	default:
+		text = fmt.Sprintf("kc could not check for a HorizontalPodAutoscaler (%s); one that targets %s may change the count again.",
+			autoscalerCheckProblem(a.err), ref.Name)
+	}
+	return wrapWords(text, noteWidth)
+}
+
+// autoscalerCheckProblem says in a few words why the check gave no answer.
+func autoscalerCheckProblem(err error) string {
+	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		return "it did not finish in time"
+	case errors.Is(err, errNoAutoscalerCheck):
+		return "not available here"
+	}
+	return err.Error()
 }
 
 var (
@@ -99,15 +196,27 @@ func (c *ScaleChange) Question() Question {
 	}
 }
 
-// Answer parses the replica count.
+// Answer parses the replica count. The current count is refused: the
+// change would do nothing.
 func (c *ScaleChange) Answer(value string) (Change, error) {
 	n, err := strconv.ParseInt(strings.TrimSpace(value), 10, 32)
 	if err != nil || n < 0 {
 		return nil, fmt.Errorf("enter a whole number, 0 or more")
 	}
+	if int32(n) == c.current {
+		return nil, fmt.Errorf("%s already has %s", c.ref.Name, replicaCount(c.current))
+	}
 	next := *c
 	next.replicas = int32(n)
 	return &next, nil
+}
+
+// replicaCount is "1 replica" or "n replicas".
+func replicaCount(n int32) string {
+	if n == 1 {
+		return "1 replica"
+	}
+	return fmt.Sprintf("%d replicas", n)
 }
 
 func (c *ScaleChange) patch() []byte {
@@ -125,9 +234,7 @@ func (c *ScaleChange) Confirmation() Confirmation {
 			"The ReplicaSet is controlled by "+c.controller+",",
 			"which sets the replica count back.")
 	}
-	notes = append(notes,
-		"A HorizontalPodAutoscaler that targets it may",
-		"change the count again.")
+	notes = append(notes, c.autoscalers.notes(c.ref)...)
 	return Confirmation{
 		Title: "Scale " + kind + "?",
 		Details: [][2]string{
@@ -136,8 +243,9 @@ func (c *ScaleChange) Confirmation() Confirmation {
 			{kind, c.ref.Name},
 			{"Replicas", fmt.Sprintf("%d -> %d", c.current, c.replicas)},
 		},
-		Notes: withCommand(notes, c.env.Kubectl("scale", kubectlTarget(c.ref),
-			fmt.Sprintf("--replicas=%d", c.replicas), "-n", c.ref.Namespace)),
+		Notes: notes,
+		Command: c.env.Kubectl("scale", kubectlTarget(c.ref),
+			fmt.Sprintf("--replicas=%d", c.replicas), "-n", c.ref.Namespace),
 		Action: "Scale",
 	}
 }

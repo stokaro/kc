@@ -24,7 +24,9 @@ highlighted by its type. Container logs have their own viewer.
 - `Left`/`Right` or `h`/`l` scroll sideways; `C-a` and `C-e` go to
   the start and the end of the lines. The mouse wheel scrolls.
 - `F7`, `/` or `C-f` opens the search dialog. `n` or `Shift-F7` goes
-  to the next match, `N` to the previous one.
+  to the next match, `N` to the previous one. The dialog offers the
+  last search, selected as in mc: typing replaces it, and `Left`,
+  `Right`, `Home` or `End` keep it for editing.
 - `M-a` copies the whole content; `M-c` copies the kubectl command.
 - Drag with the left mouse button to select text; releasing copies
   the selection. A click or `Esc` clears it.

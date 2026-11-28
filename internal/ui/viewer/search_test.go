@@ -162,3 +162,34 @@ func TestSearchDialogPaste(t *testing.T) {
 		t.Fatalf("paste should fill the search string, got %q", got)
 	}
 }
+
+// Issue #382: a prefilled input took typing at its end. The search dialog
+// opens with the previous search selected, as in mc: typing replaces it,
+// and Right keeps it for editing.
+func TestSearchDialogReplacesThePreviousSearch(t *testing.T) {
+	w := New("")
+	w.SetContent("alpha\nbeta\nalphabet", Metadata{})
+	w.Resize(60, 20)
+	w.searchQuery = "alpha"
+
+	w.Update(key("f7"))
+	typeText(w, "beta")
+	if got := w.searchDialog.query(); got != "beta" {
+		t.Fatalf("typing into the previous search gave %q, want beta", got)
+	}
+	w.Update(key("esc"))
+
+	w.Update(key("f7"))
+	w.Update(key("right"))
+	typeText(w, "bet")
+	if got := w.searchDialog.query(); got != "alphabet" {
+		t.Fatalf("Right then typing gave %q, want alphabet", got)
+	}
+	w.Update(key("esc"))
+
+	w.Update(key("f7"))
+	w.Update(tea.PasteMsg{Content: "gamma"})
+	if got := w.searchDialog.query(); got != "gamma" {
+		t.Fatalf("a paste into the previous search gave %q, want gamma", got)
+	}
+}
