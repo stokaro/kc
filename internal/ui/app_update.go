@@ -642,16 +642,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 	case localEditFinishedMsg:
 		return a, a.handleLocalEditFinished(msg)
 	case kubectlEditFinishedMsg:
-		if msg.err != nil {
-			if a.toastLogger != nil {
-				a.enqueueCmd(a.toastLogger.Errorf("kubectl edit %s failed: %v", msg.resourceRef, msg.err))
-			} else {
-				a.enqueueCmd(a.ShowToast(fmt.Sprintf("kubectl edit failed: %v", msg.err), 5*time.Second))
-			}
-			return a, nil
-		}
-		a.refreshPanelAfterEdit(msg.panelIndex)
-		return a, nil
+		return a, a.handleKubectlEditFinished(msg)
 	case viewNameMsg:
 		return a, a.handleViewName(msg)
 	case panelcontent.MarkGroupRequest:

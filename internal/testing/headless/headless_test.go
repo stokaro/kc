@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -34,45 +35,18 @@ func TestHeadlessSession(t *testing.T) {
 	if os.Getenv("KC_HEADLESS") != "1" {
 		t.Skip("run make test-headless for the binary smoke test")
 	}
-	cfg := kcenvtest.Start(t)
-	client, err := kubernetes.NewForConfig(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := client.CoreV1().Namespaces().Create(t.Context(), &corev1.Namespace{Name: "kc-smoke"}, metav1.CreateOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	probe := &corev1.ConfigMap{Name: "headless-probe", Namespace: "kc-smoke"}
-	if _, err := client.CoreV1().ConfigMaps("kc-smoke").Create(t.Context(), probe, metav1.CreateOptions{}); err != nil {
-		t.Fatal(err)
-	}
-	home := t.TempDir()
-	kubeconfig := filepath.Join(home, "kubeconfig")
-	kcfg := clientcmdapi.NewConfig()
-	kcfg.Clusters["envtest"] = &clientcmdapi.Cluster{Server: cfg.Host, CertificateAuthorityData: cfg.CAData}
-	kcfg.AuthInfos["envtest"] = &clientcmdapi.AuthInfo{ClientCertificateData: cfg.CertData, ClientKeyData: cfg.KeyData, Token: cfg.BearerToken}
-	kcfg.Contexts["kc-smoke"] = &clientcmdapi.Context{Cluster: "envtest", AuthInfo: "envtest", Namespace: "kc-smoke"}
-	kcfg.CurrentContext = "kc-smoke"
-	if err := clientcmd.WriteToFile(*kcfg, kubeconfig); err != nil {
-		t.Fatal(err)
-	}
+	_, home, kubeconfig := smokeCluster(t)
 
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	t.Cleanup(cancel)
 	s := startKC(t, ctx, home, kubeconfig)
-	ready := func(screen string) bool {
-		lines := strings.Split(screen, "\n")
-		footer := lines[len(lines)-1]
-		return strings.Contains(screen, "kc-smoke") && strings.Contains(screen, "headless-probe") &&
-			strings.Contains(footer, "Help") && strings.Contains(footer, "Quit")
-	}
-	s.until(ctx, "initial panels and function bar", ready)
+	s.until(ctx, "initial panels and function bar", smokeReady)
 	s.send("resize 100 24")
 	if got := s.line(); got != "resized to 100x24" {
 		t.Fatalf("resize response: %q", got)
 	}
 	s.rows = 24
-	frame := s.until(ctx, "panels and function bar after resize", ready)
+	frame := s.until(ctx, "panels and function bar after resize", smokeReady)
 	for line := range strings.SplitSeq(frame, "\n") {
 		if width := ansi.StringWidth(line); width > 100 {
 			t.Fatalf("resized frame line is %d cells wide: %q", width, line)
@@ -82,7 +56,7 @@ func TestHeadlessSession(t *testing.T) {
 	s.send("key f1\nkey f1")
 	s.until(ctx, "help window", func(screen string) bool { return strings.Contains(screen, "Using the help") })
 	s.send("key f10")
-	s.until(ctx, "closed help", func(screen string) bool { return ready(screen) && !strings.Contains(screen, "Using the help") })
+	s.until(ctx, "closed help", func(screen string) bool { return smokeReady(screen) && !strings.Contains(screen, "Using the help") })
 	// The full-screen terminal hands every key but C-o to the shell: C-u
 	// kills the typed line instead of swapping the hidden panels (#376).
 	s.send("key ctrl+o")
@@ -97,7 +71,7 @@ func TestHeadlessSession(t *testing.T) {
 		return false
 	})
 	s.send("key ctrl+o")
-	s.until(ctx, "panels after C-o", ready)
+	s.until(ctx, "panels after C-o", smokeReady)
 	// An exit of the shell does not end kc: kc starts a new shell, returns
 	// from the full-screen terminal to the panels and says so (#375).
 	s.send("key ctrl+o")
@@ -116,9 +90,47 @@ func TestHeadlessSession(t *testing.T) {
 		return false
 	})
 	s.send("key ctrl+o")
-	s.until(ctx, "panels after the new shell", ready)
+	s.until(ctx, "panels after the new shell", smokeReady)
 	// With nothing running, F10 quits at once.
 	s.quit(ctx)
+}
+
+// smokeCluster starts envtest with the namespace kc-smoke and the
+// ConfigMap headless-probe in it, and writes a kubeconfig for it into a
+// new home directory.
+func smokeCluster(t *testing.T) (client kubernetes.Interface, home, kubeconfig string) {
+	t.Helper()
+	cfg := kcenvtest.Start(t)
+	client, err := kubernetes.NewForConfig(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.CoreV1().Namespaces().Create(t.Context(), &corev1.Namespace{Name: "kc-smoke"}, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	probe := &corev1.ConfigMap{Name: "headless-probe", Namespace: "kc-smoke"}
+	if _, err := client.CoreV1().ConfigMaps("kc-smoke").Create(t.Context(), probe, metav1.CreateOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	home = t.TempDir()
+	kubeconfig = filepath.Join(home, "kubeconfig")
+	kcfg := clientcmdapi.NewConfig()
+	kcfg.Clusters["envtest"] = &clientcmdapi.Cluster{Server: cfg.Host, CertificateAuthorityData: cfg.CAData}
+	kcfg.AuthInfos["envtest"] = &clientcmdapi.AuthInfo{ClientCertificateData: cfg.CertData, ClientKeyData: cfg.KeyData, Token: cfg.BearerToken}
+	kcfg.Contexts["kc-smoke"] = &clientcmdapi.Context{Cluster: "envtest", AuthInfo: "envtest", Namespace: "kc-smoke"}
+	kcfg.CurrentContext = "kc-smoke"
+	if err := clientcmd.WriteToFile(*kcfg, kubeconfig); err != nil {
+		t.Fatal(err)
+	}
+	return client, home, kubeconfig
+}
+
+// smokeReady reports the panels of smokeCluster with the function bar.
+func smokeReady(screen string) bool {
+	lines := strings.Split(screen, "\n")
+	footer := lines[len(lines)-1]
+	return strings.Contains(screen, "kc-smoke") && strings.Contains(screen, "headless-probe") &&
+		strings.Contains(footer, "Help") && strings.Contains(footer, "Quit")
 }
 
 // TestHeadlessStalledServer starts kc against a server that accepts
@@ -197,8 +209,9 @@ func stalledServer(t *testing.T) string {
 }
 
 // startKC runs kc (through TestKCChild) in the driver at 120x30, with
-// home as its home directory and kubeconfig as its only kubeconfig.
-func startKC(t *testing.T, ctx context.Context, home, kubeconfig string) *session {
+// home as its home directory and kubeconfig as its only kubeconfig. env
+// adds to the child's environment; a PATH there replaces the inherited one.
+func startKC(t *testing.T, ctx context.Context, home, kubeconfig string, env ...string) *session {
 	t.Helper()
 	kc := binary(t, "KC_HEADLESS_KC_BINARY")
 	driver := binary(t, "KC_HEADLESS_DRIVER_BINARY")
@@ -208,12 +221,18 @@ func startKC(t *testing.T, ctx context.Context, home, kubeconfig string) *sessio
 	cmd.Dir = home
 	// Do not inherit user kubeconfigs, configuration, shell startup files, or
 	// credential helpers. The child only sees this test's identity.
-	cmd.Env = []string{
-		"PATH=" + os.Getenv("PATH"), "HOME=" + home, "SHELL=/bin/sh",
+	path := "PATH=" + os.Getenv("PATH")
+	for _, e := range env {
+		if strings.HasPrefix(e, "PATH=") {
+			path = e
+		}
+	}
+	cmd.Env = append([]string{
+		path, "HOME=" + home, "SHELL=/bin/sh",
 		"XDG_CONFIG_HOME=" + home, "XDG_CACHE_HOME=" + home,
 		"KUBECONFIG=" + kubeconfig, "KC_HEADLESS_KC_BINARY=" + kc,
 		"KC_HEADLESS=1", "KC_HEADLESS_CHILD=1",
-	}
+	}, slices.DeleteFunc(slices.Clone(env), func(e string) bool { return strings.HasPrefix(e, "PATH=") })...)
 	stderr := &bytes.Buffer{}
 	cmd.Stderr = stderr
 	in, err := cmd.StdinPipe()
@@ -271,8 +290,12 @@ func TestKCChild(t *testing.T) {
 	if os.Getenv("KC_HEADLESS_CHILD") != "1" {
 		t.Skip("only invoked inside the headless driver's terminal")
 	}
+	args := []string{"--kubeconfig", os.Getenv("KUBECONFIG"), "--context", "kc-smoke", "-n", "kc-smoke", "--readonly", "get", "configmaps"}
+	if os.Getenv("KC_HEADLESS_WRITABLE") == "1" {
+		args = slices.DeleteFunc(args, func(a string) bool { return a == "--readonly" })
+	}
 	// #nosec G204 G702 -- the parent supplies its built binary and isolated envtest kubeconfig.
-	cmd := exec.CommandContext(t.Context(), binary(t, "KC_HEADLESS_KC_BINARY"), "--kubeconfig", os.Getenv("KUBECONFIG"), "--context", "kc-smoke", "-n", "kc-smoke", "--readonly", "get", "configmaps")
+	cmd := exec.CommandContext(t.Context(), binary(t, "KC_HEADLESS_KC_BINARY"), args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("kc exit: %v", err)
