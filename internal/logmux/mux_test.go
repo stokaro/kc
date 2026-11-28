@@ -250,6 +250,13 @@ func TestFormatColorIsStablePerTarget(t *testing.T) {
 	if len(colors) < 2 {
 		t.Fatalf("20 targets share %d color(s)", len(colors))
 	}
+	// Blue is the background of the default skin; a prefix in it was
+	// invisible (#387).
+	for i := range 200 {
+		if c := logmux.Color(target(fmt.Sprintf("web-%d", i), "nginx")); c == "4" {
+			t.Fatalf("web-%d/nginx has the blue prefix of the panel background", i)
+		}
+	}
 
 	notice := logmux.Format(logmux.Line{Notice: true, Text: "+ api-1/app"}, true)
 	if notice != "[kc] + api-1/app" {

@@ -185,15 +185,20 @@ func parseFieldMatcher(body string, i int) (matcher, error) {
 	return fieldEqualMatcher{path: path, values: strings.Split(value, ",")}, nil
 }
 
+// textMatcher and regexMatcher also match the source of a merged log,
+// "pod/container", which the viewer shows in front of each line: a pod's
+// name picks its lines, although few of them name their pod.
 type textMatcher string
 
 func (m textMatcher) match(r *Record) bool {
-	return containsFold(r.Raw, string(m))
+	return containsFold(r.Raw, string(m)) || r.Source != (Source{}) && containsFold(r.Source.String(), string(m))
 }
 
 type regexMatcher struct{ re *regexp.Regexp }
 
-func (m regexMatcher) match(r *Record) bool { return m.re.MatchString(r.Raw) }
+func (m regexMatcher) match(r *Record) bool {
+	return m.re.MatchString(r.Raw) || r.Source != (Source{}) && m.re.MatchString(r.Source.String())
+}
 
 type fieldEqualMatcher struct {
 	path   Path
