@@ -170,6 +170,7 @@ func main() {
 const cliDescription = "Kubernetes Commander (kc) - A TUI for Kubernetes.\n\n" +
 	"In kc, F1 opens the help of what has focus and F9 the menus. " +
 	"Settings are read from ~/.kc/config.yaml at start; kc runs with the defaults without it. " +
+	"Options > Configuration file shows whether it loaded and opens it in your editor. " +
 	"--v=1 writes a debug log to ~/.kc/debug.log."
 
 // cliOptions returns the kong options main parses the command line with.

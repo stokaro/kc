@@ -155,7 +155,7 @@ func TestHelpNamesConfigHelpAndDebugLog(t *testing.T) {
 		_, _ = parser.Parse([]string{"--help"})
 	}()
 	help := strings.Join(strings.Fields(out.String()), " ")
-	for _, want := range []string{"~/.kc/config.yaml", "F1", "~/.kc/debug.log", "debug.log.1", "every HTTP request"} {
+	for _, want := range []string{"~/.kc/config.yaml", "Options > Configuration file", "F1", "~/.kc/debug.log", "debug.log.1", "every HTTP request"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("--help does not mention %q:\n%s", want, out.String())
 		}
