@@ -56,11 +56,13 @@ func (a *App) infoTarget(ctx context.Context, panel *Panel) infowidget.Target {
 	}
 	key := conn.clusterKey()
 	label := key.ContextName + ": " + namespaceScopeLabel(ns)
+	// The connection's identity: a switch of the other panel, even to a
+	// context of the same name, starts another engine and history.
+	cluster := conn.connID() + "|" + key.ContextName + "|" + key.KubeconfigPath
 	t := infowidget.Target{
-		// The connection's identity: a switch of the other panel, even to
-		// a context of the same name, starts another engine.
-		Key:   conn.connID() + "|" + key.ContextName + "|" + key.KubeconfigPath + "|" + ns,
-		Label: label,
+		Key:     cluster + "|" + ns,
+		Cluster: cluster,
+		Label:   label,
 	}
 	switch op := a.panelByIndex(other); {
 	case pin != nil:

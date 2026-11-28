@@ -173,7 +173,7 @@ func (f *ResourcesFolder) finalize(ctx context.Context, specs []resourceGroupSpe
 		if prev, ok := f.lastSpecs[spec.id]; !ok || prev != sig {
 			changed = true
 		}
-		refreshCountCell(item, decision.Explicit && !spec.uncounted)
+		refreshCountCell(item, !spec.uncounted)
 		if !visible {
 			continue
 		}
@@ -253,16 +253,17 @@ func typeRowVisible(item *ResourceGroupItem, spec resourceGroupSpec, decision vi
 	return false, HiddenEmpty
 }
 
-// refreshCountCell shows the cached object count, or an empty cell while the
-// count is unknown. A type selected by name (states) is listed whatever its
-// count, so its cell tells a count still loading ("…"), one that failed
-// ("n/a") and a type the user may not list ("denied") from a real 0.
-func refreshCountCell(item *ResourceGroupItem, states bool) {
+// refreshCountCell shows the cached object count. Until it is known, the
+// cell of a counted type tells a count still loading ("…"), one that
+// failed ("n/a") and a type the user may not list ("denied") from a real
+// 0; after a context switch the counts take seconds. A type kc does not
+// count (all namespaces) keeps an empty cell.
+func refreshCountCell(item *ResourceGroupItem, counted bool) {
 	if count, ok := item.TryCount(); ok {
 		item.setCountCell(fmt.Sprintf("%d", count))
 		return
 	}
-	if !states {
+	if !counted {
 		item.setCountCell("")
 		return
 	}

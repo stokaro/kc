@@ -273,3 +273,27 @@ func TestFinalizeMissingProfileListsWork(t *testing.T) {
 		t.Fatalf("catalog profile = %+v, want Work with the error", c.Profile)
 	}
 }
+
+// Every counted type says "…" while its count is not known, not only one
+// selected by name: after a context switch the counts take seconds, and an
+// empty cell read as a type with nothing in it (#387). A type kc does not
+// count keeps an empty cell.
+func TestFinalizeMarksEveryCountStillLoading(t *testing.T) {
+	t.Parallel()
+	f, _ := newVisFolder(t, appconfig.VisibilityProfileAll)
+	specs := visSpecs()
+	specs[2].uncounted = true // widgets: counted only per namespace
+	for _, row := range f.finalize(t.Context(), specs) {
+		id, cells, _, _ := row.Columns()
+		if id == OtherTypesRowID {
+			continue
+		}
+		want := "…"
+		if id == "example.com/v1/widgets" {
+			want = ""
+		}
+		if cells[2] != want {
+			t.Errorf("count cell of %s = %q, want %q", id, cells[2], want)
+		}
+	}
+}

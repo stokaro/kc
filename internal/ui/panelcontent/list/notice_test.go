@@ -165,6 +165,9 @@ func TestNoticeFor(t *testing.T) {
 		},
 		{name: "discovery pending", err: fmt.Errorf("pods: %w", kccluster.ErrDiscoveryPending), wantProblem: "Reading the API discovery", wantPending: true},
 		{name: "other", err: errors.New("boom"), wantProblem: "Boom", wantHint: hintRetry},
+		// A first read that has not ended is said in the text color, with
+		// no hint: nothing failed (#387).
+		{name: "first read", err: &models.ListLoading{Resource: "pods"}, wantProblem: "Reading pods…", wantPending: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

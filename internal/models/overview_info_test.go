@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"slices"
-	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -13,6 +12,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 	crclient "sigs.k8s.io/controller-runtime/pkg/client"
 
 	"github.com/stokaro/kc/pkg/appconfig"
@@ -103,8 +103,8 @@ func TestInfoSummary(t *testing.T) {
 		if got := []string{s.Top[0].Name, s.Top[1].Name}; len(s.Top) != 2 || !slices.Equal(got, []string{"db", "web"}) {
 			t.Fatalf("top on mba = %+v", s.Top)
 		}
-		if n := infoSummary(r, nil, cfg, "gone"); infoBar(t, n, "CPU").Known || !strings.Contains(infoBar(t, n, "CPU").Detail, "gone is not known") {
-			t.Fatalf("unknown node = %+v", n.Bars)
+		if n := infoSummary(r, nil, cfg, "gone"); len(n.Bars) != 0 || n.BarsNote != "node gone is not known" {
+			t.Fatalf("unknown node: bars %+v, note %q", n.Bars, n.BarsNote)
 		}
 	})
 	t.Run("pods above their requests", func(t *testing.T) {
@@ -218,6 +218,10 @@ func TestInfoTopNote(t *testing.T) {
 		{name: "metrics not served", info: overviewInfoInput{namespace: "a", scopedPods: 2, podsReason: "metrics.k8s.io is not served by this cluster"}, want: "metrics unavailable: metrics.k8s.io is not served by this cluster"},
 		{name: "pods not measured yet", info: overviewInfoInput{namespace: "a", scopedPods: 1}, want: "metrics unavailable: no PodMetrics for these pods yet"},
 		{name: "pods cannot be read", info: overviewInfoInput{namespace: "a", podsMissing: "pods: forbidden"}, want: "pods cannot be read: pods: forbidden"},
+		// While the caches sync, the note says that kc reads instead of
+		// calling "loading" a reason pods cannot be read.
+		{name: "pods still loading", info: overviewInfoInput{namespace: "a", podsMissing: "pods: loading"}, want: "reading pods…"},
+		{name: "metrics still loading", info: overviewInfoInput{namespace: "a", scopedPods: 2, podsReason: "loading"}, want: "reading metrics…"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -338,5 +342,44 @@ func TestOverviewInfoStartsAndCloses(t *testing.T) {
 	info.Close()
 	if info.engine.isRunning() {
 		t.Fatal("the engine runs after Close")
+	}
+}
+
+// Without the capacity of every node the bars say why once, in their
+// place, instead of the same reason under each of them; the top pods do
+// not repeat it. A cluster with no nodes says so, and caches that are
+// still syncing say that kc reads (#387).
+func TestInfoBarsNote(t *testing.T) {
+	t.Parallel()
+	cfg := appconfig.DefaultOverview()
+	m := &overviewMeasured{nodesReason: "loading", podsReason: "loading", clusterPodsReason: "loading"}
+
+	empty := infoSummary(measuredReport(t, AllNamespaces, m), nil, cfg, "")
+	if len(empty.Bars) != 0 || empty.BarsNote != "the cluster has no nodes" {
+		t.Fatalf("no nodes: bars %+v, note %q", empty.Bars, empty.BarsNote)
+	}
+
+	in := loadOverviewInput(t.Context(), newOverviewFakeClient(readyNode("mba", "4", "8Gi", 10)), AllNamespaces, func(gvr schema.GroupVersionResource) string {
+		if gvr == ovPodsGVR {
+			return "forbidden"
+		}
+		return ""
+	})
+	denied := infoSummary(computeOverview(in, cfg, overviewTestNow, m), nil, cfg, "")
+	if len(denied.Bars) != 0 || denied.BarsNote != "capacity needs every node and pod: pods: forbidden" {
+		t.Fatalf("pods forbidden: bars %+v, note %q", denied.Bars, denied.BarsNote)
+	}
+	if denied.TopNote != "pods cannot be read; see above" {
+		t.Fatalf("pods forbidden: top note %q repeats the reason", denied.TopNote)
+	}
+
+	for _, tc := range []struct{ reason, node, want string }{
+		{"nodes: loading", "", "reading nodes and pods…"},
+		{"pods: loading", "mba", "reading nodes and pods…"},
+		{"", "gone", "node gone is not known"},
+	} {
+		if got := capacityNote(tc.reason, tc.node); got != tc.want {
+			t.Errorf("capacityNote(%q, %q) = %q, want %q", tc.reason, tc.node, got, tc.want)
+		}
 	}
 }

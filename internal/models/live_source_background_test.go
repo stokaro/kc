@@ -2,10 +2,13 @@ package models
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	table "github.com/stokaro/kc/internal/table"
 )
@@ -116,5 +119,35 @@ func TestLiveSourceCloseStopsWatch(t *testing.T) {
 	src.Close()
 	if !stopped {
 		t.Fatalf("Close must cancel the watch")
+	}
+}
+
+// Until its first load ends a list says that it reads, instead of looking
+// empty: a list of 2000 pods showed only /.. for seconds (#387). A later
+// reload keeps the rows and says nothing.
+func TestLiveSourceSaysItReadsUntilTheFirstLoadEnds(t *testing.T) {
+	release := make(chan struct{})
+	notified := make(chan struct{}, 4)
+	src := backgroundSource(t, func(context.Context) ([]table.Row, error) {
+		<-release
+		return oneRow("a"), nil
+	}, func() { notified <- struct{}{} })
+	src.setTarget(liveSourceTarget{gvr: schema.GroupVersionResource{Version: "v1", Resource: "pods"}, namespace: "shop"})
+
+	ui, cancel := context.WithTimeout(t.Context(), 20*time.Millisecond)
+	defer cancel()
+	src.Len(ui)
+	var loading *ListLoading
+	if err := src.listProblem(); !errors.As(err, &loading) || loading.Error() != "reading pods" {
+		t.Fatalf("listProblem during the first load = %v, want reading pods", err)
+	}
+	close(release)
+	select {
+	case <-notified:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the folder was never told the rows arrived")
+	}
+	if err := src.listProblem(); err != nil {
+		t.Fatalf("listProblem after the load = %v", err)
 	}
 }

@@ -3,6 +3,7 @@ package models
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
@@ -203,6 +204,8 @@ type InfoSummary struct {
 	UsageWindow time.Duration
 	UsageReadAt time.Time
 	Bars        []InfoBar
+	// BarsNote says why there are no bars, once, in their place.
+	BarsNote string
 	// Top lists the pods with the most memory usage, at most TopN.
 	Top []InfoConsumer
 	// TopNote says why Top is empty.
@@ -300,14 +303,7 @@ func infoSummary(report *overviewReport, err error, cfgIn appconfig.OverviewConf
 		}
 	}
 	if len(cpus) == 0 {
-		note := "nodes and pods cannot be read"
-		if r := report.info.capacityReason; r != "" {
-			note = "capacity needs every node and pod: " + r
-		}
-		if node != "" {
-			note = "node " + node + " is not known"
-		}
-		out.Bars = []InfoBar{{Label: "CPU", Detail: note}, {Label: "Memory", Detail: note}, {Label: "Pods", Detail: note}, {Label: "Disk", Detail: note}}
+		out.BarsNote = capacityNote(report.info.capacityReason, node)
 	} else {
 		out.Bars = []InfoBar{
 			capacityBar(cfg, "CPU", sumCapacity(cpus), formatCores, "cores"),
@@ -327,14 +323,42 @@ func infoSummary(report *overviewReport, err error, cfgIn appconfig.OverviewConf
 	}
 	if len(out.Top) == 0 {
 		out.TopNote = topNote(report.info, node)
+		if r := report.info.podsMissing; out.BarsNote != "" && r == report.info.capacityReason && !stillLoading(r) {
+			// The note in place of the bars names the same reason.
+			out.TopNote = "pods cannot be read; see above"
+		}
 	}
 	return out
+}
+
+// stillLoading reports whether reason only says that a cache has not
+// synced yet: "loading", or "pods: loading" from missingReason.
+func stillLoading(reason string) bool {
+	return reason == "loading" || strings.HasSuffix(reason, ": loading")
+}
+
+// capacityNote says why the capacity bars are missing: the nodes and pods
+// of every namespace are still being read or cannot be read, the node is
+// not known, or the cluster has no nodes.
+func capacityNote(reason, node string) string {
+	switch {
+	case stillLoading(reason):
+		return "reading nodes and pods…"
+	case reason != "":
+		return "capacity needs every node and pod: " + reason
+	case node != "":
+		return "node " + node + " is not known"
+	}
+	return "the cluster has no nodes"
 }
 
 // topNote says why no pod is listed by memory: pods cannot be read, the
 // scope has no pods, or their usage is not measured.
 func topNote(info overviewInfoInput, node string) string {
 	if info.podsMissing != "" {
+		if stillLoading(info.podsMissing) {
+			return "reading pods…"
+		}
 		return "pods cannot be read: " + info.podsMissing
 	}
 	pods := info.scopedPods
@@ -354,6 +378,9 @@ func topNote(info overviewInfoInput, node string) string {
 	reason := info.podsReason
 	if reason == "" {
 		reason = "no PodMetrics for these pods yet"
+	}
+	if stillLoading(reason) {
+		return "reading metrics…"
 	}
 	return "metrics unavailable: " + reason
 }

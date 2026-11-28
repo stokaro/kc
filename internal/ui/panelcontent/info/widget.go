@@ -56,6 +56,11 @@ type Target struct {
 	// Key identifies the scope (context and namespace). A new key opens a
 	// new Summarizer and starts a new history.
 	Key string
+	// Cluster identifies the connection without the namespace. The bars
+	// of the scope and of a node cover every namespace, so their history
+	// is kept per Cluster: a namespace switch does not restart it. Empty
+	// uses Key.
+	Cluster string
 	// Label is the scope as the frame shows it.
 	Label string
 	// Node narrows the summary to one node when the other panel's cursor
@@ -310,13 +315,18 @@ func findingID(t Target) string {
 	return t.Finding.ID
 }
 
-// historyKey separates the samples of the scope, each node and each
-// workload. A workload key carries its full GVR.
+// historyKey separates the samples of the cluster, each node and each
+// workload. A workload key carries its full GVR. The cluster and node bars
+// sum every namespace, so their key leaves the namespace out.
 func (w *Widget) historyKey() string {
 	if wl := w.target.Workload; wl != nil {
 		return w.target.Key + "|" + wl.GVR.String() + "|" + wl.Namespace + "/" + wl.Name
 	}
-	return w.target.Key + "|" + w.target.Node
+	cluster := w.target.Cluster
+	if cluster == "" {
+		cluster = w.target.Key
+	}
+	return cluster + "|" + w.target.Node
 }
 
 // record adds a sample when the usage was measured again. Without a
@@ -465,8 +475,8 @@ func (w *Widget) layout(width int) ([]infoLine, []wanted) {
 		}
 	}
 	add("")
-	if t := w.summary.BarsTitle; t != "" {
-		para(" ", t)
+	for _, p := range w.barsHead() {
+		para(p.indent, p.text)
 	}
 	cells := barCells(w.summary.Bars, width)
 	for _, b := range w.summary.Bars {
@@ -492,6 +502,19 @@ func (w *Widget) layout(width int) ([]infoLine, []wanted) {
 		}
 	}
 	return out, pics
+}
+
+// barsHead is the title of the bars and, when there are none, the note
+// that says why, once.
+func (w *Widget) barsHead() []struct{ indent, text string } {
+	var out []struct{ indent, text string }
+	if t := w.summary.BarsTitle; t != "" {
+		out = append(out, struct{ indent, text string }{" ", t})
+	}
+	if n := w.summary.BarsNote; n != "" {
+		out = append(out, struct{ indent, text string }{"   ", n})
+	}
+	return out
 }
 
 // scopeText names what the summary is about: the workload or node under

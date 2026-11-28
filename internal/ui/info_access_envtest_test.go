@@ -101,10 +101,12 @@ func TestInfoWithNamespaceOnlyAccess(t *testing.T) {
 	if s.Err != "" {
 		t.Fatalf("summary = %+v, want the engine to run in the namespace", s)
 	}
-	if len(s.Bars) == 0 || s.Bars[0].Known {
-		t.Fatalf("capacity bars = %+v, want them unknown with a reason", s.Bars)
+	// Without cluster-wide reads the capacity bars give way to one line
+	// that says why.
+	if len(s.Bars) != 0 || !strings.HasPrefix(s.BarsNote, "capacity needs every node and pod: ") {
+		t.Fatalf("capacity: bars %+v, note %q, want one reason in place of the bars", s.Bars, s.BarsNote)
 	}
-	t.Logf("capacity bar: %s", s.Bars[0].Detail)
+	t.Logf("capacity note: %s", s.BarsNote)
 
 	wl := models.InfoWorkload{GVR: schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "statefulsets"}, Namespace: ns, Name: sts.Name}
 	kctesting.Eventually(t, 15*time.Second, 100*time.Millisecond, func() bool {

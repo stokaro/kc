@@ -83,7 +83,8 @@ list secrets in shop (user dev)", "Namespace shpo does not exist"
 (Namespace... picks another). The same plain words replace the raw
 client errors in messages: a timeout, a rejected token (401) and a
 certificate kc does not trust are named as such. Without a kubeconfig,
-the panels name the file kc looked for.
+the panels name the file kc looked for. Until the first read of a list
+ends, it says "Reading pods…" in the same place, in the text color.
 
 When the API server stops answering while a list shows rows, the list
 keeps them with their last values, drawn in dark gray, and the top
