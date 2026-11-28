@@ -63,6 +63,49 @@ func TestQueryMatch(t *testing.T) {
 	}
 }
 
+// In a merged log a text or regular expression term also matches the
+// source the viewer shows in front of each line, so a pod's name picks its
+// lines. A filter for a pod name kept 1 of 360 lines: the one that named
+// the pod in its text (#387). Field terms still read only the JSON.
+func TestQueryMatchesTheMergedSource(t *testing.T) {
+	t.Parallel()
+	records := []logview.Record{
+		logview.NewRecord(`GET /healthz`, logview.Source{Pod: "web-1", Container: "app"}),
+		logview.NewRecord(`{"level":"info","msg":"ready"}`, logview.Source{Pod: "web-1", Container: "sidecar"}),
+		logview.NewRecord(`GET /healthz`, logview.Source{Pod: "api-1", Container: "app"}),
+		logview.NewRecord(`started web-1`, logview.Source{}),
+	}
+	tests := []struct {
+		query string
+		want  []int
+	}{
+		{query: "web-1", want: []int{0, 1, 3}},
+		{query: "WEB-1/APP", want: []int{0}},
+		{query: "/^web-\\d/", want: []int{0, 1}},
+		{query: "!web-1", want: []int{2}},
+		{query: "sidecar level=info", want: []int{1}},
+		{query: "level=web-1", want: nil},
+	}
+	for _, tc := range tests {
+		t.Run(tc.query, func(t *testing.T) {
+			t.Parallel()
+			q, err := logview.ParseQuery(tc.query)
+			if err != nil {
+				t.Fatalf("ParseQuery(%q): %v", tc.query, err)
+			}
+			var got []int
+			for i := range records {
+				if q.Match(&records[i]) {
+					got = append(got, i)
+				}
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Fatalf("matched %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestQueryNilMatchesAll(t *testing.T) {
 	t.Parallel()
 	var q *logview.Query

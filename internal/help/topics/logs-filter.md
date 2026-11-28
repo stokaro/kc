@@ -46,7 +46,10 @@ broken JSON and lines over 256 KiB stay text. `M-v` switches to the raw
 lines; the filter still applies there, field extraction does not.
 
 In a merged log the `[pod/container]` prefix stays in front in both
-views, and the JSON after it is parsed.
+views, and the JSON after it is parsed. Text and regular expression
+terms also match that source, `pod/container`: `web-1` keeps every line
+of pod `web-1`, `!sidecar` drops the sidecar's lines. Field terms read
+only the JSON.
 
 ## Keys
 - `Enter` applies the filter and closes the dialog. An empty text
