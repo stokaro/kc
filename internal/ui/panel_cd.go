@@ -38,7 +38,8 @@ func (a *App) interceptShellCd() (tea.Cmd, bool) {
 	return tea.Batch(discard, a.runCd(req)), true
 }
 
-// runCd moves the active panel as req says.
+// runCd moves the active panel as req says. A cd that fails leaves the
+// panel where it was, as a shell's cd does (ADR 0384).
 func (a *App) runCd(req cdRequest) tea.Cmd {
 	idx := a.activePanel
 	p := req.path
@@ -49,7 +50,7 @@ func (a *App) runCd(req cdRequest) tea.Cmd {
 		}
 		p = *prev
 	}
-	return a.NavigatePanel(idx, p, func(err error) tea.Cmd {
+	return a.navigatePanelOrStay(idx, p, func(err error) tea.Cmd {
 		if err == nil {
 			return nil
 		}

@@ -226,8 +226,23 @@ func (p *Panel) actionAllowed(ctx context.Context, action PanelAction) bool {
 	}
 }
 
+// modeDropsKey reports whether the panel's mode drops msg before its
+// widget sees it. The function key bar shows F7 disabled in Describe,
+// Manifest, Logs and Info; their viewer would open its search, which the
+// keys typed at the panels never reach: they go to the shell line
+// (ADR 0384).
+func (p *Panel) modeDropsKey(msg tea.Msg) bool {
+	key, ok := msg.(tea.KeyMsg)
+	return ok && key.String() == "f7" && followerMode(p.mode)
+}
+
 func (p *Panel) invokeActionIfAllowed(ctx context.Context, action PanelAction) tea.Cmd {
 	action = p.modeAction(action)
+	if action == PanelActionCreateNamespace && followerMode(p.mode) {
+		// F7 does nothing in Describe, Manifest, Logs and Info, also
+		// when read-only mode lets Esc 7 through to refuse (ADR 0384).
+		return nil
+	}
 	if !p.actionAllowed(ctx, action) {
 		if mutatingPanelAction(action) && p.environment().ReadOnly {
 			// The handler refuses with a read-only message.

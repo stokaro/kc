@@ -2,6 +2,7 @@ package navigation
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"github.com/stokaro/kc/internal/models"
@@ -12,6 +13,12 @@ import (
 // Panels can render the current Folder and show a back item when HasBack().
 type Navigator struct {
 	stack []frame
+	// marked, saved and kept hold a checkpoint: the stack as it was, and
+	// how many of its frames are still at the bottom of the stack. Back
+	// keeps those frames' folders open until Commit or Rollback.
+	marked bool
+	saved  []frame
+	kept   int
 }
 
 type frame struct {
@@ -53,17 +60,66 @@ func (n *Navigator) Back() models.Folder {
 	if len(n.stack) == 1 {
 		return n.stack[0].f
 	}
-	closeFolder(n.stack[len(n.stack)-1].f)
-	n.stack = n.stack[:len(n.stack)-1]
+	top := len(n.stack) - 1
+	if n.marked && top < n.kept {
+		// A frame of the checkpoint: Rollback may need it again.
+		n.kept = top
+	} else {
+		closeFolder(n.stack[top].f)
+	}
+	n.stack = n.stack[:top]
 	return n.stack[len(n.stack)-1].f
 }
 
-// Close closes every folder on the stack. Call it when the navigator is
-// replaced; the folders must not be used afterwards.
+// Checkpoint marks the stack so that Rollback can put it back. Until
+// Commit or Rollback, Back leaves the folders of the marked stack open.
+// A second Checkpoint commits the first.
+func (n *Navigator) Checkpoint() {
+	n.Commit()
+	n.marked = true
+	n.saved = slices.Clone(n.stack)
+	n.kept = len(n.stack)
+}
+
+// Commit ends the checkpoint and keeps the stack as it is: it closes the
+// folders of the marked stack that Back has popped since.
+func (n *Navigator) Commit() {
+	if !n.marked {
+		return
+	}
+	for _, fr := range n.saved[n.kept:] {
+		closeFolder(fr.f)
+	}
+	n.endCheckpoint()
+}
+
+// Rollback ends the checkpoint and puts the stack back as it was, with
+// the selections it had: it closes the folders pushed since.
+func (n *Navigator) Rollback() {
+	if !n.marked {
+		return
+	}
+	for _, fr := range n.stack[n.kept:] {
+		closeFolder(fr.f)
+	}
+	n.stack = n.saved
+	n.endCheckpoint()
+}
+
+func (n *Navigator) endCheckpoint() {
+	n.marked = false
+	n.saved = nil
+	n.kept = 0
+}
+
+// Close closes every folder on the stack, and those a checkpoint keeps
+// open. Call it when the navigator is replaced; the folders must not be
+// used afterwards. Closing twice does nothing more.
 func (n *Navigator) Close() {
 	if n == nil {
 		return
 	}
+	n.Commit()
 	for _, fr := range n.stack {
 		closeFolder(fr.f)
 	}

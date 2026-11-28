@@ -2,11 +2,13 @@ package ui
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
-	"sync"
+	"syscall"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/creack/pty"
 	bubbleterm "github.com/taigrr/bubbleterm"
 	"github.com/taigrr/bubbleterm/emulator"
 )
@@ -93,9 +95,11 @@ func shellRestartDelay(quickExits int, base time.Duration) (time.Duration, bool)
 	}
 }
 
-// startShell starts a new shell in a new emulator. macOS revokes a pty
-// when its session leader exits, so a shell never reuses the emulator of
-// the one before it.
+// startShell starts a new shell on a new pty in a new emulator. macOS
+// revokes a pty when its session leader exits, so a shell never reuses
+// the pty or the emulator of the one before it. kc opens the pty itself
+// (#383): the emulator reads it through the shell's watch, which follows
+// the commands the shell runs.
 func (t *Terminal) startShell() tea.Cmd {
 	s := &t.shell
 	cmd, name := t.shellCommand()
@@ -108,13 +112,25 @@ func (t *Terminal) startShell() tea.Cmd {
 	t.line.reset()
 	t.hasTyped = false
 	t.cursor, t.haveCursor = nil, false
+	t.job = shellJobView{}
 	if t.log.GetSink() != nil {
 		t.log.Info("starting terminal shell", "command", name, "start", gen)
 	}
-	model, err := bubbleterm.New(t.width, t.height)
+	ptmx, tty, err := pty.Open()
 	if err != nil {
 		// No terminal (no pty): it counts as a shell that exited at once.
-		t.terminal = nil
+		t.terminal, t.pty, t.watch = nil, nil, nil
+		return func() tea.Msg { return shellExitedMsg{gen: gen, err: fmt.Errorf("open a terminal: %w", err)} }
+	}
+	_ = pty.Setsize(ptmx, ptySize(t.width, t.height))
+	watch := newShellWatch(gen, ptyForeground(ptmx), processCommandLine)
+	// The emulator writes keys to ptmx and closes it when kc closes the
+	// emulator; that ends the read loop and hangs up the shell.
+	model, err := bubbleterm.NewWithPipes(t.width, t.height, shellReader{r: ptmx, watch: watch}, ptmx)
+	if err != nil {
+		_ = ptmx.Close()
+		_ = tty.Close()
+		t.terminal, t.pty, t.watch = nil, nil, nil
 		return func() tea.Msg { return shellExitedMsg{gen: gen, err: fmt.Errorf("open a terminal: %w", err)} }
 	}
 	// bubbleterm polls by blocking until the emulator reports a change, so
@@ -123,25 +139,49 @@ func (t *Terminal) startShell() tea.Cmd {
 	if t.blurred {
 		model.Blur()
 	}
-	t.terminal = model
-	emu := model.GetEmulator()
-	exited := make(chan struct{})
-	closeExited := sync.OnceFunc(func() { close(exited) })
-	emu.SetOnExit(func(string) { closeExited() })
-	return tea.Batch(model.Init(), runShell(gen, emu, cmd, exited))
+	t.terminal, t.pty, t.watch = model, ptmx, watch
+	return tea.Batch(model.Init(), runShell(gen, model.GetEmulator(), cmd, tty, watch), watch.wait())
 }
 
-// runShell starts cmd in emu and reports its end. The goroutine of the
-// command ends with the shell, or when kc closes the emulator.
-func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, exited <-chan struct{}) tea.Cmd {
+// ptySize is the window size kc gives the shell's pty, with the cell size
+// bubbleterm assumes.
+func ptySize(cols, rows int) *pty.Winsize {
+	cols, rows = min(max(cols, 1), 0xffff/8), min(max(rows, 1), 0xffff/16)
+	// #nosec G115 -- clamped to fit in 16 bits.
+	return &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows), X: uint16(cols * 8), Y: uint16(rows * 16)}
+}
+
+// runShell starts cmd on the pty whose terminal side is tty and reports
+// the shell's end. The shell leads a new session with tty as its
+// controlling terminal. kc keeps no copy of tty, so the emulator's read
+// loop sees the end of the pty when the shell and its children are gone.
+// The goroutine of the command ends with the shell, or when kc closes the
+// emulator.
+func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, tty *os.File, watch *shellWatch) tea.Cmd {
 	return func() tea.Msg {
-		if err := emu.StartCommand(cmd); err != nil {
+		cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
+		if cmd.SysProcAttr == nil {
+			cmd.SysProcAttr = &syscall.SysProcAttr{}
+		}
+		cmd.SysProcAttr.Setsid = true
+		cmd.SysProcAttr.Setctty = true
+		err := cmd.Start()
+		_ = tty.Close()
+		if err != nil {
+			watch.stop()
 			return shellExitedMsg{gen: gen, err: err}
 		}
+		watch.start(cmd.Process.Pid)
+		exited := make(chan struct{})
+		go func() {
+			_ = cmd.Wait() // The status is read from ProcessState below.
+			close(exited)
+		}()
 		select {
 		case <-exited:
 		case <-emu.Done():
 		}
+		watch.stop()
 		select {
 		case <-emu.Done():
 			// kc closed the terminal, quitting: nothing to replace.
@@ -149,8 +189,6 @@ func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, exited <-chan stru
 		default:
 		}
 		msg := shellExitedMsg{gen: gen}
-		// The exit callback runs after cmd.Wait returned, so ProcessState
-		// is set.
 		if ps := cmd.ProcessState; ps != nil && !ps.Success() {
 			msg.status = ps.String()
 		}
@@ -187,6 +225,10 @@ func (t *Terminal) shellEnded(msg shellExitedMsg) (end shellEnd, ok bool) {
 		_ = t.terminal.Close()
 		t.terminal = nil
 	}
+	if t.watch != nil {
+		t.watch.stop()
+	}
+	t.pty, t.watch, t.job = nil, nil, shellJobView{}
 	what := shellEndText(s.name, msg, quick)
 	if t.log.GetSink() != nil {
 		t.log.Info("terminal shell ended", "command", s.name, "start", s.gen, "ran", ran.Round(time.Millisecond).String(),
@@ -281,6 +323,24 @@ func (a *App) updateShell(msg tea.Msg) (tea.Cmd, bool) {
 		a.invalidateView("shell restart")
 		a.invalidateTerminalArea("shell restart")
 		return cmd, true
+	case shellJobMsg:
+		next, done, ok := a.terminal.shellJob(msg)
+		if !ok {
+			return nil, true
+		}
+		cmds := []tea.Cmd{next}
+		// In the full-screen terminal the output is in view; under the
+		// panels a notice says how the command ended.
+		if done.seq > 0 && !a.showTerminal {
+			text, failed := shellDoneText(done, a.width)
+			if failed {
+				cmds = append(cmds, a.ShowToast(text, 8*time.Second))
+			} else {
+				cmds = append(cmds, a.ShowInfo(text, 5*time.Second))
+			}
+		}
+		a.invalidateView("shell job")
+		return tea.Batch(cmds...), true
 	}
 	return nil, false
 }

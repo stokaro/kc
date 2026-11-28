@@ -113,6 +113,8 @@ func (a *App) renderMainView() (string, *tea.Cursor) {
 	reserved := menuRows + configErrorRows + terminalHeight + commandHeight + 1
 	panelHeight := max(a.height-reserved, 3)
 	leftPanelWidth, rightPanelWidth := a.panelWidthsFor(a.width)
+	// A panel alone on screen says how to bring the other back.
+	a.showFullWidth(leftPanelWidth, rightPanelWidth)
 
 	var (
 		panelCursor *tea.Cursor

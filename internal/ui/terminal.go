@@ -3,12 +3,14 @@ package ui
 import (
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/creack/pty"
 	"github.com/go-logr/logr"
 	bubbleterm "github.com/taigrr/bubbleterm"
 )
@@ -17,6 +19,12 @@ import (
 type Terminal struct {
 	// Bubbleterm terminal emulator
 	terminal *bubbleterm.Model
+	// pty is the master side of the shell's pty, which the emulator
+	// reads and writes; watch follows the commands the shell runs and
+	// job is what it last reported (shell_job.go, #383).
+	pty   *os.File
+	watch *shellWatch
+	job   shellJobView
 	// Terminal state
 	width  int
 	height int
@@ -69,6 +77,8 @@ func (t *Terminal) shellCommand() (*exec.Cmd, string) {
 	if len(env) == 0 {
 		env = os.Environ()
 	}
+	// The emulator understands what xterm-256color describes.
+	env = append(slices.DeleteFunc(slices.Clone(env), func(e string) bool { return strings.HasPrefix(e, "TERM=") }), "TERM=xterm-256color")
 	cmd.Env = env
 	return cmd, shell
 }
@@ -88,7 +98,7 @@ func (t *Terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if t.terminal != nil {
 			model, cmd := t.terminal.Update(msg)
 			t.terminal = updatedModel(t.terminal, model)
-			return t, cmd
+			return t, tea.Batch(cmd, resizePTY(t.pty, msg.Width, msg.Height))
 		}
 		return t, nil
 	}
@@ -284,6 +294,9 @@ func (t *Terminal) trackTyped(msg tea.Msg) {
 		switch {
 		case press.String() == "enter", press.String() == "ctrl+c":
 			// Both end the shell line, in the full-screen terminal too.
+			if press.String() == "enter" {
+				t.lineEntered()
+			}
 			t.line.reset()
 			t.hasTyped = false
 			return
@@ -410,5 +423,58 @@ func (t *Terminal) Close() error {
 	if t == nil || t.terminal == nil {
 		return nil
 	}
+	if t.watch != nil {
+		t.watch.stop()
+	}
 	return t.terminal.Close()
+}
+
+// resizePTY gives the shell's pty the size of the emulator. The emulator
+// resizes only its screen when kc owns the pty.
+func resizePTY(ptmx *os.File, cols, rows int) tea.Cmd {
+	if ptmx == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		_ = pty.Setsize(ptmx, ptySize(cols, rows)) // The shell may be gone already.
+		return nil
+	}
+}
+
+// lineEntered tells the watch that Enter ran the shell line, with its text
+// when kc knows it. An empty line runs nothing.
+func (t *Terminal) lineEntered() {
+	if t.watch == nil {
+		return
+	}
+	text, known := t.line.current()
+	if known && strings.TrimSpace(text) == "" {
+		return
+	}
+	t.watch.enter(text)
+}
+
+// RunningCommand is the command the shell runs, while it shows as
+// running (shellRunningDelay), and false when none runs. The command is
+// "" when kc does not know it.
+func (t *Terminal) RunningCommand() (string, bool) {
+	if t == nil || t.terminal == nil {
+		return "", false
+	}
+	return t.job.command, t.job.running
+}
+
+// shellJob applies a report of the watch of shell gen. It returns the
+// command that waits for the next report, and the end of a command that
+// was not reported before (seq 0 when there is none). ok is false for a
+// report about an earlier shell.
+func (t *Terminal) shellJob(msg shellJobMsg) (next tea.Cmd, done shellDone, ok bool) {
+	if t.watch == nil || msg.gen != t.watch.gen || msg.gen != t.shell.gen {
+		return nil, shellDone{}, false
+	}
+	if msg.view.done.seq > t.job.done.seq {
+		done = msg.view.done
+	}
+	t.job = msg.view
+	return t.watch.wait(), done, true
 }

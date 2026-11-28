@@ -91,6 +91,102 @@ func TestNavigatorClosesDiscardedFolders(t *testing.T) {
 	}
 }
 
+// checkpointStack returns a navigator inside the second of two folders
+// below a root, and the three folders, which count their closes.
+func checkpointStack() (*Navigator, []*closingFolder) {
+	root := &closingFolder{Folder: mkFolder(nil, "a")}
+	a := &closingFolder{Folder: mkFolder([]string{"a"}, "b")}
+	b := &closingFolder{Folder: mkFolder([]string{"a", "b"}, "c")}
+	nav := NewNavigator(root)
+	nav.SetSelectionID("a")
+	nav.Push(a)
+	nav.SetSelectionID("b")
+	nav.Push(b)
+	nav.SetSelectionID("c")
+	return nav, []*closingFolder{root, a, b}
+}
+
+func closeCounts(folders ...*closingFolder) []int {
+	counts := make([]int, len(folders))
+	for i, f := range folders {
+		counts[i] = f.closed
+	}
+	return counts
+}
+
+// A rollback puts back the stack and the selections of the checkpoint
+// and closes only what was pushed after it; the folders Back popped
+// meanwhile were kept open.
+func TestNavigatorRollback(t *testing.T) {
+	nav, old := checkpointStack()
+	nav.Checkpoint()
+	nav.BackTo(0)
+	nav.SetSelectionID("other")
+	x := &closingFolder{Folder: mkFolder([]string{"x"}, "y")}
+	nav.Push(x)
+	if got := closeCounts(old...); !slices.Equal(got, []int{0, 0, 0}) {
+		t.Fatalf("Back closed folders of the checkpoint: %v", got)
+	}
+	nav.Rollback()
+	if x.closed != 1 {
+		t.Fatalf("pushed folder closed %d times, want 1", x.closed)
+	}
+	if got := closeCounts(old...); !slices.Equal(got, []int{0, 0, 0}) {
+		t.Fatalf("Rollback closed folders of the checkpoint: %v", got)
+	}
+	if nav.Current() != old[2] {
+		t.Fatalf("current folder after Rollback is not the checkpoint's")
+	}
+	if got := strings.Join(nav.Steps(), ","); got != "a,b" {
+		t.Fatalf("Steps after Rollback = %q, want a,b", got)
+	}
+	if got := nav.CurrentSelectionID(); got != "c" {
+		t.Fatalf("selection after Rollback = %q, want c", got)
+	}
+	// The checkpoint is over: Back closes again.
+	nav.Back()
+	if old[2].closed != 1 {
+		t.Fatalf("Back after Rollback closed the folder %d times, want 1", old[2].closed)
+	}
+}
+
+// A commit keeps the new stack and closes the folders of the checkpoint
+// that are no longer on it, once.
+func TestNavigatorCommit(t *testing.T) {
+	nav, old := checkpointStack()
+	nav.Checkpoint()
+	nav.Back()
+	x := &closingFolder{Folder: mkFolder([]string{"a", "x"}, "y")}
+	nav.Push(x)
+	nav.Commit()
+	if got := closeCounts(old...); !slices.Equal(got, []int{0, 0, 1}) {
+		t.Fatalf("close counts after Commit = %v, want [0 0 1]", got)
+	}
+	if nav.Current() != x || x.closed != 0 {
+		t.Fatalf("Commit must keep the pushed folder open and current")
+	}
+	nav.Rollback() // no checkpoint: nothing to do
+	if nav.Current() != x {
+		t.Fatalf("Rollback without a checkpoint moved the navigator")
+	}
+	nav.Close()
+	if got := closeCounts(append(old, x)...); !slices.Equal(got, []int{1, 1, 1, 1}) {
+		t.Fatalf("close counts after Close = %v, want each folder once", got)
+	}
+}
+
+// Close during a checkpoint also closes the folders it kept open, once.
+func TestNavigatorCloseDuringCheckpoint(t *testing.T) {
+	nav, old := checkpointStack()
+	nav.Checkpoint()
+	nav.BackTo(0)
+	nav.Close()
+	nav.Close()
+	if got := closeCounts(old...); !slices.Equal(got, []int{1, 1, 1}) {
+		t.Fatalf("close counts = %v, want each folder once", got)
+	}
+}
+
 func TestNavigator_Steps(t *testing.T) {
 	root := mkFolder(nil, "pods")
 	pods := mkFolder([]string{"pods"}, "nginx")

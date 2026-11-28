@@ -22,7 +22,7 @@ func TestInfoModeIsAvailable(t *testing.T) {
 	if got := modeLabel(PanelModeInfo); got != "Info" {
 		t.Fatalf("modeLabel(Info) = %q", got)
 	}
-	if got := NextPanelMode(PanelModeInfo); got != PanelModeCommand {
+	if got := NextPanelMode(PanelModeInfo, PanelModeOrder()); got != PanelModeCommand {
 		t.Fatalf("NextPanelMode(Info) = %v, want Command", got)
 	}
 	found := false
