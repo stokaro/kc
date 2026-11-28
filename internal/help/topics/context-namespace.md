@@ -85,6 +85,12 @@ client errors in messages: a timeout, a rejected token (401) and a
 certificate kc does not trust are named as such. Without a kubeconfig,
 the panels name the file kc looked for.
 
+When the API server stops answering while a list shows rows, the list
+keeps them with their last values, drawn in dark gray, and the top
+border says "unreachable since 14:00:43, retrying" in red ("credentials
+rejected" or "certificate not trusted" for those errors). kc keeps
+trying; the mark goes with the first list that is read.
+
 ## Keys
 
 - Typing filters the picker by name; `Backspace` removes a character.

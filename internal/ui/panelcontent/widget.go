@@ -177,9 +177,14 @@ const LoadingStatus = "loading..."
 
 // FrameInfo describes breadcrumb overrides and status strings.
 type FrameInfo struct {
-	Breadcrumb      string
-	HeaderStatus    string
-	FooterStatus    string
+	Breadcrumb   string
+	HeaderStatus string
+	FooterStatus string
+	// Alert is a problem with what the panel shows, such as rows left
+	// from before the API server stopped answering: the whole text first,
+	// then shorter forms. The panel draws the first form that fits in red
+	// at the right end of the top border, and none rather than a cut one.
+	Alert           []string
 	TopIndicator    string
 	BottomIndicator string
 	SuppressFooter  bool

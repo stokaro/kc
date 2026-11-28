@@ -255,6 +255,11 @@ func (w *Widget) FrameInfo(ctx context.Context, req panelcontent.FrameInfoReques
 		TopIndicator:    "─",
 		BottomIndicator: "─",
 	}
+	if w.useFolder && w.folder != nil {
+		if since, err := staleOf(w.folder); !since.IsZero() {
+			info.Alert = staleAlert(since, err)
+		}
+	}
 	if len(w.items) == 0 {
 		return info
 	}

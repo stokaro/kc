@@ -18,6 +18,7 @@ import (
 	crcache "sigs.k8s.io/controller-runtime/pkg/cache"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
+	"github.com/stokaro/kc/internal/kubeerr"
 	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/internal/tablecache"
 	"github.com/stokaro/kc/pkg/appconfig"
@@ -119,7 +120,11 @@ func (o *ObjectsFolder) populateRows(ctx context.Context) ([]table.Row, error) {
 			return nil, fmt.Errorf("%s: the objects to filter by could not be read", o.gvr.Resource)
 		}
 		return o.rowsFromRowListWithObjects(o.withUsageColumns(rl), columnsMode, order, cc, objs), nil
-	} else if tableErr != nil && apierrors.IsForbidden(tableErr) {
+	} else if tableErr != nil && (apierrors.IsForbidden(tableErr) || kubeerr.KindOf(tableErr).Connection()) {
+		// An unreachable server is not answered from the informer: its
+		// rows carry none of the server's columns, so the cells would go
+		// blank, and its cache is no newer than the rows the source
+		// keeps from its last load (StaleFolder).
 		return nil, tableErr
 	}
 	list, err := o.Deps.Cl.ListByGVR(ctx, o.gvr, o.namespace)
@@ -770,8 +775,10 @@ type liveSourceTarget struct {
 // liveObjectRowSource adapts an ObjectsFolder to the rowSource interface while
 // keeping rows synced with informer events for the target GVR.
 type liveObjectRowSource struct {
-	populate     func(context.Context) ([]table.Row, error)
-	reportErr    func(error) // shows a read failure to the user; may be nil
+	populate  func(context.Context) ([]table.Row, error)
+	reportErr func(error) // shows a read failure to the user; may be nil
+	// failingSince is when the first of the failing loads began: a list
+	// that hangs until its timeout began to fail when it was sent.
 	failingSince time.Time
 	// loadErr is the error of the last load, nil after a load that
 	// succeeded. A forbidden list keeps it while the list is blocked.
@@ -1014,8 +1021,9 @@ func (s *liveObjectRowSource) ensureLocked(ctx context.Context) {
 		return
 	}
 	if s.deps == nil {
+		started := time.Now()
 		rows, missing, err := loadChecked(ctx, s.populate, s.namespaceCheck)
-		s.applyLoadLocked(ctx, rows, missing, err)
+		s.applyLoadLocked(ctx, started, rows, missing, err)
 		return
 	}
 	if s.loaded && s.deps.Activity.Paused() {
@@ -1048,7 +1056,8 @@ func (s *liveObjectRowSource) useBackground(deps Deps) {
 func (s *liveObjectRowSource) startLoadLocked() {
 	s.loading = true
 	s.dirty = false // events during the load mark it dirty again
-	s.lastLoad = time.Now()
+	started := time.Now()
+	s.lastLoad = started
 	done := make(chan struct{})
 	s.loadDone = done
 	root := s.deps.Ctx
@@ -1059,7 +1068,7 @@ func (s *liveObjectRowSource) startLoadLocked() {
 		cancel()
 		s.mu.Lock()
 		if !s.closed {
-			s.applyLoadLocked(root, rows, missing, err)
+			s.applyLoadLocked(root, started, rows, missing, err)
 		}
 		s.loading = false
 		s.loaded = true
@@ -1136,9 +1145,9 @@ func (s *liveObjectRowSource) listProblem() error {
 	return s.nsMissing
 }
 
-// applyLoadLocked stores the result of a list load: its rows, or its
-// error, and missing, the answer of the namespace check.
-func (s *liveObjectRowSource) applyLoadLocked(ctx context.Context, rows []table.Row, missing, err error) {
+// applyLoadLocked stores the result of a list load that began at started:
+// its rows, or its error, and missing, the answer of the namespace check.
+func (s *liveObjectRowSource) applyLoadLocked(ctx context.Context, started time.Time, rows []table.Row, missing, err error) {
 	s.loadErr, s.nsMissing = err, missing
 	if err != nil {
 		if apierrors.IsForbidden(err) {
@@ -1148,7 +1157,7 @@ func (s *liveObjectRowSource) applyLoadLocked(ctx context.Context, rows []table.
 		// keep dirty so we retry next time
 		s.dirty = true
 		if s.failingSince.IsZero() {
-			s.failingSince = time.Now()
+			s.failingSince = started
 		} else if s.reportErr != nil && time.Since(s.failingSince) > listFailureGrace {
 			s.reportErr(err)
 		}

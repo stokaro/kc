@@ -27,23 +27,33 @@ func newDisplayList(l table.List) table.List {
 }
 
 func (l displayList) Lines(ctx context.Context, top, num int) []table.Row {
-	return decorateRows(l.List.Lines(ctx, top, num))
+	return l.decorate(l.List.Lines(ctx, top, num))
 }
 
 func (l displayList) Above(ctx context.Context, rowID string, num int) []table.Row {
-	return decorateRows(l.List.Above(ctx, rowID, num))
+	return l.decorate(l.List.Above(ctx, rowID, num))
 }
 
 func (l displayList) Below(ctx context.Context, rowID string, num int) []table.Row {
-	return decorateRows(l.List.Below(ctx, rowID, num))
+	return l.decorate(l.List.Below(ctx, rowID, num))
 }
 
 func (l displayList) Find(ctx context.Context, rowID string) (int, table.Row, bool) {
 	idx, row, ok := l.List.Find(ctx, rowID)
 	if ok {
-		row = decorateRow(row)
+		row = l.decorate([]table.Row{row})[0]
 	}
 	return idx, row, ok
+}
+
+// decorate is decorateRows, and marks the rows stale while the folder
+// keeps them across loads that could not reach the API server.
+func (l displayList) decorate(rows []table.Row) []table.Row {
+	rows = decorateRows(rows)
+	if since, _ := staleOf(l.List); !since.IsZero() {
+		rows = markStale(rows)
+	}
+	return rows
 }
 
 // decorateRows returns decorated copies. Folders may hand out their internal
