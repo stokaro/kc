@@ -116,6 +116,8 @@ func (a *App) fileMenuItems() []menubar.Item {
 		// F3 in a Logs panel shows its session full screen.
 		view = "&Expand logs"
 	}
+	exec := a.selectedSupportsExec()
+	_, _, nodes := a.nodeTargetFor(a.activePanelRef())
 	return []menubar.Item{
 		{Label: view, Shortcut: "F3", Disabled: !caps.CanView, Run: a.panelAction(PanelActionView)},
 		{Label: "&Edit", Shortcut: "F4", Disabled: !caps.CanEdit, Run: a.panelAction(PanelActionEdit)},
@@ -123,13 +125,20 @@ func (a *App) fileMenuItems() []menubar.Item {
 		{Label: "Create &namespace", Shortcut: "F7", Disabled: !caps.CanCreateNS, Run: a.panelAction(PanelActionCreateNamespace)},
 		{Label: "&Delete", Shortcut: "F8", Disabled: !caps.CanDelete, Run: a.panelAction(PanelActionDelete)},
 		{Label: "Port &forward...", Shortcut: "M-p", Run: func() tea.Cmd { return a.portForwardForPanel(a.activePanelRef()) }},
+		{Label: "S&hell in container", Shortcut: "M-x", Disabled: !exec, Run: func() tea.Cmd { return a.openContainerSession(models.ExecShell) }},
+		{Label: "Attach to &main process...", Shortcut: "M-t", Disabled: !exec, Run: func() tea.Cmd { return a.openContainerSession(models.ExecAttach) }},
+		{Label: "Node action&s...", Shortcut: "M-n", Disabled: !nodes, Run: func() tea.Cmd {
+			cmd, _ := a.openNodeActions()
+			return cmd
+		}},
 		{Label: "&Owners", Shortcut: "M-j", Run: func() tea.Cmd { return a.openRelated(models.RelatedOwners) }},
 		{Label: "Used &by", Shortcut: "M-b", Run: func() tea.Cmd { return a.openRelated(models.RelatedUsedBy) }},
 		{Label: "&Requires", Shortcut: "M-d", Run: func() tea.Cmd { return a.openRelated(models.RelatedDependsOn) }},
 		{Label: "Ex&plain", Shortcut: "M-e", Run: a.explainSelection},
+		{Label: "Chec&k access...", Shortcut: "M-k", Run: a.showAccessView},
 		menubar.Separator(),
 		{Label: "&Toggle mark", Shortcut: "C-t", Disabled: !list, Run: a.panelKey(idx, ctrlKey('t'))},
-		{Label: "&Select group", Shortcut: "+", Disabled: !list, Run: a.panelKey(idx, textKey('+'))},
+		{Label: "Select &group", Shortcut: "+", Disabled: !list, Run: a.panelKey(idx, textKey('+'))},
 		{Label: "&Unselect group", Shortcut: "-", Disabled: !list, Run: a.panelKey(idx, textKey('-'))},
 		{Label: "&Invert selection", Shortcut: "*", Disabled: !list, Run: a.panelKey(idx, textKey('*'))},
 		{Label: "Select &all", Shortcut: "C-a", Disabled: !list, Run: a.panelKey(idx, ctrlKey('a'))},
@@ -168,6 +177,7 @@ func (a *App) commandMenuItems() []menubar.Item {
 		a.dashboardMenuItem(),
 		menubar.Separator(),
 		{Label: "Hot&list", Shortcut: "C-\\", Run: a.showHotlist},
+		{Label: "Cluster o&verview", Shortcut: "M-i", Run: a.openOverview},
 		{Label: "History &back", Shortcut: "M-y", Run: a.historyBack},
 		{Label: "History &forward", Shortcut: "M-u", Run: a.historyForward},
 		{Label: "History l&ist", Shortcut: "M-H", Run: a.showHistoryList},
@@ -266,6 +276,19 @@ func (a *App) onPanel(idx int, fn func() tea.Cmd) func() tea.Cmd {
 		a.setActivePanel(idx, "menu panel entry")
 		return fn()
 	}
+}
+
+// selectedSupportsExec reports whether the row under the active panel's
+// cursor is a container or pod that M-x and M-t can open a session in.
+func (a *App) selectedSupportsExec() bool {
+	panel := a.activePanelRef()
+	if panel == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
+	defer cancel()
+	item, ok := panel.SelectedNavItem(ctx)
+	return ok && item != nil && models.SupportsExec(item)
 }
 
 // panelAction runs a panel action on the active panel, if it is allowed.
@@ -414,6 +437,7 @@ func (a *App) overlayMenuBar(screen string) string {
 		return screen
 	}
 	a.menuBar.SetWidth(a.width)
+	a.menuBar.SetHeight(a.height)
 	if !a.menuBar.Anchored() {
 		screen = overlay.Composite(a.menuBar.RenderBar(a.width), screen, overlay.Left, overlay.Top, 0, 0)
 	}

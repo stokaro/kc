@@ -121,7 +121,7 @@ func TestGroupMarkMenu(t *testing.T) {
 		t.Fatalf("no %s in the File menu", label)
 		return nil
 	}
-	openMarkGroup(t, app, run("&Select group"), true)
+	openMarkGroup(t, app, run("Select &group"), true)
 	answerMarkGroup(t, app, "web-*")
 	if got, want := markedRowIDs(app), []string{"web-0", "web-1"}; !slices.Equal(got, want) {
 		t.Fatalf("Select group web-*: marked %v, want %v", got, want)

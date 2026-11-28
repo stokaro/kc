@@ -20,6 +20,10 @@ and `M-t` attaches to its main process.
   nothing on an empty line, such as `C-l` or `C-e`.
 - Use `Esc` plus a digit or a letter for a function or Meta key while
   the shell line is empty; with text on it, `Esc` goes to the shell.
+  The bar at the bottom shows `Esc-` while kc waits for the key. On an
+  empty line, a character macOS types for Option and a letter (`ƒ` for
+  Option-f) shows once that Option does not send Meta; the character
+  still goes to the shell. See [Terminal setup](terminal-setup.md).
 - `C-o` switches to the full-screen terminal and back. There every key
   goes to the shell at once, `Esc`, `Tab`, `F9` and `F10` included; only
   `C-o` or a click on the bottom line returns to the panels. Text typed
@@ -60,16 +64,17 @@ shell syntax such as `&&` or `$`, the line goes to the shell.
 
 ## Shell and attach in a container
 
-- `M-x` (or `Esc x`) runs `kubectl exec -it` with `bash`, or `sh` when
-  the image has no bash. `Enter` on a container's `shell` row does the
-  same.
-- `M-t` (or `Esc t`) runs `kubectl attach`, with `-i` and `-t` when the
-  container has stdin and a TTY. It asks first in a red dialog that
-  names the context, namespace, pod and container: keys go to the
-  container's main process, not to a new shell, and `C-c`, `C-d` or
-  `exit` there can end that process and the container with it. kubectl
-  attach has no key to detach. `No` has the focus; `M-y` attaches,
-  `M-n` or `Esc` cancels, and `y` alone does nothing.
+- `M-x` (or `Esc x`, or File > Shell in container) runs
+  `kubectl exec -it` with `bash`, or `sh` when the image has no bash.
+  `Enter` on a container's `shell` row does the same.
+- `M-t` (or `Esc t`, or File > Attach to main process) runs
+  `kubectl attach`, with `-i` and `-t` when the container has stdin and
+  a TTY. It asks first in a red dialog that names the context,
+  namespace, pod and container: keys go to the container's main
+  process, not to a new shell, and `C-c`, `C-d` or `exit` there can end
+  that process and the container with it. kubectl attach has no key to
+  detach. `No` has the focus; `M-y` attaches, `M-n` or `Esc` cancels,
+  and `y` alone does nothing.
 - On a pod row kc picks the container named by the
   `kubectl.kubernetes.io/default-container` annotation, else the first
   one. Open the pod's `/containers` folder to pick another.

@@ -72,6 +72,10 @@ or `C-x C-<letter>`. kc refuses keys without a modifier, single
 - `C-x a`, `C-x c`, `C-x d`, `C-x f`, `C-x g`, `C-x m`, `C-x n`, `C-x p`, `C-x w`,
   `C-x C-d`.
 
+`M-0` to `M-9` are free for commands. A digit key no command takes
+works as the function key, as `Esc <digit>` does: `M-3` is `F3` and
+`M-0` is `F10`.
+
 Bad and duplicate hotkeys are reported on the command line at startup
 and ignored. Hotkeys work at the panels. While the shell line holds typed
 text, `M-`, `C-M-` and `C-x` keys go to the shell and only function key

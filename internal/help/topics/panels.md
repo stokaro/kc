@@ -47,7 +47,10 @@ the copy button at its right copies it.
 - `F1` help, `F2` user menu, `F3` view, `F4` edit, `F5` copy,
   `F7` create namespace (in `/namespaces`), `F8` delete,
   `F9` menu bar, `F10` quit (it asks first while port forwards, a node
-  shell or a copy would stop). `Esc` then a digit works as the F-key.
+  shell or a copy would stop). `Esc` then a digit works as the F-key
+  (`Esc 0` is `F10`), and so does `M-` with a digit unless a custom
+  command takes it. While `Esc` or `C-x` waits for its key, the bar at
+  the bottom starts with `Esc-` or `C-x-`.
 - `C-s` (or `M-s`) starts quick search: type to jump to the first row
   whose name starts with the text. `C-s` again finds the next match,
   `Backspace` removes a character, `Esc` ends it, and any other key ends
@@ -89,8 +92,10 @@ the copy button at its right copies it.
   function keys, `C-o`, `C-1`, `C-2`, `Up`, `Down`, `PgUp` and `PgDn`
   (see [Shell and terminal](shell.md)), so `Tab`, `C-u`, `C-r` and the
   Meta keys of this page wait until you run, cancel or erase the line.
-  Use `Esc` plus a letter where Option does not send Meta; with text on
-  the shell line, `Esc` goes to the shell.
+  Use `Esc` plus a letter where Option does not send Meta, and `Esc F1`
+  or `Esc F2` for `M-F1` and `M-F2`; with text on the shell line, `Esc`
+  goes to the shell. Every `M-` key of this page is also in the `F9`
+  menus. See [Terminal setup](terminal-setup.md).
 - Rows that a filter hides are unmarked.
 - The sort belongs to the panel and follows it through navigation. The
   row filter belongs to the folder: it stays while you look at its

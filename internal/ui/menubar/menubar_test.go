@@ -1,6 +1,7 @@
 package menubar_test
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -653,4 +654,84 @@ func TestAnchoredDropdown(t *testing.T) {
 			t.Errorf("click on its title: dropped=%t anchored=%t cur=%d, want it under the title", b.Dropped(), b.Anchored(), b.Current())
 		}
 	})
+}
+
+// tallMenu is one menu of ten entries, "&0 entry" to "&9 entry", with a
+// separator after the fifth.
+func tallMenu(r *recorder) []menubar.Menu {
+	var items []menubar.Item
+	for i := range 10 {
+		items = append(items, r.item(fmt.Sprintf("&%d entry", i), ""))
+		if i == 4 {
+			items = append(items, menubar.Separator())
+		}
+	}
+	return []menubar.Menu{{Title: "&Tall", Items: items}}
+}
+
+// dropdownText returns the plain lines of the drop-down.
+func dropdownText(b *menubar.Bar) []string {
+	return strings.Split(ansi.Strip(b.RenderDropdown()), "\n")
+}
+
+// A menu with more entries than fit under the bar shows as many as fit
+// and scrolls with the highlight, so its last entries stay reachable on
+// an 80x24 screen (#381).
+func TestTallMenuScrolls(t *testing.T) {
+	t.Parallel()
+	r := &recorder{}
+	var b menubar.Bar
+	b.SetHeight(8) // the bar row, then 7 rows: the frame and 5 entries
+	b.OpenAt(tallMenu(r), 80, 0)
+	x, y, _, h := b.DropdownBounds()
+	if y+h != 8 {
+		t.Fatalf("drop-down rows %d to %d leave an 8-row screen", y, y+h)
+	}
+	lines := dropdownText(&b)
+	if len(lines) != h || !strings.Contains(lines[1], "0 entry") || !strings.Contains(lines[5], "4 entry") {
+		t.Fatalf("first page:\n%s", strings.Join(lines, "\n"))
+	}
+	if strings.Contains(lines[0], "↑") || !strings.Contains(lines[h-1], "↓") {
+		t.Fatalf("first page arrows: %q, %q", lines[0], lines[h-1])
+	}
+
+	// Down past the last shown entry scrolls over the separator to the
+	// next entry.
+	for range 5 {
+		b.HandleKey(key("down"))
+	}
+	lines = dropdownText(&b)
+	if b.Selected() != 6 || !strings.Contains(lines[5], "5 entry") || !strings.Contains(lines[0], "↑") {
+		t.Fatalf("after 5 x Down sel=%d:\n%s", b.Selected(), strings.Join(lines, "\n"))
+	}
+	// A click hits the entry drawn under the pointer, not the one that
+	// was there before the scroll.
+	b.HandleMouse(click(x+2, y+1))
+	b.HandleMouse(release(x+2, y+1))
+	if strings.Join(r.ran, ",") != "&2 entry" {
+		t.Fatalf("click on the first shown row ran %v, want &2 entry", r.ran)
+	}
+
+	b.OpenAt(tallMenu(r), 80, 0)
+	b.HandleKey(key("end"))
+	lines = dropdownText(&b)
+	if !strings.Contains(lines[5], "9 entry") || strings.Contains(lines[h-1], "↓") {
+		t.Fatalf("End:\n%s", strings.Join(lines, "\n"))
+	}
+	b.HandleKey(key("home"))
+	if lines = dropdownText(&b); !strings.Contains(lines[1], "0 entry") {
+		t.Fatalf("Home:\n%s", strings.Join(lines, "\n"))
+	}
+	// The wheel moves the highlight, and the drop-down follows it.
+	for range 7 {
+		b.HandleMouse(wheel(tea.MouseWheelDown, x+2, y+1))
+	}
+	if lines = dropdownText(&b); b.Selected() != 8 || !strings.Contains(lines[5], "7 entry") {
+		t.Fatalf("wheel sel=%d:\n%s", b.Selected(), strings.Join(lines, "\n"))
+	}
+	// The screen grows: everything fits again.
+	b.SetHeight(30)
+	if _, _, _, h := b.DropdownBounds(); h != 13 {
+		t.Fatalf("on a tall screen h=%d, want all 11 rows and the frame", h)
+	}
 }

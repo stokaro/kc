@@ -21,6 +21,9 @@ type functionBarState struct {
 	PanelMode            PanelViewMode
 	PanelInteractive     bool
 	TerminalHasInput     bool
+	// Prefix is the marker of a prefix waiting for its key ("C-x-",
+	// "Esc-"), drawn in front of the panel keys; "" for none.
+	Prefix string
 }
 
 type functionBar struct {
@@ -45,7 +48,7 @@ func (f *functionBar) Render(state functionBarState) string {
 
 	if !state.ShowTerminal && !state.PanelHasCommandFocus {
 		f.key = sig
-		f.cache.set(renderFunctionKeySlots(panelFunctionKeys(state), state.Width), nil)
+		f.cache.set(renderPrefixedFunctionKeys(state.Prefix, panelFunctionKeys(state), state.Width), nil)
 		view, _, _ := f.cache.get()
 		return view
 	}
@@ -182,8 +185,9 @@ func renderFunctionKeySlotsAt(keys []functionKey, starts []int) string {
 
 func (f *functionBar) signature(state functionBarState) string {
 	c := state.Capabilities
-	return fmt.Sprintf("w=%d toast=%t tt=%s term=%t panel=%d cmd=%t mode=%d interactive=%t termInput=%t caps=%t-%t-%t-%t-%t-%t-%t-%t",
+	return fmt.Sprintf("w=%d prefix=%s toast=%t tt=%s term=%t panel=%d cmd=%t mode=%d interactive=%t termInput=%t caps=%t-%t-%t-%t-%t-%t-%t-%t",
 		state.Width,
+		state.Prefix,
 		state.ToastActive,
 		state.ToastText+fmt.Sprint(state.ToastInfo),
 		state.ShowTerminal,

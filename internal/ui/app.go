@@ -57,7 +57,8 @@ import (
 	"github.com/stokaro/kc/pkg/kubeconfig"
 )
 
-// EscTimeoutMsg is sent when the escape sequence times out
+// EscTimeoutMsg ends the Esc sequence of a dialog when its timeout
+// expires. The panels' Esc prefix has its own message, escPrefixTimeoutMsg.
 type EscTimeoutMsg struct{}
 
 // FolderDirtyMsg requests an immediate refresh for the given panel.
@@ -194,8 +195,14 @@ type App struct {
 	activePanel  int // 0 = left, 1 = right
 	showTerminal bool
 	allResources []schema.GroupVersionKind
-	// Esc sequence tracking
+	// escPressed is set while the Esc prefix waits for its key (see
+	// armEscPrefix); escSeq numbers the prefixes, so the timeout of an
+	// earlier one does not end a newer one.
 	escPressed bool
+	escSeq     uint64
+	// optionHintShown is set once the hint about Option not sending Meta
+	// has been shown (see optionMetaHint).
+	optionHintShown bool
 	// menuBar is the F9 pull-down menu bar (see menu_bar.go).
 	menuBar menubar.Bar
 	// ctrlXPending is set after C-x, the prefix of mc's two-key commands.
