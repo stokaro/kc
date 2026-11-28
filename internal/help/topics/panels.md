@@ -47,7 +47,8 @@ the copy button at its right copies it.
   entered, such as a `logs` row, a key of a ConfigMap or a file, it does
   what `F3` does.
 - `Up`, `Down`, `PgUp`, `PgDn`, `Home`, `End` move the cursor.
-- `Tab` switches to the other panel.
+- `Tab` switches to the other panel. When one panel fills the screen,
+  `Tab` shows both panels again and goes to the one that was hidden.
 - `F1` help, `F2` user menu, `F3` view, `F4` edit, `F5` copy,
   `F7` create namespace (in `/namespaces`), `F8` delete,
   `F9` menu bar, `F10` quit (it asks first while port forwards, a node
@@ -92,7 +93,9 @@ the copy button at its right copies it.
 - `M-c` copies the kubectl command shown above the shell line.
 - `M-y` and `M-u` go back and forward in the panel's history.
 - `C-u` swaps the two panels.
-- `M-w` changes the width of the active panel.
+- `M-w` widens the active panel to the next of 33%, 50%, 66%, 75% and
+  100% of the screen, and from 100% goes back to 50%. At 100% the other
+  panel is hidden and the top border says `M-w or Tab: both panels`.
 - `C-1` and `C-2` step the left or right panel to its next mode.
 
 ## Limits

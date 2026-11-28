@@ -41,7 +41,8 @@ one object in view next to its related objects.
 ## Limits
 
 - The panel is read-only. Edit with `F4` and copy with `F5` from the
-  list in the other panel.
+  list in the other panel; `F3` there opens the YAML in a viewer that
+  searches (`F7`). `F7` does nothing in the panel.
 - For a line-by-line comparison of two objects use `C-x C-d` instead.
 
 ## See also

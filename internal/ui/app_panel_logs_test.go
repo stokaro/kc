@@ -14,10 +14,10 @@ import (
 )
 
 func TestPanelModeOrderHasLogsAfterManifest(t *testing.T) {
-	if got := NextPanelMode(PanelModeManifest); got != PanelModeLogs {
+	if got := NextPanelMode(PanelModeManifest, PanelModeOrder()); got != PanelModeLogs {
 		t.Fatalf("NextPanelMode(Manifest) = %v, want Logs", got)
 	}
-	if got := NextPanelMode(PanelModeLogs); got != PanelModeInfo {
+	if got := NextPanelMode(PanelModeLogs, PanelModeOrder()); got != PanelModeInfo {
 		t.Fatalf("NextPanelMode(Logs) = %v, want Info", got)
 	}
 	if got := modeLabel(PanelModeLogs); got != "Logs" {

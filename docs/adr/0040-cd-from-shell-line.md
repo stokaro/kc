@@ -1,6 +1,6 @@
 # 0040. cd on the shell line moves the panel
 
-- Status: Accepted
+- Status: Accepted; the panel staying where a failed cd stopped is superseded by [0384](0384-panel-quirks.md)
 - Date: 2026-11-22
 - Issue: #40
 

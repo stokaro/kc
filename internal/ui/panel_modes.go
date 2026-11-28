@@ -38,14 +38,20 @@ const (
 // PanelMouseMsg conveys mouse events with panel-relative context.
 type PanelMouseMsg = panelcontent.MouseMsg
 
-// NextPanelMode returns the next mode in the default ordering.
-func NextPanelMode(current PanelViewMode) PanelViewMode {
-	for i, mode := range panelModeOrder {
+// NextPanelMode returns the mode after current in modes, a list in the
+// order of PanelModeOrder, wrapping to the first. C-1 and C-2 step
+// through the modes a panel offers (Panel.AvailableModes), so Command
+// comes up only once a command ran in the panel (ADR 0384).
+func NextPanelMode(current PanelViewMode, modes []PanelViewMode) PanelViewMode {
+	for i, mode := range modes {
 		if mode == current {
-			return panelModeOrder[(i+1)%len(panelModeOrder)]
+			return modes[(i+1)%len(modes)]
 		}
 	}
-	return panelModeOrder[0]
+	if len(modes) == 0 {
+		return PanelModeList
+	}
+	return modes[0]
 }
 
 // PanelModeOrder returns the canonical ordering of panel modes.
