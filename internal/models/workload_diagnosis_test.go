@@ -17,6 +17,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+
+	table "github.com/stokaro/kc/internal/table"
 )
 
 var diagNow = time.Date(2026, 11, 23, 12, 0, 0, 0, time.UTC)
@@ -565,5 +567,80 @@ func TestRenderWorkloadFinding(t *testing.T) {
 	}
 	if got := logs.LogsSpec(); got.Pod != "web-1-a" || got.Container != "app" || !got.Previous {
 		t.Fatalf("log spec = %+v", got)
+	}
+}
+
+// Every text row of a diagnosis opens its full text on F3, which the
+// Evidence column and the status line cut: a finding, its maybe and next
+// rows and a cited object that cannot be opened show the whole finding
+// with every evidence; a summary row shows the summary, the note the note.
+// Cited objects keep their YAML and log rows their logs.
+func TestDiagnosisTextRowsShowTheirFullText(t *testing.T) {
+	t.Parallel()
+	pull := `Back-off pulling image "registry.example.com/batch/report:does-not-exist": rpc error: code = NotFound desc = failed to pull and unpack image`
+	d := diagReport{
+		Summary: []string{"object: pods/report-1, uid pod-r", "phase: Pending"},
+		Findings: []diagFinding{{
+			Code: "image/report-1/app", Severity: diagError, Observed: diagNow,
+			Title:  "Container app of pod report-1 cannot pull its image: ImagePullBackOff",
+			Detail: pull,
+			Links: []diagLink{
+				{GVR: podGVR, Namespace: "ns", Name: "report-1", Evidence: "status.containerStatuses[app].state.waiting: ImagePullBackOff: " + pull},
+				{GVR: podGVR, Namespace: "ns", Name: "report-0", Evidence: "event", Problem: "not found"},
+			},
+			Logs: []diagLog{{Label: "logs", Spec: LogsSpec{Namespace: "ns", Pod: "report-1", Container: "app"}}},
+			Hint: "maybe the tag was never pushed",
+			Next: "check the image name and the pull secret of the service account",
+		}},
+		Note: "Only API objects are read.",
+	}
+	rows := renderDiagnosis(Deps{}, nil, []string{"pods", "report-1", DiagnosisSegment}, d)
+	byID := make(map[string]table.Row, len(rows))
+	for _, r := range rows {
+		id, _, _, _ := r.Columns()
+		byID[id] = r
+	}
+	view := func(id string) string {
+		t.Helper()
+		v, ok := byID[id].(WrappedViewable)
+		if !ok || !v.WrapView() {
+			t.Fatalf("row %q (%T) does not open wrapped text", id, byID[id])
+		}
+		_, body, _, _, _, err := v.ViewContent()
+		if err != nil {
+			t.Fatalf("row %q: %v", id, err)
+		}
+		return body
+	}
+	finding := "finding/image/report-1/app"
+	want := []string{
+		"error: Container app of pod report-1 cannot pull its image: ImagePullBackOff\n",
+		"Observed: 2026-11-23T12:00:00Z\n",
+		"\n" + pull + "\n",
+		"- pods ns/report-1: status.containerStatuses[app].state.waiting: ImagePullBackOff: " + pull + "\n",
+		"- pods ns/report-0: event: not found\n",
+		"- logs: pod report-1, container app, current instance\n",
+		"Maybe: maybe the tag was never pushed\n",
+		"Next: check the image name and the pull secret of the service account\n",
+	}
+	for _, id := range []string{finding, finding + "/maybe", finding + "/next", finding + "/v1/pods/ns/report-0"} {
+		body := view(id)
+		for _, w := range want {
+			if !strings.Contains(body, w) {
+				t.Errorf("F3 on %q lacks %q:\n%s", id, w, body)
+			}
+		}
+	}
+	if got := view("summary/object"); got != "object: pods/report-1, uid pod-r\nphase: Pending\n" {
+		t.Errorf("summary text = %q", got)
+	}
+	if got := view("note"); got != "Only API objects are read.\n" {
+		t.Errorf("note text = %q", got)
+	}
+	if _, ok := byID[finding+"/v1/pods/ns/report-1"].(ObjectItem); !ok {
+		t.Errorf("a cited object is %T, want an object row that shows its YAML", byID[finding+"/v1/pods/ns/report-1"])
+	}
+	if _, ok := byID[finding+"/logs/app"].(LogsProvider); !ok {
+		t.Errorf("a log row is %T, want a LogsProvider", byID[finding+"/logs/app"])
 	}
 }

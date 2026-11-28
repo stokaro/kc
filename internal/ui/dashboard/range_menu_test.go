@@ -136,7 +136,7 @@ func TestRangeMenuStartsWithWhatTheDashboardShows(t *testing.T) {
 	// Follow the investigation window comes back to it, in a drilldown
 	// and in the levels above it.
 	key(t, m, "enter")
-	requireText(t, screen(t, m, 150, 42)[:1], "› pod web-1", "≠ window")
+	requireText(t, screen(t, m, 150, 42)[:1], "› pod web-2", "≠ window")
 	choose(t, m, "Follow the investigation window")
 	requireText(t, screen(t, m, 150, 42)[:1], "LIVE window 1h")
 	key(t, m, "esc")

@@ -510,6 +510,13 @@ func (w *Widget) highlight() {
 	}
 	ensureCustomStyles()
 	lexer := w.selectLexer(text)
+	if lexer.Config().Name == "plaintext" {
+		// Plain text has nothing to color. Rendered, it is one token: its
+		// style codes would open the first line and close the last, and
+		// the lines between would wrap with another style than the first.
+		w.lines = strings.Split(strings.TrimRight(text, "\n"), "\n")
+		return
+	}
 	iterator, err := lexer.Tokenise(nil, text)
 	if err != nil {
 		w.lines = strings.Split(text, "\n")
@@ -544,6 +551,13 @@ func (w *Widget) text() string {
 func (w *Widget) selectLexer(text string) chroma.Lexer {
 	if w.metadata.Language != "" {
 		if lex := lexers.Get(w.metadata.Language); lex != nil {
+			return lex
+		}
+	}
+	// chroma gives text/plain to the Nu and systemd lexers too and picks
+	// Nu, which colors prose as a script.
+	if w.metadata.MimeType == "text/plain" {
+		if lex := lexers.Get("plaintext"); lex != nil {
 			return lex
 		}
 	}

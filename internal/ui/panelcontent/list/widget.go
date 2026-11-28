@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	models "github.com/stokaro/kc/internal/models"
 	table "github.com/stokaro/kc/internal/table"
@@ -52,6 +53,27 @@ type Widget struct {
 	lastHeader    []string // lastColTitles with the sort mark
 
 	positionMemory map[string]PositionInfo
+
+	// folderGen counts SetFolder and ClearFolder calls, so the status
+	// line knows when the folder changed.
+	folderGen uint64
+	footer    footerHeight
+}
+
+// maxFooterLines is the most lines the status line wraps to.
+const maxFooterLines = 3
+
+// footerHeight keeps the height of the status line stable while the
+// cursor moves: it grows to the lines the longest text seen in the folder
+// needs and keeps them until the folder or the width changes.
+type footerHeight struct {
+	folder uint64 // folderGen the height belongs to
+	width  int
+	lines  int // the most lines a text needed so far, up to the limit
+	// shown is the number of lines the last Footer returned; budget is
+	// the content rows plus shown as of the last frame, the rows the
+	// list and its status line share.
+	shown, budget int
 }
 
 func displayNameFromItem(it models.Item) string {
@@ -90,6 +112,7 @@ func (w *Widget) Update(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) {
 	case tea.WindowSizeMsg:
 		w.width = m.Width
 		w.height = m.Height
+		w.footer.budget = m.Height + w.footer.shown
 		if w.bt != nil {
 			w.bt.SetSize(ctx, max(1, m.Width), max(1, m.Height))
 		}
@@ -108,6 +131,7 @@ func (w *Widget) Update(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) {
 func (w *Widget) View(ctx context.Context, frame panelcontent.Frame) tea.View {
 	w.width = frame.Size.Width
 	w.height = frame.Size.Height
+	w.footer.budget = frame.Size.Height + w.footer.shown
 	return tea.NewView(w.render(ctx, frame.Focused))
 }
 
@@ -202,14 +226,71 @@ func (w *Widget) Footer(ctx context.Context, width int) string {
 		}
 		footerText = fmt.Sprintf("%d/%d items", selectedCount, len(w.items))
 	}
-	if lipgloss.Width(footerText) > width && width >= 0 && width < len(footerText) {
-		footerText = footerText[:width]
+	lines := w.footerLines(footerText, width)
+	w.footer.shown = len(lines)
+	style := uistyles.PanelFooterStyle.Width(max(0, width)).Height(1).Align(lipgloss.Left)
+	for i, l := range lines {
+		lines[i] = style.Render(l)
 	}
-	return uistyles.PanelFooterStyle.
-		Width(width).
-		Height(1).
-		Align(lipgloss.Left).
-		Render(footerText)
+	return strings.Join(lines, "\n")
+}
+
+// wrapWords wraps text to width at spaces. Unlike ansi.Wrap it does not
+// break at hyphens, so an object name stays whole on its line; only a
+// word wider than the line is broken.
+func wrapWords(text string, width int) []string {
+	var lines []string
+	line := ""
+	for word := range strings.FieldsSeq(text) {
+		for ansi.StringWidth(word) > width {
+			if line != "" {
+				lines = append(lines, line)
+				line = ""
+			}
+			lines = append(lines, ansi.Truncate(word, width, ""))
+			word = ansi.TruncateLeft(word, width, "")
+		}
+		switch {
+		case word == "":
+		case line == "":
+			line = word
+		case ansi.StringWidth(line)+1+ansi.StringWidth(word) <= width:
+			line += " " + word
+		default:
+			lines = append(lines, line)
+			line = word
+		}
+	}
+	if line != "" || len(lines) == 0 {
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+// footerLines wraps the status line text to width. A text that does not
+// fit takes up to maxFooterLines lines, fewer in a short panel, and the
+// last one ends in "…" when even those are too few. The height only grows
+// while the folder and the width stay, so moving the cursor to a shorter
+// text keeps the list where it is: the spare lines stay blank.
+func (w *Widget) footerLines(text string, width int) []string {
+	if width <= 0 {
+		return []string{""}
+	}
+	if w.footer.folder != w.folderGen || w.footer.width != width {
+		w.footer = footerHeight{folder: w.folderGen, width: width, lines: 1, shown: w.footer.shown, budget: w.footer.budget}
+	}
+	limit := min(maxFooterLines, max(1, w.footer.budget/5))
+	lines := wrapWords(text, width)
+	w.footer.lines = min(max(w.footer.lines, len(lines)), maxFooterLines)
+	n := min(w.footer.lines, limit)
+	if len(lines) > n {
+		rest := strings.Join(lines[n-1:], " ")
+		lines = append(lines[:n-1], ansi.Truncate(rest, width, "…"))
+	}
+	for len(lines) < n {
+		lines = append(lines, "")
+	}
+	return lines
 }
 
 // itemFooter is the footer text for the current item: the details of the
@@ -376,6 +457,7 @@ func (w *Widget) Enter(ctx context.Context) tea.Cmd {
 
 func (w *Widget) SetFolder(ctx context.Context, f models.Folder, hasBack bool) {
 	w.folder = f
+	w.folderGen++
 	w.folderHasBack = hasBack
 	w.applyObjectOrderToFolder()
 	if w.useFolder && w.folder != nil {
@@ -401,6 +483,7 @@ func (w *Widget) UseFolder(on bool) {
 
 func (w *Widget) ClearFolder() {
 	w.folder = nil
+	w.folderGen++
 	w.folderHasBack = false
 	w.useFolder = false
 	w.bt = nil

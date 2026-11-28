@@ -21,6 +21,10 @@ all of them). `Esc` or `F10` returns to the panels as you left them.
   red. A row with a problem has a second line, for example
   `⚠ CrashLoopBackOff · 7 restarts`, `1 container OOMKilled`, `Pending` or
   `not ready`. The first row, `.. up to …`, goes back to the parent.
+  Rows with a problem come first, then rows whose only trouble is an
+  OOM kill, then the others; each group keeps the order by memory used.
+  When the frame is too short for every row, its bottom border says how
+  many it does not show: `+3 more`.
   Names keep their full width: a narrow list drops the Restarts
   column, then CPU, before it shortens a name. When the workloads leave
   room, the pods of the selected one are listed under them, and then

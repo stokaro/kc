@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -124,6 +125,97 @@ func TestLongNameIsCappedBeforeTheFillColumnNarrows(t *testing.T) {
 	}
 	if !strings.Contains(row, "why it is listed why") {
 		t.Errorf("the message lost more than the rest of the line:\n%s", strings.Join(lines, "\n"))
+	}
+}
+
+// TestDropColumnsBeforeTheFillColumnGoesUnderKeep checks that columns with
+// a Drop are left out, the lowest Drop first, while the Fill column would
+// get fewer than Keep cells; a Fill text shorter than Keep drops nothing,
+// and ModeFit keeps every column.
+func TestDropColumnsBeforeTheFillColumnGoesUnderKeep(t *testing.T) {
+	t.Parallel()
+	evidence := "Container app cannot pull its image: ImagePullBackOff. Back-off pulling image nginx:does-not-exist"
+	cols := []table.Column{
+		{Title: " Name", MinWidth: 12},
+		{Title: "Resource", MinWidth: 7, Drop: 2},
+		{Title: "Namespace", MinWidth: 7, Drop: 1},
+		{Title: "Evidence", Fill: true, MinWidth: 16, Keep: 40},
+	}
+	row := func(text string) [][]string {
+		return [][]string{{"/report-6c9f7d-x2x4q", "pods", "batch", text}}
+	}
+	tests := []struct {
+		name  string
+		width int
+		text  string
+		want  []string
+		not   []string
+		// shown is how much of the text must show from its start.
+		shown int
+	}{
+		{name: "wide: nothing drops", width: 120, text: evidence, want: []string{"Resource", "Namespace", "pods", "batch"}, shown: 40},
+		{name: "exactly Keep: nothing drops", width: 80, text: evidence, want: []string{"Resource", "Namespace"}, shown: 39},
+		{name: "the namespace goes first", width: 78, text: evidence, want: []string{"Resource", "pods"}, not: []string{"Namespace", "batch"}, shown: 39},
+		{name: "then the resource", width: 58, text: evidence, not: []string{"Resource", "Namespace", "pods", "batch"}, shown: 30},
+		{name: "half of 80 columns", width: 38, text: evidence, not: []string{"Resource", "Namespace"}, shown: 16},
+		{name: "a short text drops nothing", width: 58, text: "spec.nodeName", want: []string{"Resource", "Namespace", "spec.nodeName"}, shown: 13},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			lines := renderLines(t, cols, row(tc.text), tc.width)
+			view := strings.Join(lines, "\n")
+			for i, l := range lines {
+				if w := ansi.StringWidth(l); w > tc.width {
+					t.Errorf("line %d is %d cells wide, want at most %d: %q", i, w, tc.width, l)
+				}
+			}
+			for _, w := range append(tc.want, "Evidence", tc.text[:tc.shown]) {
+				if !strings.Contains(view, w) {
+					t.Errorf("view misses %q:\n%s", w, view)
+				}
+			}
+			for _, w := range tc.not {
+				if strings.Contains(view, w) {
+					t.Errorf("view shows %q:\n%s", w, view)
+				}
+			}
+		})
+	}
+
+	// ModeFit shows every column.
+	rows := []table.Row{table.SimpleRow{ID: "a", Cells: row(evidence)[0]}}
+	bt := table.NewBigTable(cols, table.NewSliceList(rows), 80, 6)
+	bt.SetMode(t.Context(), table.ModeFit)
+	if view := ansi.Strip(bt.View().Content); !strings.Contains(view, "Namespace") {
+		t.Errorf("ModeFit dropped a column:\n%s", view)
+	}
+}
+
+// TestPanningSkipsDroppedColumns checks that a line still too wide after
+// the drops pans over the shown columns only.
+func TestPanningSkipsDroppedColumns(t *testing.T) {
+	t.Parallel()
+	cols := []table.Column{
+		{Title: " Name"},
+		{Title: "Namespace", Drop: 1},
+		{Title: "Evidence", Fill: true, MinWidth: 30, Keep: 40},
+	}
+	rows := []table.Row{table.SimpleRow{ID: "a", Cells: []string{"name-of-twenty-cells", "batch", strings.Repeat("e", 60)}}}
+	bt := table.NewBigTable(cols, table.NewSliceList(rows), 40, 6)
+	bt.Refresh(t.Context())
+	view := ansi.Strip(bt.View().Content)
+	if strings.Contains(view, "Namespace") || !strings.Contains(view, "name-of-twenty-cells") {
+		t.Fatalf("view:\n%s", view)
+	}
+	// 20 + 1 + 30 cells: 11 beyond the viewport. Panning right shows the
+	// end of the evidence column, never the dropped one.
+	for range 20 {
+		bt.UpdateWithContext(t.Context(), tea.KeyPressMsg{Code: tea.KeyRight})
+	}
+	view = ansi.Strip(bt.View().Content)
+	if strings.Contains(view, "batch") || !strings.Contains(view, "eeeeeeeeeeeeeeeeeeeeeeeeeeeee…") {
+		t.Fatalf("panned view:\n%s", view)
 	}
 }
 

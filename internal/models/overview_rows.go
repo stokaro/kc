@@ -117,9 +117,24 @@ func healthOf(p *corev1.Pod) usagePodHealth {
 	return h
 }
 
+// HealthRank orders rows by how much they need a look: 0 for a row with
+// a Problem, 1 for one whose only trouble is an OOM kill, 2 for a row
+// that is well.
+func (r UsageRow) HealthRank() int {
+	switch {
+	case r.Problem != "":
+		return 0
+	case r.OOMKilled > 0:
+		return 1
+	}
+	return 2
+}
+
 // usageRows groups the pods in focus: by their top workload for the scope
 // and a node, one row per pod for a workload or a pod. Rows are sorted by
-// memory used, most first, then by name.
+// memory used, most first, then by name. Over maxUsageRows, the rows that
+// are not well are kept first (HealthRank), so a failing workload that
+// uses little memory is never cut for a healthy one.
 func usageRows(pods []overviewPodAmount, in func(*overviewPodAmount) bool, byWorkload bool) []UsageRow {
 	var rows []UsageRow
 	index := make(map[InfoWorkload]int)
@@ -148,14 +163,17 @@ func usageRows(pods []overviewPodAmount, in func(*overviewPodAmount) bool, byWor
 		}
 		r.add(p)
 	}
-	slices.SortStableFunc(rows, func(x, y UsageRow) int {
+	byMemory := func(x, y UsageRow) int {
 		if c := cmp.Compare(y.Memory.Used, x.Memory.Used); c != 0 {
 			return c
 		}
 		return cmp.Compare(x.Namespace+"/"+x.Name, y.Namespace+"/"+y.Name)
-	})
+	}
+	slices.SortStableFunc(rows, byMemory)
 	if len(rows) > maxUsageRows {
+		slices.SortStableFunc(rows, func(x, y UsageRow) int { return cmp.Compare(x.HealthRank(), y.HealthRank()) })
 		rows = rows[:maxUsageRows]
+		slices.SortStableFunc(rows, byMemory)
 	}
 	return rows
 }

@@ -789,17 +789,21 @@ func (m *BigTable) slicePlanForScroll(xOff, vw int) (idx, cuts, widths []int) {
 
 	remaining := vw
 	pos := 0 // running position across full line including separators
+	placed := 0
 
 	for i := 0; i < n && remaining > 0; i++ {
-		if i > 0 {
+		w := base[i]
+		if w == 0 {
+			continue // dropped (dropForFill): no cells, no separator
+		}
+		if placed > 0 {
 			var stop bool
 			pos, remaining, stop = scrollSeparator(pos, remaining, xOff, sep, len(widths))
 			if stop {
 				break
 			}
 		}
-
-		w := base[i]
+		placed++
 
 		// Skip columns fully left of the viewport.
 		if pos+w <= xOff {
@@ -827,6 +831,9 @@ func (m *BigTable) slicePlanForScroll(xOff, vw int) (idx, cuts, widths []int) {
 	if len(idx) == 0 {
 		// Nothing visible, force showing the last column tail.
 		i := n - 1
+		for i > 0 && base[i] == 0 {
+			i--
+		}
 		w := base[i]
 		cut := 0
 		if w > vw {
@@ -869,14 +876,19 @@ func scrollSeparator(pos, remaining, xOff, sep, shown int) (newPos, newRemaining
 }
 
 // scrollPlanWidth returns the rendered width of a scroll plan: the visible
-// column widths plus one separator column between each pair.
+// column widths plus one separator column between each pair. A column of
+// width 0 is dropped and has no separator.
 func scrollPlanWidth(widths []int) int {
-	total := 0
-	for i, w := range widths {
-		total += w
-		if i > 0 {
+	total, shown := 0, 0
+	for _, w := range widths {
+		if w <= 0 {
+			continue
+		}
+		if shown > 0 {
 			total++
 		}
+		total += w
+		shown++
 	}
 	return total
 }
@@ -917,8 +929,40 @@ func (m *BigTable) computeScrollBaseWidths() []int {
 			w[i] = 1
 		}
 	}
+	m.dropForFill(w)
 	m.shrinkToViewport(w)
 	return w
+}
+
+// dropForFill sets the width of dropped columns to 0: while a Fill column
+// with a Keep would get fewer cells than min(Keep, its natural width) once
+// the line is shrunk to the viewport, the shown column with the lowest
+// Drop is left out.
+func (m *BigTable) dropForFill(w []int) {
+	for {
+		trial := slices.Clone(w)
+		m.shrinkToViewport(trial)
+		short := false
+		for i, c := range m.cols {
+			if c.Fill && c.Keep > 0 && trial[i] < min(c.Keep, w[i]) {
+				short = true
+				break
+			}
+		}
+		if !short {
+			return
+		}
+		next := -1
+		for i, c := range m.cols {
+			if c.Drop > 0 && w[i] > 0 && (next < 0 || c.Drop < m.cols[next].Drop) {
+				next = i
+			}
+		}
+		if next < 0 {
+			return
+		}
+		w[next] = 0
+	}
 }
 
 // shrinkToViewport narrows the columns until the line fits the viewport,

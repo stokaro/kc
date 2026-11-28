@@ -1,7 +1,9 @@
 package dashboard
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -52,13 +54,22 @@ func rowTarget(r models.UsageRow) Target {
 	return Target{Kind: KindPod, Namespace: r.Namespace, Name: r.Name}
 }
 
-// targetItems are the lines of v's target list.
+// unwellFirst returns rows with the ones that are not well first, by
+// HealthRank, keeping the engine's memory order within each rank.
+func unwellFirst(rows []models.UsageRow) []models.UsageRow {
+	return slices.SortedStableFunc(slices.Values(rows), func(x, y models.UsageRow) int {
+		return cmp.Compare(x.HealthRank(), y.HealthRank())
+	})
+}
+
+// targetItems are the lines of v's target list: the way up, then the
+// rows that are not well, then the others.
 func (m *Model) targetItems(v *view) []targetItem {
 	var out []targetItem
 	if p, ok := m.parent(v); ok {
 		out = append(out, targetItem{up: true, target: p})
 	}
-	for _, r := range v.now.Rows {
+	for _, r := range unwellFirst(v.now.Rows) {
 		if v.target.Kind == KindPod {
 			// A pod lists itself; Enter has nowhere to go.
 			out = append(out, targetItem{target: v.target, row: r})
@@ -165,12 +176,13 @@ const (
 
 // targetLines draws the target list in w x h cells: a header, the items
 // with a second line for a row that is not well, and returns the item of
-// each line (-1 for the header and a blank).
-func (m *Model) targetLines(v *view, w, h int) ([]string, []int) {
+// each line (-1 for the header and a blank) and how many rows the box
+// cut.
+func (m *Model) targetLines(v *view, w, h int) (lines []string, at []int, hidden int) {
 	items := m.targetItems(v)
 	v.sel = min(v.sel, max(0, len(items)-1))
 	cols := chooseCols(w, naturalName(v))
-	lines, at := []string{headStyle().Render(fit(listHeader(cols), w))}, []int{-1}
+	lines, at = []string{headStyle().Render(fit(listHeader(cols), w))}, []int{-1}
 	if len(items) == 0 {
 		note := v.now.Note
 		switch {
@@ -179,7 +191,7 @@ func (m *Model) targetLines(v *view, w, h int) ([]string, []int) {
 		case note == "":
 			note = "no pods that have not terminated"
 		}
-		return append(lines, noteStyle().Render(note)), append(at, -1)
+		return append(lines, noteStyle().Render(note)), append(at, -1), 0
 	}
 	// One or two lines per item; scroll so the selection shows.
 	type block struct {
@@ -208,7 +220,7 @@ func (m *Model) targetLines(v *view, w, h int) ([]string, []int) {
 	for _, b := range blocks[first:] {
 		for _, l := range b.lines {
 			if len(lines) >= h {
-				return lines, at
+				return lines, at, hiddenRows(items, at)
 			}
 			lines, at = append(lines, l), append(at, b.item)
 		}
@@ -218,7 +230,30 @@ func (m *Model) targetLines(v *view, w, h int) ([]string, []int) {
 			lines, at = append(lines, l), append(at, -1)
 		}
 	}
-	return lines, at
+	return lines, at, hiddenRows(items, at)
+}
+
+// hiddenRows counts the rows of items that no line of at shows.
+func hiddenRows(items []targetItem, at []int) int {
+	shown := make(map[int]bool, len(at))
+	for _, i := range at {
+		shown[i] = true
+	}
+	n := 0
+	for i, it := range items {
+		if !it.up && !shown[i] {
+			n++
+		}
+	}
+	return n
+}
+
+// moreFooter puts "+N more" before the counts when the box cut rows.
+func moreFooter(hidden int, counts string) string {
+	if hidden == 0 {
+		return counts
+	}
+	return fmt.Sprintf("+%d more · %s", hidden, counts)
 }
 
 // underList fills the room of a short list, rows lines at most: the pods
@@ -347,7 +382,7 @@ func listHeader(c listCols) string {
 // blank line, a heading and the pods, which are shown, not selected.
 func podsOf(v *view, wl *models.InfoWorkload, cols listCols, w int) []string {
 	lines := []string{"", headStyle().Render(fit("Pods of "+workloadKind(wl.GVR)+" "+wl.Name+" (Enter to open)", w))}
-	for _, p := range v.now.PodRows {
+	for _, p := range unwellFirst(v.now.PodRows) {
 		if p.Owner != nil && *p.Owner == *wl {
 			lines = append(lines, itemLines(targetItem{row: p}, false, cols, w, nameFlags{})...)
 		}

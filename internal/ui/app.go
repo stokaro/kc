@@ -2222,7 +2222,11 @@ func (a *App) showTextViewer(panel *Panel, item models.Item, text viewerBody, re
 		a.hideModal()
 		return nil
 	})
-	view.SetWrapMode(a.cfg != nil && strings.EqualFold(a.cfg.Viewer.Mode, appconfig.ViewerModeWrap))
+	wrap := a.cfg != nil && strings.EqualFold(a.cfg.Viewer.Mode, appconfig.ViewerModeWrap)
+	if prose, ok := item.(models.WrappedViewable); ok && prose.WrapView() {
+		wrap = true
+	}
+	view.SetWrapMode(wrap)
 	view.SetCommand(itemViewCommand(item))
 	view.SetOnOptions(func() tea.Cmd { return a.showViewerOptionsModal(view) })
 	if reread != nil {

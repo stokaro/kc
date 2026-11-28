@@ -188,6 +188,14 @@ type Viewable interface {
 	ViewContent() (title, body, lang, mime, filename string, err error)
 }
 
+// WrappedViewable is a Viewable whose content is prose, such as a
+// diagnosis finding: the viewer opens it wrapped, whatever viewer.mode
+// says, so a long line reads without panning.
+type WrappedViewable interface {
+	Viewable
+	WrapView() bool
+}
+
 // ManifestSource is an object row that can read its full manifest, for
 // example to compare it with another object.
 type ManifestSource interface {

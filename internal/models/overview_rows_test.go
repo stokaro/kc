@@ -152,3 +152,27 @@ func TestContainersOfAPodRow(t *testing.T) {
 		t.Errorf("workload rows = %+v", rows)
 	}
 }
+
+// TestUsageRowsKeepTheUnwellOverTheLimit: over maxUsageRows the rows
+// that are not well stay, whatever memory they use; the rows keep the
+// memory order.
+func TestUsageRowsKeepTheUnwellOverTheLimit(t *testing.T) {
+	t.Parallel()
+	pods := make([]overviewPodAmount, 0, maxUsageRows+2)
+	for i := range maxUsageRows + 1 {
+		pods = append(pods, overviewPodAmount{namespace: "a", name: fmt.Sprintf("well-%03d", i), measured: true, mem: int64(1000 + i),
+			health: usagePodHealth{ready: true}})
+	}
+	pods = append(pods, overviewPodAmount{namespace: "a", name: "crashing", measured: true, mem: 1,
+		health: usagePodHealth{problem: "CrashLoopBackOff"}})
+	rows := usageRows(pods, func(*overviewPodAmount) bool { return true }, false)
+	if len(rows) != maxUsageRows {
+		t.Fatalf("%d rows, want %d", len(rows), maxUsageRows)
+	}
+	if last := rows[len(rows)-1]; last.Name != "crashing" || last.HealthRank() != 0 {
+		t.Errorf("last row = %s (rank %d), want the crashing pod kept, in memory order", last.Name, last.HealthRank())
+	}
+	if rows[0].Name != fmt.Sprintf("well-%03d", maxUsageRows) {
+		t.Errorf("first row = %s, want the one using the most memory", rows[0].Name)
+	}
+}
