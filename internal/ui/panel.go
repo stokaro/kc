@@ -1074,6 +1074,7 @@ func (p *Panel) widgetFrameInfo(ctx context.Context, width int) panelcontent.Fra
 			}
 			info.HeaderStatus = wi.HeaderStatus
 			info.FooterStatus = wi.FooterStatus
+			info.Alert = wi.Alert
 			info.TopIndicator = wi.TopIndicator
 			info.BottomIndicator = wi.BottomIndicator
 			if wi.SuppressFooter {
@@ -1356,6 +1357,11 @@ func (p *Panel) renderFrame(content string, info panelcontent.FrameInfo, title s
 	availableSpace := width - lipgloss.Width(topLeft+topRight)
 	indicatorWidth := lipgloss.Width(topIndicator)
 	availableForLabel := max(0, availableSpace-indicatorWidth)
+	// The path keeps its width, up to a third of the border, beside an
+	// alert.
+	pathRoom := min(lipgloss.Width(labelStyle.Render(title))+1, availableForLabel/3)
+	alert := renderFrameAlert(info.Alert, topBorderStyler(border.Top), availableForLabel-pathRoom)
+	availableForLabel -= lipgloss.Width(alert)
 	// The mark belongs to the list the path names, so other modes leave it
 	// out.
 	mark := ""
@@ -1373,7 +1379,7 @@ func (p *Panel) renderFrame(content string, info panelcontent.FrameInfo, title s
 	rightGapWidth := gapWidth - leftGapWidth
 	leftGap := topBorderStyler(strings.Repeat(border.Top, leftGapWidth))
 	rightGap := topBorderStyler(strings.Repeat(border.Top, rightGapWidth))
-	top := topLeft + leftGap + renderedLabel + rightGap + mark + topIndicator + topRight
+	top := topLeft + leftGap + renderedLabel + rightGap + alert + mark + topIndicator + topRight
 
 	bottomView := boxStyle.
 		BorderTop(false).
@@ -1515,6 +1521,24 @@ func renderTypeMark(mark, dash string, room int) string {
 		return ""
 	}
 	return typeMarkStyle().Render(text) + dash
+}
+
+// renderFrameAlert is the first of the forms of a frame's alert that fits
+// in room columns at the right end of the top border, followed by one
+// border glyph, in the red of the dialogs that change the cluster. A form
+// is drawn whole or not at all.
+func renderFrameAlert(forms []string, dash string, room int) string {
+	style := lipgloss.NewStyle().
+		Background(lipgloss.Color(uistyles.ColorDangerBg)).
+		Foreground(lipgloss.Color(uistyles.ColorDangerFg)).
+		Bold(true)
+	for _, form := range forms {
+		text := " " + form + " "
+		if form != "" && lipgloss.Width(text)+lipgloss.Width(dash) <= room {
+			return style.Render(text) + dash
+		}
+	}
+	return ""
 }
 
 // SetTypeMark sets the "outside" mark of the top border; "" removes it.
