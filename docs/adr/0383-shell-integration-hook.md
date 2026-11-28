@@ -68,8 +68,15 @@ dash, macOS `/bin/sh` (bash in POSIX mode), busybox ash, fish 3.6 and
      of the user's command. It is defined before `~/.bashrc` runs, so
      aliases there do not change it. A newline after it keeps any
      `PROMPT_COMMAND` valid; in an array (bash 5.1+) the hook goes in
-     front of element 0 and the other elements stay. bash still reads
-     `/etc/bash.bashrc` where it is built to.
+     front of element 0 and the other elements stay.
+   - bash: `--rcfile` replaces only `~/.bashrc`. Where bash is built with
+     `SYS_BASHRC` (`/etc/bash.bashrc` on Debian, Ubuntu and Arch), bash
+     reads that file by itself before the `--rcfile` file, as it does
+     before `~/.bashrc` (checked with bash 5.2 on Debian 12 and Ubuntu
+     24.04). kc.bash does not read it again, which would run it twice:
+     bash-completion and command-not-found would load twice. macOS and
+     Fedora have no such file. A test checks that `~/.bashrc` finds the
+     same `PS1` with and without the hook.
    - zsh: `ZDOTDIR` is restored in `.zshenv`, so `/etc/zshrc`, `.zshrc`
      and the history see the user's `ZDOTDIR`. Builtins in the script are
      quoted, as kitty's are, so aliases do not change them.

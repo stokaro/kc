@@ -9,6 +9,10 @@
 #
 # The function is defined before ~/.bashrc runs, so aliases defined there
 # do not change it.
+#
+# Where bash is built with SYS_BASHRC (/etc/bash.bashrc on Debian, Ubuntu
+# and Arch), bash reads that file by itself before this one, as before any
+# rc file; reading it here would run it twice.
 
 __kc_osc133_prompt() {
 	local __kc_status=$?

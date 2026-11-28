@@ -2,6 +2,7 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -322,5 +323,40 @@ func TestShellHookOffStartsTheShellUnchanged(t *testing.T) {
 			l.enterLine(`(env | grep -c -e '^KC_ORIG_' -e "^ENV=$HOME/.kc" -e "^ZDOTDIR=$HOME/.kc"; sleep 1)`)
 			l.expectNotice("done · 0 · C-o shows all", false)
 		})
+	}
+}
+
+// bash reads the system bashrc (/etc/bash.bashrc on Debian, Ubuntu and
+// Arch, where bash is built with SYS_BASHRC) by itself before the --rcfile
+// file, so kc.bash must not read it again. Such a file sets PS1; the
+// user's .bashrc records the PS1 it found, which must be the same with
+// and without the hook. Where bash reads no system file, both are bash's
+// default.
+func TestShellHookKeepsTheSystemBashrc(t *testing.T) {
+	sh := hookShell{
+		name:  "bash",
+		path:  lookPath("bash"),
+		files: map[string]string{".bashrc": "__sys_ps1=${PS1-unset}\nPS1='$ '\n"},
+	}
+	saw := make(map[bool]string)
+	for _, integration := range []bool{false, true} {
+		t.Run(fmt.Sprintf("integration %v", integration), func(t *testing.T) {
+			l := startHookShell(t, sh, integration)
+			out := filepath.Join(os.Getenv("HOME"), "sys-ps1")
+			l.enterLine(`printf '%s\n' "$__sys_ps1" > "$HOME/sys-ps1"`)
+			l.untilShown(10*time.Second, "the PS1 the user's .bashrc found", func() bool {
+				// #nosec G703 -- out is in the temporary HOME of this test.
+				data, err := os.ReadFile(out)
+				saw[integration] = string(data)
+				return err == nil && strings.HasSuffix(saw[integration], "\n")
+			})
+		})
+	}
+	if t.Failed() {
+		return
+	}
+	t.Logf("PS1 before ~/.bashrc: %q", saw[false])
+	if saw[true] != saw[false] {
+		t.Fatalf("with the hook ~/.bashrc found PS1 %q, without it %q", saw[true], saw[false])
 	}
 }

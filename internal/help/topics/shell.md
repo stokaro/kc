@@ -78,9 +78,11 @@ Ghostty and VS Code do. The script first reads your usual startup files,
 then adds one thing: before each prompt the shell prints an invisible
 OSC 133 mark with the status of the last command.
 
-- bash starts as `bash --rcfile ~/.kc/shell/…/kc.bash`. The script reads
-  `~/.bashrc` and puts its function first in `PROMPT_COMMAND`. Your own
-  `PROMPT_COMMAND` still sees `$?` and `$_` of your command.
+- bash starts as `bash --rcfile ~/.kc/shell/…/kc.bash`. bash still
+  reads `/etc/bash.bashrc` first where the system has one (Debian,
+  Ubuntu, Arch). The script then reads `~/.bashrc` and puts its function
+  first in `PROMPT_COMMAND`. Your own `PROMPT_COMMAND` still sees `$?`
+  and `$_` of your command.
 - zsh starts with `ZDOTDIR` pointing to kc's directory. kc's `.zshenv`
   sets `ZDOTDIR` back at once and reads yours; zsh then reads your other
   files as usual. At the first prompt kc's function goes first in
