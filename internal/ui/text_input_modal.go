@@ -3,10 +3,8 @@ package ui
 import (
 	"strings"
 
-	textinput "charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/ui/dialog"
 )
@@ -48,9 +46,6 @@ type TextInputModalConfig struct {
 	Validate     func(string) error
 	ResultMsg    func(TextInputModalResult) tea.Msg
 	HideTitle    bool
-	// WrapDescription wraps each description line at the dialog width
-	// instead of cutting it; the dialog grows by the lines it needs.
-	WrapDescription bool
 	// Danger draws the dialog in the red skin of dialogs that change the
 	// cluster; a hotkey then needs Meta even on a button.
 	Danger bool
@@ -69,7 +64,7 @@ const (
 // or error line, a rule and the buttons "[< OK >] [ Cancel ]".
 type TextInputModal struct {
 	cfg           TextInputModalConfig
-	input         textinput.Model
+	input         dialog.Field
 	form          dialog.Form
 	errMsg        string
 	width, height int
@@ -77,6 +72,10 @@ type TextInputModal struct {
 	// wrapWidth is the content width the description wraps at; zero
 	// until the dialog is sized.
 	wrapWidth int
+	// sizedFor and sizedHeight are the limits and the height of the last
+	// PreferredSize, for NeedsRefit.
+	sizedFor    [2]int
+	sizedHeight int
 	// details are label and value lines above the prompt, such as the
 	// context the dialog changes.
 	details [][2]string
@@ -119,13 +118,17 @@ func (m *TextInputModal) syncItems() {
 		items = append(items, dialog.Text{Text: m.cfg.Label})
 	}
 	items = append(items, dialog.Input{Model: &m.input})
-	// The hint keeps its lines; an error takes the first one, so the
-	// dialog does not change its height.
-	for i, line := range m.descriptionLines() {
-		if i == 0 && m.errMsg != "" {
-			items = append(items, dialog.Text{Text: m.errMsg, Error: true})
-			continue
+	// An error takes the first lines of the hint, so a short one does not
+	// change the dialog's height.
+	hint := m.wrapLines(m.cfg.Description)
+	if m.errMsg != "" {
+		errLines := m.wrapLines(m.errMsg)
+		for _, line := range errLines {
+			items = append(items, dialog.Text{Text: line, Error: true})
 		}
+		hint = hint[min(len(errLines), len(hint)):]
+	}
+	for _, line := range hint {
 		items = append(items, dialog.Text{Text: line})
 	}
 	confirm := hotkeyLabel(m.confirmLabel())
@@ -137,17 +140,19 @@ func (m *TextInputModal) syncItems() {
 	m.form.Items = items
 }
 
-// descriptionLines are the description's lines, wrapped at the content
-// width when the dialog asks for it and is sized.
-func (m *TextInputModal) descriptionLines() []string {
-	lines := strings.Split(m.cfg.Description, "\n")
-	if !m.cfg.WrapDescription || m.wrapWidth <= 0 {
+// wrapLines splits text into its lines, each wrapped at spaces at the
+// content width once the dialog is sized: a hint cut at the dialog's edge
+// lost the end of a kubectl command (#382). Only spaces break a line, so
+// a wrapped command reads the same when it is copied.
+func (m *TextInputModal) wrapLines(text string) []string {
+	lines := strings.Split(text, "\n")
+	if m.wrapWidth <= 0 {
 		return lines
 	}
 	inner := max(1, m.wrapWidth-2*textInputMargin)
 	out := make([]string, 0, len(lines))
 	for _, line := range lines {
-		out = append(out, strings.Split(ansi.Wrap(line, inner, ""), "\n")...)
+		out = append(out, wrapRow(line, inner, 0)...)
 	}
 	return out
 }
@@ -191,6 +196,26 @@ func (m *TextInputModal) SetDimensions(w, h int) {
 
 // PreferredSize implements ModalSizer.
 func (m *TextInputModal) PreferredSize(maxContentWidth, maxContentHeight int) (width, height int) {
+	width, height = m.preferredSize(maxContentWidth, maxContentHeight)
+	m.sizedFor, m.sizedHeight = [2]int{maxContentWidth, maxContentHeight}, height
+	return width, height
+}
+
+// NeedsRefit implements ModalRefitter: the wrapped hint or error needs
+// another number of lines than the window was sized for, as when the
+// port forward hint follows the typed ports.
+func (m *TextInputModal) NeedsRefit() bool {
+	if m.sizedHeight == 0 {
+		return false
+	}
+	wrap := m.wrapWidth
+	_, height := m.preferredSize(m.sizedFor[0], m.sizedFor[1])
+	m.wrapWidth = wrap
+	m.syncItems()
+	return height != m.sizedHeight
+}
+
+func (m *TextInputModal) preferredSize(maxContentWidth, maxContentHeight int) (width, height int) {
 	m.wrapWidth = 0 // the widest line decides the width
 	width = m.clampWidth(m.desiredWidth())
 	if maxContentWidth > 0 && width > maxContentWidth {

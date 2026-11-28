@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	textinput "charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -71,9 +70,9 @@ type metricSourcesDialog struct {
 	conn *panelConn
 
 	form    dialog.Form
-	service textinput.Model
-	prefix  textinput.Model
-	labels  textinput.Model
+	service dialog.Field
+	prefix  dialog.Field
+	labels  dialog.Field
 	https   bool
 
 	seq        int
@@ -113,7 +112,7 @@ func newMetricSourcesDialog(a *App, contextName, namespace string, b appconfig.M
 
 // setPlaceholder sets an example text in the dialog's grey on the
 // input color.
-func setPlaceholder(in *textinput.Model, skin dialog.Skin, text string) {
+func setPlaceholder(in *dialog.Field, skin dialog.Skin, text string) {
 	in.Placeholder = text
 	st := in.Styles()
 	grey := skin.Input.Foreground(lipgloss.Color(uistyles.ColorDarkGrey)).Faint(false)

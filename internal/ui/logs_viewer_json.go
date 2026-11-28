@@ -324,6 +324,7 @@ func (d *logsFilterDialog) FooterHints() []FooterHint { return d.input.FooterHin
 func (d *logsFilterDialog) PreferredSize(maxW, maxH int) (width, height int) {
 	return d.input.PreferredSize(maxW, maxH)
 }
+func (d *logsFilterDialog) NeedsRefit() bool { return d.input.NeedsRefit() }
 
 func (d *logsFilterDialog) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m, ok := msg.(logsFilterResultMsg); ok {

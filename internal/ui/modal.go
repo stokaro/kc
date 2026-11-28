@@ -40,6 +40,9 @@ type Modal struct {
 	windowOffsetX  int
 	windowOffsetY  int
 	windowHasPos   bool
+	// refit sizes and places the window again for its content; set by
+	// App.configureModalWindow, nil for a window sized another way.
+	refit          func()
 	contentOffsetX int
 	contentOffsetY int
 	// drawn is where the last View put the window, frame included; zero

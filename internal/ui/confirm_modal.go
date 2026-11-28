@@ -60,35 +60,70 @@ func (m *ConfirmModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// lines renders the body without the buttons.
-func (m *ConfirmModel) lines() []string {
-	out := []string{" " + m.c.Title, ""}
+// lines renders the body without the buttons, wrapped at spaces at width
+// columns; width 0 does not wrap. A line wider than the dialog wraps
+// instead of losing its end (#382): a detail value continues under the
+// value column, a note or the command two columns in. Only spaces break a
+// line, so a wrapped command reads the same when it is copied.
+func (m *ConfirmModel) lines(width int) []string {
+	wrap := func(out []string, line string, indent int) []string {
+		if width <= 0 {
+			return append(out, line)
+		}
+		return append(out, wrapRow(line, width, indent)...)
+	}
+	note := func(out []string, line string) []string {
+		return wrap(out, line, len(line)-len(strings.TrimLeft(line, " "))+2)
+	}
+	out := note(nil, " "+m.c.Title)
+	out = append(out, "")
 	labelW := 0
 	for _, d := range m.c.Details {
 		labelW = max(labelW, len(d[0]))
 	}
 	for _, d := range m.c.Details {
-		out = append(out, " "+d[0]+":"+strings.Repeat(" ", labelW-len(d[0])+2)+d[1])
+		prefix := " " + d[0] + ":" + strings.Repeat(" ", labelW-len(d[0])+2)
+		indent := lipgloss.Width(prefix)
+		if width-indent < 20 {
+			// Too little room beside a long label: continue two columns in.
+			indent = 3
+		}
+		out = wrap(out, prefix+d[1], indent)
 	}
 	if len(m.c.Notes) > 0 {
 		out = append(out, "")
 		for _, n := range m.c.Notes {
-			out = append(out, " "+n)
+			out = note(out, " "+n)
 		}
 	}
 	if m.c.Command != "" {
-		out = append(out, "", " Same as:", " "+m.c.Command)
+		out = append(out, "", " Same as:")
+		out = note(out, " "+m.c.Command)
 	}
 	return append(out, "")
 }
 
-// size is the content size the dialog needs.
+// size is the content size the dialog needs to show every line whole.
 func (m *ConfirmModel) size() (width, height int) {
 	w := 0
-	for _, l := range m.lines() {
+	for _, l := range m.lines(0) {
 		w = max(w, lipgloss.Width(l)+1)
 	}
-	return max(w, 30), len(m.lines()) + 1
+	return max(w, 30), len(m.lines(0)) + 1
+}
+
+// PreferredSize implements ModalSizer: as wide as the longest line, within
+// maxW, and as tall as the lines wrapped at that width plus the buttons.
+func (m *ConfirmModel) PreferredSize(maxW, maxH int) (width, height int) {
+	width, _ = m.size()
+	if maxW > 0 {
+		width = min(width, maxW)
+	}
+	height = len(m.lines(width-1)) + 1
+	if maxH > 0 {
+		height = min(height, maxH)
+	}
+	return width, height
 }
 
 func (m *ConfirmModel) View() tea.View {
@@ -96,7 +131,8 @@ func (m *ConfirmModel) View() tea.View {
 	fg := lipgloss.Color(uistyles.ColorDangerFg)
 	row := lipgloss.NewStyle().Background(bg).Foreground(fg).Width(m.width)
 	var out []string
-	for i, l := range m.lines() {
+	// One column stays free on the right, as on the left.
+	for i, l := range m.lines(max(1, m.width-1)) {
 		style := row
 		if i == 0 {
 			style = style.Bold(true)

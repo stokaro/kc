@@ -72,8 +72,9 @@ func ref(gvr schema.GroupVersionResource, name string) workloadaction.Ref {
 	return workloadaction.Ref{GVR: gvr, Namespace: ns, Name: name}
 }
 
+// notes is the text of the notes and the kubectl command, as one line.
 func notes(c models.Confirmation) string {
-	return strings.Join(strings.Fields(strings.Join(c.Notes, " ")), " ")
+	return strings.Join(strings.Fields(strings.Join(append(append([]string(nil), c.Notes...), c.Command), " ")), " ")
 }
 
 func detail(c models.Confirmation, label string) string {

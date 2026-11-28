@@ -4,7 +4,6 @@ import (
 	"strings"
 	"testing"
 
-	textinput "charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -98,7 +97,7 @@ func TestRenderCheckbox(t *testing.T) {
 
 type fixture struct {
 	form  *dialog.Form
-	input *textinput.Model
+	input *dialog.Field
 	on    *bool
 }
 
@@ -157,11 +156,11 @@ func TestFormViewLongInput(t *testing.T) {
 	long := "/tmp/" + strings.Repeat("a-very-long-directory-name/", 4) + "end"
 	for _, tc := range []struct {
 		name   string
-		cursor func(m *textinput.Model)
+		cursor func(m *dialog.Field)
 		shows  string
 	}{
-		{name: "cursor at the end", cursor: func(m *textinput.Model) { m.CursorEnd() }, shows: "name/end"},
-		{name: "cursor at the start", cursor: func(m *textinput.Model) { m.CursorStart() }, shows: "/tmp/a-very"},
+		{name: "cursor at the end", cursor: func(m *dialog.Field) { m.CursorEnd() }, shows: "name/end"},
+		{name: "cursor at the start", cursor: func(m *dialog.Field) { m.CursorStart() }, shows: "/tmp/a-very"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -214,7 +213,8 @@ func TestFormKeys(t *testing.T) {
 		focusBtn string
 	}{
 		{name: "enter in the input presses the default", keys: []tea.KeyPressMsg{press(tea.KeyEnter, 0)}, pressed: "ok", value: "/tmp"},
-		{name: "letters edit the input", keys: []tea.KeyPressMsg{typed('x'), typed('o')}, value: "/tmpxo"},
+		{name: "letters replace the prefilled input", keys: []tea.KeyPressMsg{typed('x'), typed('o')}, value: "xo"},
+		{name: "end keeps the prefilled input", keys: []tea.KeyPressMsg{press(tea.KeyEnd, 0), typed('x'), typed('o')}, value: "/tmpxo"},
 		{name: "M-w toggles from the input", keys: []tea.KeyPressMsg{press('w', tea.ModAlt)}, checked: true, value: "/tmp"},
 		{name: "tab and space toggle", keys: []tea.KeyPressMsg{press(tea.KeyTab, 0), press(tea.KeySpace, 0)}, checked: true, value: "/tmp"},
 		{name: "enter on the check box presses the default", keys: []tea.KeyPressMsg{press(tea.KeyTab, 0), press(tea.KeyEnter, 0)}, pressed: "ok", value: "/tmp"},

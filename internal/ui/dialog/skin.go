@@ -18,12 +18,13 @@ type Skin struct {
 	Hot      lipgloss.Style // hotkey letter of an unfocused widget
 	HotFocus lipgloss.Style // hotkey letter of the focused widget
 	Input    lipgloss.Style // input line
+	Mark     lipgloss.Style // selected text of an input line
 	Error    lipgloss.Style // a validation message
 	Disabled lipgloss.Style // a button that cannot be pressed yet
 }
 
 // Normal is mc's dialog skin: black on light gray, focus black on cyan,
-// hotkeys blue, input lines black on cyan.
+// hotkeys blue, input lines black on cyan with selected text cyan on black.
 func Normal() Skin {
 	gray := lipgloss.Color(uistyles.ColorModalBg)
 	cyan := lipgloss.Cyan
@@ -33,6 +34,7 @@ func Normal() Skin {
 		Hot:      lipgloss.NewStyle().Background(gray).Foreground(lipgloss.Blue),
 		HotFocus: lipgloss.NewStyle().Background(cyan).Foreground(lipgloss.Blue),
 		Input:    lipgloss.NewStyle().Background(cyan).Foreground(lipgloss.Black),
+		Mark:     lipgloss.NewStyle().Background(lipgloss.Black).Foreground(cyan),
 		Error:    lipgloss.NewStyle().Background(gray).Foreground(lipgloss.Red),
 		Disabled: lipgloss.NewStyle().Background(gray).Foreground(lipgloss.BrightBlack),
 	}
@@ -50,6 +52,7 @@ func Danger() Skin {
 		Hot:      lipgloss.NewStyle().Background(red).Foreground(lipgloss.BrightYellow),
 		HotFocus: lipgloss.NewStyle().Background(gray).Foreground(lipgloss.Blue),
 		Input:    lipgloss.NewStyle().Background(lipgloss.Cyan).Foreground(lipgloss.Black),
+		Mark:     lipgloss.NewStyle().Background(lipgloss.Black).Foreground(lipgloss.Cyan),
 		Error:    lipgloss.NewStyle().Background(red).Foreground(lipgloss.BrightYellow).Bold(true),
 		Disabled: lipgloss.NewStyle().Background(red).Foreground(lipgloss.BrightBlack),
 	}

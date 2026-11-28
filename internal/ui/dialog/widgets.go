@@ -166,15 +166,3 @@ func InputStyles(s Skin) textinput.Styles {
 	st.Cursor.Color = nil
 	return st
 }
-
-// NewInput returns a text input in skin s that uses the real cursor.
-func NewInput(s Skin, value string) textinput.Model {
-	ti := textinput.New()
-	ti.Prompt = ""
-	ti.CharLimit = 0
-	ti.SetVirtualCursor(false)
-	ti.SetStyles(InputStyles(s))
-	ti.SetValue(value)
-	ti.CursorEnd()
-	return ti
-}

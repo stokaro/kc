@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"unicode"
 
-	textinput "charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -37,7 +36,7 @@ type DeleteConfirmModel struct {
 	// typed is the name the user must type before Yes works; empty when
 	// the dialog asks for no name.
 	typed string
-	input textinput.Model
+	input dialog.Field
 	// focusChosen reports that the user moved the focus (Tab, an arrow
 	// key, a click) since the name last matched. Until then the first
 	// Enter on No moves the focus to Yes instead of pressing No.

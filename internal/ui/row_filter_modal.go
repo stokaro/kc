@@ -78,6 +78,7 @@ func (m *RowFilterModel) SetDimensions(w, h int) { m.modal.SetDimensions(w, h) }
 func (m *RowFilterModel) PreferredSize(maxW, maxH int) (width, height int) {
 	return m.modal.PreferredSize(maxW, maxH)
 }
+func (m *RowFilterModel) NeedsRefit() bool          { return m.modal.NeedsRefit() }
 func (m *RowFilterModel) FooterHints() []FooterHint { return m.modal.FooterHints() }
 
 func (m *RowFilterModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

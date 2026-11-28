@@ -23,8 +23,11 @@ For a CronJob, the `F2` user menu starts with `Run now...` and
 ## How it works
 
 - Scale opens a value dialog, `Replicas for web:`, filled with the
-  current count read from the scale subresource. Type a whole number,
-  0 or more, and press `Enter`.
+  current count read from the scale subresource. The count is selected,
+  as in mc: type a whole number, 0 or more, to replace it, and press
+  `Enter`. `Left`, `Right`, `Home` or `End` keep it for editing. `Enter`
+  on the current count says `web already has 2 replicas` and leaves the
+  dialog open.
 - Restart sets the pod template annotation
   `kubectl.kubernetes.io/restartedAt`, as `kubectl rollout restart`.
   The workload replaces its pods as its update strategy says.
@@ -46,7 +49,11 @@ and `To revision`), notes on side effects, and the kubectl command.
 Notes to read in the dialog:
 
 - Scaling to 0 stops every pod of the workload.
-- A HorizontalPodAutoscaler may change the count again.
+- A HorizontalPodAutoscaler that targets the workload may change the
+  count again. The note names it, with its minimum and maximum, and
+  is left out when no HPA targets the workload. When kc may not list
+  HPAs in the namespace, or the check does not finish within 2 seconds,
+  the note says so and warns that one may exist.
 - A ReplicaSet owned by a Deployment gets its count set back by it.
 - A StatefulSet or DaemonSet with the `OnDelete` strategy restarts its
   pods only when they are deleted.

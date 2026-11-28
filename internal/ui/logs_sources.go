@@ -9,7 +9,6 @@ import (
 	"strings"
 	"sync"
 
-	textinput "charm.land/bubbles/v2/textinput"
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
@@ -88,8 +87,8 @@ type logsSourcesDialog struct {
 	done   func()
 
 	form   dialog.Form
-	filter textinput.Model
-	limit  textinput.Model
+	filter dialog.Field
+	limit  dialog.Field
 	note   string
 	isErr  bool
 	rows   int

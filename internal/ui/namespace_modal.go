@@ -52,6 +52,7 @@ func (m *NamespaceCreateModel) SetDimensions(w, h int) { m.modal.SetDimensions(w
 func (m *NamespaceCreateModel) PreferredSize(maxW, maxH int) (width, height int) {
 	return m.modal.PreferredSize(maxW, maxH)
 }
+func (m *NamespaceCreateModel) NeedsRefit() bool          { return m.modal.NeedsRefit() }
 func (m *NamespaceCreateModel) FooterHints() []FooterHint { return m.modal.FooterHints() }
 
 func (m *NamespaceCreateModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {

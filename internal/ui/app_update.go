@@ -554,6 +554,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			}
 			model, cmd := a.modalManager.Update(msg)
 			a.modalManager = updatedModel(a.modalManager, model)
+			a.refitActiveModal()
 			cmds = append(cmds, cmd)
 			// The dialog may have changed (a key moved the selection); the
 			// cached screen must not outlive that, or the change shows only

@@ -137,12 +137,12 @@ func TestCommandPromptsBindIntoConfirmationAndRun(t *testing.T) {
 			t.Errorf("prompt dialog lacks %q:\n%s", want, view)
 		}
 	}
-	pressHotkeyApp(t, app, tea.Key{Code: '5', Text: "5"}) // replicas "35"
+	pressHotkeyApp(t, app, tea.Key{Code: '5', Text: "5"}) // replaces the default: replicas "5"
 	pressHotkeyApp(t, app, tea.Key{Code: tea.KeyTab})     // to mode
 	pressHotkeyApp(t, app, tea.Key{Code: tea.KeyRight})   // safe -> fast
 	pressHotkeyApp(t, app, tea.Key{Code: tea.KeyEnter})   // answer
 	view = modalText(t, app, commandConfirmModal)
-	if !strings.Contains(view, "echo scale --replicas=35 --mode=fast") {
+	if !strings.Contains(view, "echo scale --replicas=5 --mode=fast") {
 		t.Fatalf("confirmation must show the command with the answers:\n%s", view)
 	}
 	pressHotkeyApp(t, app, tea.Key{Code: tea.KeyTab})
@@ -150,7 +150,7 @@ func TestCommandPromptsBindIntoConfirmationAndRun(t *testing.T) {
 	if app.leftPanel.Mode() != PanelModeCommand {
 		t.Fatalf("the command must run after the confirmation")
 	}
-	if got := app.leftPanel.CommandConfig(); got == nil || got.Command != "echo scale --replicas=35 --mode=fast" || len(got.Prompts) != 0 {
+	if got := app.leftPanel.CommandConfig(); got == nil || got.Command != "echo scale --replicas=5 --mode=fast" || len(got.Prompts) != 0 {
 		t.Fatalf("the panel must keep the bound command for restarts, got %+v", got)
 	}
 }

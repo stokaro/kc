@@ -129,6 +129,7 @@ func TestTransferDialogEditsTarget(t *testing.T) {
 		t.Fatalf("a conflict in an empty directory:\n%s", body)
 	}
 	m.dest.SetValue(second[:len(second)-1])
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEnd}) // keep the value to complete it
 	m.Update(tea.KeyPressMsg{Code: rune(second[len(second)-1]), Text: second[len(second)-1:]})
 	if body := ansi.Strip(strings.Join(m.lines(), "\n")); !strings.Contains(body, "1 of the entries exist in the destination.") {
 		t.Fatalf("no conflict note after the edit:\n%s", body)

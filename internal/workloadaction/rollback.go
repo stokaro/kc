@@ -207,8 +207,9 @@ func (c *RollbackChange) Confirmation() Confirmation {
 			{"From revision", c.currentNumber()},
 			{"To revision", strconv.FormatInt(t.Number, 10)},
 		},
-		Notes: withCommand(notes, c.env.Kubectl("rollout", "undo", kubectlTarget(c.ref),
-			"--to-revision="+strconv.FormatInt(t.Number, 10), "-n", c.ref.Namespace)),
+		Notes: notes,
+		Command: c.env.Kubectl("rollout", "undo", kubectlTarget(c.ref),
+			"--to-revision="+strconv.FormatInt(t.Number, 10), "-n", c.ref.Namespace),
 		Action: "Roll back",
 	}
 }
