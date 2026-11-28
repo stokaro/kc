@@ -77,7 +77,7 @@ func (l *appLoop) until(timeout time.Duration, what string, cond func() bool) {
 		case msg := <-l.msgs:
 			l.handle(msg)
 		case <-deadline:
-			l.t.Fatalf("after %s: %s did not happen", timeout, what)
+			l.t.Fatalf("after %s: %s did not happen (toasts %q)", timeout, what, l.toastTexts())
 		}
 	}
 }
