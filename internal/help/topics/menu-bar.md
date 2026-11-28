@@ -3,7 +3,9 @@
 The menu bar on the top row, as in mc, holds every panel action in five
 menus: Left, File, Command, Options and Right. Each entry shows its key
 on the right, so the menus also work as a key reference when you forget
-one.
+one, and every `M-` key and `C-x` chord of the panels has an entry: the
+way to reach an action where the terminal does not send the key (see
+[Terminal setup](terminal-setup.md)).
 
 ## How to read it
 
@@ -15,23 +17,27 @@ one.
   Resource visibility... (see
   [Resource visibility](resource-visibility.md)).
 - File: View, Edit, Copy, Create namespace, Delete, Port forward,
-  Owners, Used by, Requires, Explain, the marks (Toggle mark, Select
-  group, Unselect group, Invert selection, Select all), Quick search,
-  Exit.
+  Shell in container, Attach to main process, Node actions, Owners,
+  Used by, Requires, Explain, Check access, the marks (Toggle mark,
+  Select group, Unselect group, Invert selection, Select all), Quick
+  search, Exit.
 - Command: the User menu (`F2`), Context for both panels..., Swap
   panels, Switch panels on/off,
   Copy command, the compare commands, Investigation window, Hotlist,
-  History back, forward and list, Message log, Help. The message log
-  keeps the last 200 messages of the bottom line, newest first and
-  whole.
+  Cluster overview, History back, forward and list, Message log, Help.
+  The message log keeps the last 200 messages of the bottom line,
+  newest first and whole.
 - Options: Panel width, Left and Right panel options, Menu bar visible.
 
 Entries that do not apply to the current selection are gray. The left
 and right menus act on their own panel; File acts on the active one.
+A menu with more entries than fit on the screen shows as many as fit,
+with an arrow in its frame where more are, and scrolls as the
+highlight moves.
 
 ## Keys
 
-- `F9` (or `Esc 9`, or a click on `9 PullDn`) opens the bar.
+- `F9` (or `Esc 9`, `M-9`, or a click on `9 PullDn`) opens the bar.
 - A click on a title opens that menu at any time.
 - `Left`, `Right` (or `Tab`, `Shift-Tab`) move between menus.
 - `Up`, `Down` move between entries; `Home`, `End` go to the first or

@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -16,9 +15,13 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 	if !isPress {
 		return a, nil
 	}
-	// The key after C-x completes or cancels the prefix, whatever it is.
+	// The key after C-x completes or cancels the prefix, whatever it is,
+	// and so does the key after Esc; esc says whether this key follows an
+	// Esc prefix.
 	ctrlX := a.ctrlXPending
 	a.ctrlXPending = false
+	esc := a.escPressed
+	a.escPressed = false
 	// The full-screen terminal (C-o) takes every key but C-o, as mc's
 	// subshell does: Tab, C-u, Meta keys and Esc reach the shell as they
 	// arrived, and kc has no Esc prefix there (ADR 0376).
@@ -85,20 +88,18 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 	if cmd, ok := a.handleCommandHotkey(press); ok {
 		return a, cmd
 	}
+	// M-<digit> is the F-key, as Esc <digit> is: tmux before 3.5 joins a
+	// fast Esc and digit into one Meta key. A custom command's hotkey
+	// above may take it (ADR 0381).
+	if d, ok := altDigit(press); ok {
+		return a, a.functionKeyDigit(d)
+	}
 	// Handle global shortcuts first
 	switch press.String() {
 	case "alt+f1":
-		leftWidth, _ := a.panelWidths()
-		if leftWidth <= 0 {
-			return a, nil
-		}
-		return a, a.showViewOptionsModalForPanel(a.panelByIndex(0))
+		return a, a.panelOptions(0)
 	case "alt+f2":
-		_, rightWidth := a.panelWidths()
-		if rightWidth <= 0 {
-			return a, nil
-		}
-		return a, a.showViewOptionsModalForPanel(a.panelByIndex(1))
+		return a, a.panelOptions(1)
 	case accessViewKey:
 		return a, a.showAccessView()
 	case overviewKey:
@@ -182,149 +183,68 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 		return a, a.requestQuit()
 	}
 
-	// Handle Esc+number escape sequences (Esc then number)
+	// Esc starts the Esc prefix: the next key is read as its Meta form,
+	// a digit as the F-key (ADR 0381).
 	keyStr := msg.String()
 	if keyStr == "esc" {
-		// Esc key pressed - start escape sequence with timeout
-		a.escPressed = true
-		timeout := a.cfg.Input.EscTimeout.Duration
-		if timeout <= 0 {
-			timeout = defaultEscTimeout
-		}
-		return a, tea.Tick(timeout, func(time.Time) tea.Msg {
-			return EscTimeoutMsg{}
-		})
-	} else if a.escPressed {
+		return a, a.armEscPrefix()
+	} else if esc {
 		// Esc n is the fallback for M-n on a node list; elsewhere n goes on
 		// to the shell line as before.
 		if keyStr == "n" {
 			if cmd, ok := a.openNodeActions(); ok {
-				a.escPressed = false
 				return a, cmd
 			}
 		}
-		// We're in an escape sequence, check for numbers
-		panel := a.activePanelRef()
-		caps := a.capabilitiesForPanel(panel)
 		switch keyStr {
-		case "0":
-			a.escPressed = false
-			return a, a.requestQuit() // Esc 0 = F10
-		case "1":
-			a.escPressed = false
-			if caps.HasHelp {
-				return a, a.showPanelHelp(panel) // Esc 1 = F1
+		case "0", "1", "2", "3", "4", "5", "6", "7", "8", "9":
+			return a, a.functionKeyDigit(keyStr)
+		case "f1", "f2":
+			// Esc F1 and Esc F2 are the fallbacks for M-F1 and M-F2, which
+			// GNOME, KDE and Xfce keep for themselves.
+			return a, a.panelOptions(int(press.Key().Code - tea.KeyF1))
+		case "i":
+			// Esc i is the fallback for M-i (the overview).
+			if a.panelKeysFree() {
+				return a, a.openOverview()
 			}
-			return a, nil
-		case "2":
-			a.escPressed = false
-			if panel != nil {
-				ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
-				cmd := panel.invokeActionIfAllowed(ctx, PanelActionMenu)
-				cancel()
-				return a, cmd
-			}
-			return a, nil
-		case "3":
-			a.escPressed = false
-			if panel != nil && caps.CanView {
-				ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
-				cmd := panel.invokeActionIfAllowed(ctx, PanelActionView)
-				cancel()
-				return a, cmd
-			}
-			return a, nil
-		case "4":
-			a.escPressed = false
-			if panel != nil && (caps.CanEdit || panel.environment().ReadOnly) {
-				ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
-				cmd := panel.invokeActionIfAllowed(ctx, PanelActionEdit)
-				cancel()
-				return a, cmd
-			}
-			return a, nil
-		case "5":
-			a.escPressed = false
-			if panel != nil && caps.CanCopy {
-				ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
-				cmd := panel.invokeActionIfAllowed(ctx, PanelActionCopy)
-				cancel()
-				return a, cmd
-			}
-			return a, nil
-		case "6":
-			a.escPressed = false
-			return a, a.renameMoveItem() // Esc 6 = F6
-		case "7":
-			a.escPressed = false
-			if panel != nil && (caps.CanCreateNS || panel.environment().ReadOnly) {
-				ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
-				cmd := panel.invokeActionIfAllowed(ctx, PanelActionCreateNamespace)
-				cancel()
-				return a, cmd
-			}
-			return a, nil
-		case "8":
-			a.escPressed = false
-			if panel != nil && (caps.CanDelete || panel.environment().ReadOnly) {
-				ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
-				cmd := panel.invokeActionIfAllowed(ctx, PanelActionDelete)
-				cancel()
-				return a, cmd
-			}
-			return a, nil
-		case "9":
-			a.escPressed = false
-			a.openMenuBar(-1)
 			return a, nil
 		case "e":
 			// Esc e is the fallback for M-e.
-			a.escPressed = false
 			return a, a.explainSelection()
 		case "c":
 			// Esc c is the meta-key fallback for M-c (macOS Option does not
 			// send Alt by default).
-			a.escPressed = false
 			return a, a.copyPanelCommand()
 		case "x":
 			// Esc x is the fallback for M-x: shell in the selected container.
-			a.escPressed = false
 			return a, a.openContainerSession(models.ExecShell)
 		case "t":
 			// Esc t is the fallback for M-t: attach to the selected container.
-			a.escPressed = false
 			return a, a.openContainerSession(models.ExecAttach)
 		case "p":
 			// Esc p is the fallback for M-p (port forward).
-			a.escPressed = false
 			return a, a.portForwardForPanel(a.activePanelRef())
 		case "s":
 			// Esc s is the fallback for M-s, as in mc.
-			a.escPressed = false
 			a.startQuickSearch()
 			return a, nil
 		case "l":
 			// Esc l is the fallback for M-l.
-			a.escPressed = false
 			return a, a.toggleLocalPanel()
 		case "k":
 			// Esc k is the fallback for M-k (access view).
-			a.escPressed = false
 			return a, a.showAccessView()
 		case "j":
 			// Esc j and Esc b are the fallbacks for M-j and M-b.
-			a.escPressed = false
 			return a, a.openRelated(models.RelatedOwners)
 		case "b":
-			a.escPressed = false
 			return a, a.openRelated(models.RelatedUsedBy)
 		case "d":
 			// Esc d is the fallback for M-d (depends on).
-			a.escPressed = false
 			return a, a.openRelated(models.RelatedDependsOn)
 		case "f":
 			// Esc f is the fallback for M-f.
-			a.escPressed = false
 			if a.panelKeysFree() {
 				return a, a.showRowFilterDialog()
 			}
@@ -332,7 +252,6 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 		case "y", "u", "H":
 			// Esc y, Esc u and Esc H are the fallbacks for M-y, M-u and
 			// M-H, as in mc.
-			a.escPressed = false
 			switch keyStr {
 			case "y":
 				return a, a.historyBack()
@@ -342,24 +261,20 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 			return a, a.showHistoryList()
 		case "o":
 			// Esc o and Esc r are the fallbacks for M-o and M-r.
-			a.escPressed = false
 			if a.changeObjectSort(nextSortOrder) {
 				return a, nil
 			}
 		case "r":
-			a.escPressed = false
 			if a.changeObjectSort(reverseSortOrder) {
 				return a, nil
 			}
 		case "w":
-			a.escPressed = false
 			if resizeCmds := a.cyclePanelWidth(a.activePanel); len(resizeCmds) > 0 {
 				return a, tea.Batch(resizeCmds...)
 			}
 			return a, nil
 		default:
-			// Not a number, cancel escape sequence
-			a.escPressed = false
+			// A custom command's M- hotkey, else the key as usual.
 			if cmd, ok := a.commandHotkeyAfterEsc(press); ok {
 				return a, cmd
 			}
@@ -414,9 +329,14 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 			a.rightPanel = updatedModel(a.rightPanel, model)
 			cmds = append(cmds, cmd)
 		}
-	} else if cmd := a.updateTerminal(msg, "panel routed to terminal"); cmd != nil {
-		// The first key typed at the panels starts the shell line.
-		cmds = append(cmds, cmd)
+	} else {
+		// The first key typed at the panels starts the shell line. A
+		// character macOS types for Option and a letter says once that
+		// Option does not send Meta here.
+		cmds = append(cmds, a.optionMetaHint(press))
+		if cmd := a.updateTerminal(msg, "panel routed to terminal"); cmd != nil {
+			cmds = append(cmds, cmd)
+		}
 	}
 
 	return a, tea.Batch(cmds...)
@@ -526,4 +446,69 @@ func (a *App) interactiveCommandActive() bool {
 		return true
 	}
 	return false
+}
+
+// functionKeyDigit runs the F-key that digit stands for after Esc, or as
+// M-<digit>: 1 to 9 are F1 to F9 and 0 is F10, with the checks of the
+// function key bar.
+func (a *App) functionKeyDigit(digit string) tea.Cmd {
+	switch digit {
+	case "0":
+		return a.requestQuit()
+	case "1":
+		panel := a.activePanelRef()
+		if a.capabilitiesForPanel(panel).HasHelp {
+			return a.showPanelHelp(panel)
+		}
+		return nil
+	case "6":
+		return a.renameMoveItem()
+	case "9":
+		a.openMenuBar(-1)
+		return nil
+	}
+	return a.functionKeyPanelAction(digit)
+}
+
+// functionKeyPanelAction runs F2 to F5, F7 and F8 on the active panel when
+// its capabilities allow the action. Read-only mode lets F4, F7 and F8
+// through, so the panel says why it refuses.
+func (a *App) functionKeyPanelAction(digit string) tea.Cmd {
+	panel := a.activePanelRef()
+	if panel == nil {
+		return nil
+	}
+	caps := a.capabilitiesForPanel(panel)
+	readOnly := panel.environment().ReadOnly
+	var action PanelAction
+	allowed := false
+	switch digit {
+	case "2":
+		action, allowed = PanelActionMenu, true
+	case "3":
+		action, allowed = PanelActionView, caps.CanView
+	case "4":
+		action, allowed = PanelActionEdit, caps.CanEdit || readOnly
+	case "5":
+		action, allowed = PanelActionCopy, caps.CanCopy
+	case "7":
+		action, allowed = PanelActionCreateNamespace, caps.CanCreateNS || readOnly
+	case "8":
+		action, allowed = PanelActionDelete, caps.CanDelete || readOnly
+	}
+	if !allowed {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
+	defer cancel()
+	return panel.invokeActionIfAllowed(ctx, action)
+}
+
+// panelOptions opens the options of panel idx (M-F1, M-F2, Esc F1, Esc
+// F2) while it has room on screen.
+func (a *App) panelOptions(idx int) tea.Cmd {
+	if !a.panelVisible(idx) {
+		return nil
+	}
+	return a.showViewOptionsModalForPanel(a.panelByIndex(idx))
 }

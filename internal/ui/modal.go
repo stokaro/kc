@@ -319,6 +319,16 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				return m, nil
 			}
 		default:
+			// M-<digit> is the F-key, as Esc <digit> is: tmux before 3.5
+			// joins a fast Esc and digit into one Meta key (ADR 0381).
+			if press, ok := msg.(tea.KeyPressMsg); ok {
+				if d, ok := altDigit(press); ok {
+					fk, _ := functionKeyFromDigit(d)
+					m.escPressed = false
+					rerouted = tea.KeyPressMsg(tea.Key{Code: fk})
+					break
+				}
+			}
 			// Esc <char> is the fallback for M-<char> (Esc c copies the
 			// command, Esc a the output), as on the panels.
 			if m.escPressed {

@@ -18,6 +18,7 @@
 - `columns` – your own columns per resource type, see [Custom Columns](#custom-columns). Empty by default.
 - `health` – row health of custom resource types from their status, see [Custom Resource Health](#custom-resource-health). Empty by default.
 - `kubernetes.discovery.refresh`, `kubernetes.clusters.ttl` – how often kc reads API discovery again in the background (a failed read, or one that missed API groups, is retried sooner), and how long a cluster cache stays running after the last open folder that uses it is closed.
+- `input.escTimeout` – how long kc waits for the key after `Esc` (default `1s`): `Esc` then a digit is the function key and `Esc` then a letter the `M-` key. A lone `Esc` in a viewer or the dashboard acts when the time is up. See [Terminal setup](../internal/help/topics/terminal-setup.md).
 - `input.mouse.doubleClickTimeout` – double-click threshold for Enter events.
 - `nodeShell.enabled`, `nodeShell.contexts`, `nodeShell.image`, `nodeShell.namespace`, `nodeShell.maxDuration` – the node shell (off by default); see [Node Shell](features.md#node-shell).
 - `panel.skin`, `contexts` – panel colors and per-context frame colors (see [Panel colors](#panel-colors)).

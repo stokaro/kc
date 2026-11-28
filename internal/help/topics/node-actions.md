@@ -76,7 +76,8 @@ shown as such. kc asks again every five seconds.
 
 ## Keys
 
-- `M-n` or `Esc n` opens the menu; `Up`, `Down` and `Enter` choose.
+- `M-n`, `Esc n` or File > Node actions opens the menu; `Up`, `Down`
+  and `Enter` choose.
 - In the drain options: `Up`, `Down` or `Tab` move between fields, type
   to edit a number, `Space` toggles a check box, `Enter` checks the
   pods and opens the red dialog.

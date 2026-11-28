@@ -315,6 +315,7 @@ func (a *App) functionBarState() functionBarState {
 		ToastInfo:    a.toastInfo,
 		ShowTerminal: a.showTerminal,
 		ActivePanel:  a.activePanel,
+		Prefix:       a.prefixMarker(),
 	}
 	if panel := a.activePanelRef(); panel != nil {
 		state.PanelHasCommandFocus = panel.HasCommandFocus()
@@ -354,7 +355,7 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 
 	state := a.functionBarState()
 	keys := panelFunctionKeys(state)
-	i := functionKeyAt(len(keys), state.Width, x)
+	i := prefixedFunctionKeyAt(state.Prefix, len(keys), state.Width, x)
 	if i < 0 {
 		return nil
 	}

@@ -25,6 +25,7 @@ const (
 	ResourceVisibility ID = "resource-visibility"
 	History            ID = "history"
 	MenuBar            ID = "menu-bar"
+	TerminalSetup      ID = "terminal-setup"
 	ReadOnly           ID = "read-only"
 	Shell              ID = "shell"
 

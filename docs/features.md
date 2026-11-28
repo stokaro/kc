@@ -33,7 +33,7 @@ The pages are in [`internal/help/topics`](../internal/help/topics/index.md) and 
 
 ## Menu Bar
 
-`F9` opens the menu bar: Left, File, Command, Options, Right, as in mc. See [Menu bar](../internal/help/topics/menu-bar.md).
+`F9` opens the menu bar: Left, File, Command, Options, Right, as in mc. Every `M-` key and `C-x` chord of the panels has an entry, so a terminal that does not send a key still reaches the action. See [Menu bar](../internal/help/topics/menu-bar.md) and [Terminal setup](../internal/help/topics/terminal-setup.md).
 
 ## Port Forwarding
 

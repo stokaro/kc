@@ -61,7 +61,8 @@ of their section.
 
 ## Keys
 
-- `M-i` (or `Esc i`) opens the overview for the active list.
+- `M-i` (or `Esc i`, or Command > Cluster overview) opens the overview
+  for the active list.
 - `Enter` on a row lists exactly the objects behind it, with the reason
   for each. `/..` goes back.
 - `Enter` on a warning event opens the object it is about in the other

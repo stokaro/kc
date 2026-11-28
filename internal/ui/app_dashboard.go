@@ -220,6 +220,9 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 		a.invalidateView("dashboard")
 		return cmd, true
 	}
+	if t, ok := msg.(escPrefixTimeoutMsg); ok {
+		return a.dashboardEscTimeout(t), true
+	}
 	if a.modalManager != nil && a.modalManager.IsModalVisible() {
 		return nil, false
 	}
@@ -233,8 +236,10 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 	}
 	switch msg := msg.(type) {
 	case tea.KeyPressMsg:
-		return a.dashboardKey(msg.String()), true
+		return a.dashboardPress(msg), true
 	case tea.MouseClickMsg:
+		// A click is an action of its own: a pending Esc is dropped.
+		a.escPressed = false
 		m := msg.Mouse()
 		switch {
 		case m.Y == a.height-1:
@@ -258,6 +263,53 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 		return nil, false
 	}
 	return a.dashboardResult(d.model.Update(msg)), true
+}
+
+// dashboardPress runs a key typed at the dashboard. Esc steps back only
+// when the Esc timeout passes with no other key, so Esc and a digit work
+// as the F-key, as at the panels; M-<digit> is the F-key too. Any other
+// key after Esc steps back at once and then does its own job, so each Esc
+// still steps back once; when that step closed the dashboard, the key goes
+// to the panels, as it did when Esc closed the dashboard at once (ADR 0381).
+func (a *App) dashboardPress(press tea.KeyPressMsg) tea.Cmd {
+	if d, ok := altDigit(press); ok {
+		a.escPressed = false
+		fk, _ := digitFunctionKeyName(d)
+		return a.dashboardKey(fk)
+	}
+	key := press.String()
+	if !a.escPressed {
+		if key == "esc" {
+			return a.armEscPrefix()
+		}
+		return a.dashboardKey(key)
+	}
+	a.escPressed = false
+	if fk, ok := digitFunctionKeyName(key); ok {
+		return a.dashboardKey(fk)
+	}
+	back := a.dashboardKey("esc")
+	if a.menuBar.IsOpen() || (a.modalManager != nil && a.modalManager.IsModalVisible()) {
+		return back
+	}
+	if !a.dashboardOpen() {
+		_, cmd := a.handleKeyMsg(press, nil)
+		return tea.Batch(back, cmd)
+	}
+	return tea.Batch(back, a.dashboardPress(press))
+}
+
+// dashboardEscTimeout steps back when a lone Esc waited out the Esc
+// timeout, unless a dialog or the menu bar opened in the meantime.
+func (a *App) dashboardEscTimeout(msg escPrefixTimeoutMsg) tea.Cmd {
+	if !a.endEscPrefix(msg) {
+		return nil
+	}
+	if a.menuBar.IsOpen() || (a.modalManager != nil && a.modalManager.IsModalVisible()) {
+		a.invalidateView("dashboard esc timeout")
+		return nil
+	}
+	return a.dashboardKey("esc")
 }
 
 // dashboardKey runs a key of the dashboard, typed or chosen from its menu
@@ -286,7 +338,7 @@ func (a *App) dashboardKey(key string) tea.Cmd {
 // dashboardFunctionKeyClick runs the F-key under column x of the bar.
 func (a *App) dashboardFunctionKeyClick(x int) tea.Cmd {
 	keys := a.dash.model.FunctionKeys()
-	i := functionKeyAt(len(keys), a.width, x)
+	i := prefixedFunctionKeyAt(a.prefixMarker(), len(keys), a.width, x)
 	if i < 0 || !keys[i].Enabled || keys[i].Label == "" {
 		return nil
 	}
@@ -410,7 +462,7 @@ func (d *dashboardState) stopEngine() {
 }
 
 func (a *App) renderDashboard() tea.View {
-	bottom := renderFunctionKeySlots(a.dashboardKeys(), a.width)
+	bottom := renderPrefixedFunctionKeys(a.prefixMarker(), a.dashboardKeys(), a.width)
 	if a.toastActive && !a.toastOnCommandLine() {
 		bottom = renderToast(a.toastText, a.toastInfo, a.width)
 	}

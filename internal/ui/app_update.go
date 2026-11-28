@@ -232,6 +232,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		if sizeChanged {
 			a.width = msg.Width
 			a.height = msg.Height
+			a.menuBar.SetHeight(msg.Height)
 			a.invalidateView("window resize")
 			a.invalidateFunctionBar("window resize")
 			a.invalidateTerminalArea("window resize")
@@ -842,9 +843,12 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		// panel shows stale rows.
 		a.refreshPanelAfterEdit(msg.target.panelIdx)
 		return a, nil
+	case escPrefixTimeoutMsg:
+		// The Esc prefix waited out its timeout with no key.
+		a.endEscPrefix(msg)
+		return a, nil
 	case EscTimeoutMsg:
-		// Escape sequence timed out
-		a.escPressed = false
+		// A dialog's Esc timeout after the dialog closed.
 		return a, nil
 	case readErrorMsg:
 		var toast tea.Cmd
@@ -1247,6 +1251,10 @@ func passesModal(msg tea.Msg) bool {
 	case panelcontent.BackgroundMsg:
 		// Panel content keeps loading behind a dialog; a dropped result
 		// would leave the widget waiting for it.
+		return true
+	case escPrefixTimeoutMsg:
+		// The panels' Esc prefix ends behind a dialog too, so it cannot
+		// take the first key after the dialog closes.
 		return true
 	case showToastMsg, toastTickMsg:
 		// Toasts must keep their hide timer running behind a dialog, or

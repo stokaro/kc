@@ -83,9 +83,14 @@ func (b *Bar) RenderDropdown() string {
 	}
 	w, _, shortW := b.dropdownSize()
 	inner := w - 2
-	lines := make([]string, 0, len(b.items())+2)
-	lines = append(lines, normalStyle.Render("┌"+strings.Repeat("─", inner)+"┐"))
-	for i, it := range b.items() {
+	items := b.items()
+	top, rows := b.first(), b.rows()
+	lines := make([]string, 0, rows+2)
+	// A menu taller than the screen shows a part of its entries; arrows
+	// in the frame say that more are above or below.
+	lines = append(lines, normalStyle.Render(frameLine("┌", "┐", inner, top > 0, "↑")))
+	for i := top; i < top+rows; i++ {
+		it := items[i]
 		if it.IsSeparator() {
 			lines = append(lines, normalStyle.Render("├"+strings.Repeat("─", inner)+"┤"))
 			continue
@@ -110,8 +115,18 @@ func (b *Bar) RenderDropdown() string {
 		row.WriteString(base.Render(padLeft(it.Shortcut, shortW) + " "))
 		lines = append(lines, normalStyle.Render("│")+row.String()+normalStyle.Render("│"))
 	}
-	lines = append(lines, normalStyle.Render("└"+strings.Repeat("─", inner)+"┘"))
+	lines = append(lines, normalStyle.Render(frameLine("└", "┘", inner, top+rows < len(items), "↓")))
 	return strings.Join(lines, "\n")
+}
+
+// frameLine draws the top or bottom frame line of a drop-down, inner
+// columns between its corners, with arrow near the right corner when more
+// is set.
+func frameLine(left, right string, inner int, more bool, arrow string) string {
+	if !more || inner < 3 {
+		return left + strings.Repeat("─", inner) + right
+	}
+	return left + strings.Repeat("─", inner-2) + arrow + "─" + right
 }
 
 func padLeft(s string, w int) string {

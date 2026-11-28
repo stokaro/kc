@@ -41,7 +41,8 @@ ones when only some are.
 
 ## Keys
 
-- `M-k` or `Esc k` opens the view for the row under the cursor.
+- `M-k`, `Esc k` or File > Check access opens the view for the row
+  under the cursor.
 - `Up`, `Down`, `Home`, `End` and the mouse wheel move the selection.
 - `Enter` copies the `kubectl auth can-i` command of the selected line.
 - `r` asks the API server again.

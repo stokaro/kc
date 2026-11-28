@@ -183,7 +183,7 @@ minutes to 1 hour for the session history) and zooming in and out.
 - `r`: Read Prometheus again now.
 - `F1`: This page.
 - `F9`: The menus: Dashboard, Range, View and Help.
-- `Esc`: Collapse an expanded chart, then remove the cursor, then leave a drilldown, then close.
+- `Esc`: Collapse an expanded chart, then remove the cursor, then leave a drilldown, then close. A lone `Esc` acts when the Esc timeout passes (`input.escTimeout`, 1 second); `Esc` then a digit is the F-key instead (`Esc 3` pauses), and `M-` with a digit is the F-key too. Any other key after `Esc` steps back at once and then does its job. While `Esc` waits, the bar at the bottom starts with `Esc-`.
 - `F10`: Close.
 
 The bar at the bottom shows the function keys that work now.

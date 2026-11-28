@@ -74,6 +74,12 @@ type Bar struct {
 	// the button is released over it.
 	pressed int
 	width   int
+	// height, when above zero, is the screen height: a drop-down with
+	// more entries than fit under the bar shows a part of them and
+	// scrolls with the highlight (see SetHeight).
+	height int
+	// top is the index of the first entry the drop-down shows.
+	top int
 	// anchor, when above zero, is the column after the right edge of the
 	// drop-down, which then hangs there instead of under its title (see
 	// OpenAnchored).
@@ -135,6 +141,15 @@ func (b *Bar) IsOpen() bool { return b.open }
 // SetWidth sets the screen width the bar is laid out for.
 func (b *Bar) SetWidth(width int) { b.width = width }
 
+// SetHeight sets the screen height the drop-down must fit in. A menu with
+// more entries than fit between the bar row and the bottom of the screen
+// shows as many as fit and scrolls to keep the highlight in view; 0 means
+// no limit.
+func (b *Bar) SetHeight(height int) {
+	b.height = height
+	b.follow()
+}
+
 // Current returns the index of the selected menu.
 func (b *Bar) Current() int { return b.cur }
 
@@ -147,7 +162,50 @@ func (b *Bar) selectMenu(i int) {
 	b.sel = b.nextSelectable(-1, 1)
 	b.pressed = -1
 	b.anchor = 0
+	b.top = 0
 }
+
+// dropdownY is the screen row of the drop-down's top frame line: under the
+// bar row.
+const dropdownY = 1
+
+// rows returns how many entries of the current menu the drop-down shows:
+// all of them, or as many as fit between the bar row and the bottom of the
+// screen, frame included.
+func (b *Bar) rows() int {
+	n := len(b.items())
+	if b.height <= 0 || n == 0 {
+		return n
+	}
+	return max(1, min(n, b.height-dropdownY-2))
+}
+
+// first returns the index of the first entry the drop-down shows: top,
+// moved so that the highlighted entry is in view. The first and last
+// selectable entries bring the start or the end of the menu into view, so
+// separators and gray entries there are not left hidden.
+func (b *Bar) first() int {
+	n, rows := len(b.items()), b.rows()
+	if rows >= n {
+		return 0
+	}
+	top := min(max(b.top, 0), n-rows)
+	switch {
+	case b.sel < 0:
+	case b.sel == b.nextSelectable(-1, 1):
+		top = 0
+	case b.sel == b.nextSelectable(n, -1):
+		top = n - rows
+	case b.sel < top:
+		top = b.sel
+	case b.sel >= top+rows:
+		top = b.sel - rows + 1
+	}
+	return top
+}
+
+// follow scrolls the drop-down to keep the highlighted entry in view.
+func (b *Bar) follow() { b.top = b.first() }
 
 // Items returns the entries of the selected menu, or nil when the bar is
 // closed.
@@ -181,6 +239,11 @@ func (b *Bar) nextSelectable(from, dir int) int {
 // HandleKey processes a key while the bar is open. Every key is consumed.
 // The returned command is the result of the item that ran, if any.
 func (b *Bar) HandleKey(msg tea.KeyPressMsg) tea.Cmd {
+	defer b.follow()
+	return b.handleKey(msg)
+}
+
+func (b *Bar) handleKey(msg tea.KeyPressMsg) tea.Cmd {
 	if !b.open {
 		return nil
 	}
@@ -296,6 +359,11 @@ func (b *Bar) run(i int) tea.Cmd {
 // it when the button is released over it, and a click anywhere else closes
 // the bar. The wheel over the drop-down moves the highlight (see wheel).
 func (b *Bar) HandleMouse(msg tea.MouseMsg) tea.Cmd {
+	defer b.follow()
+	return b.handleMouse(msg)
+}
+
+func (b *Bar) handleMouse(msg tea.MouseMsg) tea.Cmd {
 	if !b.open {
 		return nil
 	}
@@ -422,7 +490,7 @@ func (b *Bar) dropdownSize() (w, h, shortW int) {
 	}
 	// mark column + label + gap + shortcut + right pad
 	inner := 1 + labelW + gap + shortW + 1
-	return inner + 2, len(items) + 2, shortW
+	return inner + 2, b.rows() + 2, shortW
 }
 
 // DropdownBounds returns the screen rectangle of the drop-down, frame
@@ -445,7 +513,7 @@ func (b *Bar) DropdownBounds() (x, y, w, h int) {
 	if b.width > 0 && x+w > b.width {
 		x = b.width - w
 	}
-	return max(0, x), 1, w, h
+	return max(0, x), dropdownY, w, h
 }
 
 // ItemAt returns the index of the drop-down item under (x, y), or -1. Frame
@@ -458,7 +526,7 @@ func (b *Bar) ItemAt(x, y int) int {
 	if x <= bx || x >= bx+w-1 || y <= by || y >= by+h-1 {
 		return -1
 	}
-	return y - by - 1
+	return b.first() + y - by - 1
 }
 
 // hotkey returns the lower-cased letter after the first single '&'.
