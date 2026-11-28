@@ -31,7 +31,7 @@ The keys of the panels and viewers. `F1` in kc opens the help page of what has f
 | `M-f`      | Filter the rows of an object list (see [Filtering Rows](features.md#filtering-rows)). `Esc f` does the same. |
 | `C-z`      | Show only the rows in a fault state, or all rows again (object lists).         |
 | `M-p`      | Port forward the selected pod, container or service (see [Port Forwarding](features.md#port-forwarding)). `Esc p` does the same. |
-| `C-\`      | Hotlist, as in mc: saved panel locations with their context and namespace. `Enter` goes to the highlighted entry, `Ins` adds the active panel's location, `F2` saves it as a named view (see [Saved Views](features.md#saved-views)), `F4` stores the current settings in the highlighted view, `F6` renames, `Del` (or `F8`) removes the entry. Typing filters the list. Saved in `~/.kc/hotlist.yaml`. |
+| `C-\`      | Hotlist, as in mc: saved panel locations with their context and namespace. `Enter` goes to the highlighted entry, `Ins` adds the active panel's location, `F2` saves it as a named view (see [Saved Views](features.md#saved-views)), `F4` stores the current settings in the highlighted view, `F6` renames, `Del` (or `F8`) removes the entry, `C-z` puts back what the last `Del` or `F4` changed. Typing filters the list. Saved in `~/.kc/hotlist.yaml`. |
 | `M-y`      | Go back in the active panel's history of visited locations (`Esc y` does the same). |
 | `M-u`      | Go forward in that history (`Esc u`).                                           |
 | `M-H`      | List the active panel's history, newest first; `Enter` goes there (`Esc H`).   |

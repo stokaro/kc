@@ -51,6 +51,9 @@ type ScopePickerModel struct {
 	// highlighted choice (nil when the list is empty). It reports whether
 	// it used the key.
 	onKey func(key string, current *scopeChoice) (bool, tea.Cmd)
+	// emptyText, when set, stands in a picker without any choices, such
+	// as how to add the first one, in place of "(no match)".
+	emptyText string
 }
 
 // typedEntry marks the typed name in visible.
@@ -268,6 +271,14 @@ func (m *ScopePickerModel) View() tea.View {
 		pad := max(0, m.width-lipgloss.Width(text)-lipgloss.Width(suffix))
 		lines = append(lines, style.Render(text)+noteStyle.Render(suffix)+style.Render(strings.Repeat(" ", pad)))
 	}
+	empty := len(m.choices) == 0 && m.emptyText != ""
+	if empty {
+		for _, part := range wrapRow(" "+m.emptyText, m.width-1, 1) {
+			if len(lines) < m.listRows() {
+				lines = append(lines, row.Width(m.width).Render(truncateStringToWidth(part, m.width)))
+			}
+		}
+	}
 	for len(lines) < m.listRows() {
 		lines = append(lines, row.Width(m.width).Render(""))
 	}
@@ -275,7 +286,7 @@ func (m *ScopePickerModel) View() tea.View {
 	if m.typed {
 		filter = " Name or filter: " + m.filter
 	}
-	if len(m.visible) == 0 {
+	if len(m.visible) == 0 && !empty {
 		filter += "  (no match)"
 	}
 	lines = append(lines, note.Width(m.width).Render(truncateStringToWidth(filter, m.width)))

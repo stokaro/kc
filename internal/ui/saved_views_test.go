@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/hotlist"
 	"github.com/stokaro/kc/internal/models"
@@ -189,4 +190,90 @@ func TestApplySavedViewReportsWhatItCannotRestore(t *testing.T) {
 	if cmd := a.applySavedView(0, hotlist.View{Filter: "web"}); cmd != nil {
 		t.Fatalf("a valid view warned: %v", cmd())
 	}
+}
+
+// Del and F4 change the hotlist file at once, so C-z puts back the entry
+// Del removed and the settings F4 replaced; both used to be lost (#387).
+// Another change ends the undo, since it would be lost too.
+func TestHotlistUndoPutsBackWhatDelAndF4Changed(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join(t.TempDir(), hotlist.FileName)
+	a, _ := newViewApp(t, path)
+	enter(t, a, "pods")
+	a.setPanelRowFilter(a.leftPanel, mustFilter(t, "web"))
+	a.Update(tea.KeyPressMsg{Code: '\\', Mod: tea.ModCtrl})
+	hotlistPicker(t, a).Update(tea.KeyPressMsg{Code: tea.KeyF2})
+	a.Update(viewNameMsg{Panel: 0, Entry: -1, Name: "web pods", Confirm: true, Close: true})
+	picker := hotlistPicker(t, a)
+	undo := tea.KeyPressMsg{Code: 'z', Mod: tea.ModCtrl}
+
+	// F4 replaces the filter; C-z brings it back.
+	a.setPanelRowFilter(a.leftPanel, mustFilter(t, "api"))
+	_, cmd := picker.Update(tea.KeyPressMsg{Code: tea.KeyF4})
+	if text := shownText(cmd); !strings.Contains(text, "C-z puts the old settings back") {
+		t.Fatalf("F4 said %q, want it to name C-z", text)
+	}
+	_, cmd = picker.Update(undo)
+	if saved, _ := hotlist.Load(path); len(saved) != 1 || saved[0].View.Filter != "web" {
+		t.Fatalf("after F4 and C-z the view is %+v, want the filter web", saved)
+	}
+	if text := shownText(cmd); !strings.Contains(text, "Put back the old settings of web pods") {
+		t.Fatalf("C-z said %q", text)
+	}
+
+	// Del removes the view; C-z brings it back, with the cursor on it.
+	_, cmd = picker.Update(tea.KeyPressMsg{Code: tea.KeyDelete})
+	if saved, _ := hotlist.Load(path); len(saved) != 0 {
+		t.Fatalf("Del left %+v", saved)
+	}
+	if text := shownText(cmd); text != "Removed web pods; C-z puts it back" {
+		t.Fatalf("Del said %q", text)
+	}
+	picker.Update(undo)
+	if saved, _ := hotlist.Load(path); len(saved) != 1 || saved[0].Name != "web pods" || saved[0].View.Filter != "web" {
+		t.Fatalf("after Del and C-z the hotlist is %+v", saved)
+	}
+	if c := picker.choiceAt(picker.selected); c.Label != "web pods" {
+		t.Fatalf("the cursor is on %q, want the entry that came back", c.Label)
+	}
+
+	// One undo only, and a later change ends it.
+	_, cmd = picker.Update(undo)
+	if text := shownText(cmd); !strings.HasPrefix(text, "Nothing to undo") {
+		t.Fatalf("a second C-z said %q", text)
+	}
+	picker.Update(tea.KeyPressMsg{Code: tea.KeyDelete})
+	picker.Update(tea.KeyPressMsg{Code: tea.KeyInsert})
+	picker.Update(undo)
+	if saved, _ := hotlist.Load(path); len(saved) != 1 || saved[0].View != nil {
+		t.Fatalf("C-z after Ins put back an older list: %+v", saved)
+	}
+}
+
+// An empty hotlist says how to add the first entry instead of "(no match)"
+// under an empty filter (#387). A filter that matches nothing still says so.
+func TestEmptyHotlistSaysHowToAdd(t *testing.T) {
+	t.Parallel()
+	a, _ := newViewApp(t, filepath.Join(t.TempDir(), hotlist.FileName))
+	a.Update(tea.KeyPressMsg{Code: '\\', Mod: tea.ModCtrl})
+	picker := hotlistPicker(t, a)
+	picker.SetDimensions(86, 6)
+	view := ansi.Strip(picker.View().Content)
+	if !strings.Contains(view, "Ins adds the active panel's place") || strings.Contains(view, "no match") {
+		t.Fatalf("empty hotlist:\n%s", view)
+	}
+	picker.Update(tea.KeyPressMsg{Code: tea.KeyInsert})
+	picker.Update(tea.KeyPressMsg{Code: 'x', Text: "x"})
+	if view := ansi.Strip(picker.View().Content); !strings.Contains(view, "(no match)") || strings.Contains(view, "Ins adds") {
+		t.Fatalf("a filter without matches:\n%s", view)
+	}
+}
+
+// shownText is the text of the message cmd shows, "" when it shows none;
+// it also finds a message inside a batch.
+func shownText(cmd tea.Cmd) string {
+	if m := findToast(cmd); m != nil {
+		return m.text
+	}
+	return ""
 }

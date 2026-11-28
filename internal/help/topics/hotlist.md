@@ -21,7 +21,8 @@ A saved view also stores:
 
 ## Keys
 
-- `C-\` opens the hotlist. The title lists its keys.
+- `C-\` opens the hotlist. The title lists its keys. An empty hotlist
+  says how to add the first entry.
 - `Enter` or a click goes to the entry. An entry in another context
   switches the active panel there first, the other panel stays; a saved
   view then applies its settings.
@@ -33,6 +34,10 @@ A saved view also stores:
   view. Nothing else changes a view.
 - `F6` renames the highlighted entry ("Rename to").
 - `Del` or `F8` removes the highlighted entry.
+- `C-z` puts back the entry the last `Del` removed, or the settings the
+  last `F4` replaced. It undoes one change, and only until the next
+  change to the hotlist. It works also after the hotlist was closed and
+  opened again in the same session.
 - Typing filters the list; `Esc` clears the filter, then closes.
 
 ## How it works
