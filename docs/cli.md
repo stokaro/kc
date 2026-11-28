@@ -37,3 +37,25 @@ kc reads the kubeconfig files of `--kubeconfig` or `$KUBECONFIG`, else `~/.kube/
 - An unknown `--context` stops kc with the list of contexts.
 
 These errors go to stderr, and kc exits with status 1. Contexts are sorted by name wherever kc lists them, so the context picker shows them in the same order on every run.
+
+## Files kc keeps
+
+kc keeps its own files in `~/.kc`:
+
+- `config.yaml`: the settings, see [Configuration](configuration.md). kc reads it once, at start, and works with the defaults while it does not exist.
+- `hotlist.yaml`: the hotlist and the saved views (`C-\`).
+- `skins/`: your own panel colors, see [Panel colors](configuration.md#panel-colors).
+- `debug.log`: the debug log of `--v`, and `debug.log.1`, the log of the run before.
+
+## Troubleshooting
+
+- **A red bar above the command line says `Config not loaded`.** `~/.kc/config.yaml` has a YAML error, or a section with a value kc does not accept. The bar names the file, the section and the field. kc uses the defaults for what did not load, and every context is read-only while the `readOnly` section is not in force (`--write` overrides it). kc does not save settings over such a file. Fix the file and start kc again; see [When the file does not load](configuration.md#when-the-file-does-not-load).
+- **A key does nothing.** Many terminals keep `F1` to `F10`, or do not send Option or Alt as Meta. `Esc` then a digit is the function key (`Esc 3` is `F3`), `Esc` then a letter is the `M-` key, and every action of the panels is in the `F9` menus. [Terminal setup](../internal/help/topics/terminal-setup.md) covers macOS, tmux, VS Code and GNOME Terminal.
+- **Something goes wrong and you want to see why.** Start kc with `--v=1` (or a higher level) and do it again. kc writes a debug log to `~/.kc/debug.log` and moves the log of the run before to `debug.log.1`, so the log of a failed run is still there after you start kc again to look at it. The levels are those of kubectl:
+  - `1`: kc's own messages and every request kc sends itself, with the resource, namespace and name.
+  - `3`: also each informer's list and watch, as client-go starts and stops them.
+  - `6`: also every HTTP request, with its URL, status and time.
+  - `8` and higher: also the response bodies. These contain the objects kc reads, Secrets included, so read such a log before you share it.
+
+  While the UI starts, the log also goes to the terminal; once the panels show, it goes only to the file.
+- **kc is slow or uses much CPU.** `--pprof-addr localhost:6060` serves Go's profiler at `http://localhost:6060/debug/pprof/`, for example for `go tool pprof http://localhost:6060/debug/pprof/profile`.

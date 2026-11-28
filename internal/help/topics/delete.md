@@ -113,8 +113,9 @@ In both refused cases kc refreshes the panel and does not retry.
 In `/port-forwards`, `F8` opens a red confirmation dialog, "Stop port
 forward?", with the local address, target, pod, namespace and context.
 Open connections through the forward are closed. Stopping a forward
-does not change the cluster. With marked rows `F8` stops nothing and
-asks you to unmark them first.
+does not change the cluster, so read-only mode allows it, also for a
+forward started in another context. With marked rows `F8` stops nothing
+and asks you to unmark them first.
 
 ## Keys
 
@@ -135,8 +136,6 @@ asks you to unmark them first.
   object under the cursor, or none of the marked objects, and in
   read-only mode. When you may delete only some of the marked objects,
   `F8` names the others.
-- While the current context is read-only, stopping a port forward is
-  refused too, even one started in another context.
 - A row without a UID cannot be deleted; kc asks you to refresh the
   panel instead of deleting by name.
 - Rows in `/owners`, `/used-by` and `/requires` are read-only; delete
