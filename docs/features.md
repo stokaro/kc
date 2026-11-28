@@ -77,6 +77,10 @@ entries:
 
 `cd` on the shell line moves the active panel instead of the shell. See [Shell, terminal and attach](../internal/help/topics/shell.md).
 
+### Command status on the shell line
+
+While a command runs in the shell, the line above the shell line shows `running: kubectl get pods -w · C-o view · C-c stop`. When it ends, a notice shows its last line of output, with the exit status when the shell sends OSC 133 marks (fish 4 does): `exit 1 · error: … · C-o shows all`. See [Shell, terminal and attach](../internal/help/topics/shell.md).
+
 ## Node Shell
 
 A node shell runs a privileged pod on the node and opens its shell. See [Shell, terminal and attach](../internal/help/topics/shell.md).

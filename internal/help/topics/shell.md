@@ -44,6 +44,33 @@ and `M-t` attaches to its main process.
   a program already running keeps what it started with.
   `terminal.follow: false` leaves the shell's environment alone.
 
+## Running commands and their result
+
+- While a command runs in the shell, the line above the shell line
+  says so in place of the panel's kubectl command:
+  `running: kubectl get pods -w · C-o view · C-c stop`. It shows once
+  the command has run for half a second, also for a command started in
+  `C-o`. Keys typed on the shell line go to the command; `C-o` shows its
+  output, `C-c` stops it. The name is the one the shell's marks give
+  (see below), else the line you typed, else the command line of the
+  process.
+- When it ends, a notice on that line shows its last line of output:
+  `done · configmap/demo created · C-o shows all`. When the shell
+  reports the exit status, the notice starts with it, and it is red
+  unless the status is 0:
+  `exit 1 · error: the server doesn't have a resource type "nosuchthing" · C-o shows all`.
+  In `C-o` the output is in view and no notice shows.
+- kc sees a command by asking the terminal which process group holds
+  it, which works with every shell. A builtin such as `cd` or `read`
+  holds no process of its own, and a command that ends within a few
+  milliseconds may end before kc looks: neither shows.
+- Only the shell knows the exit status. kc reads it from OSC 133 marks
+  (`C` before a command, `D;1` after it with the status), which fish 4
+  sends by itself. bash, zsh and sh send them when your startup files
+  load an integration script, such as the one of your terminal; kc does
+  not change how your shell starts. Without marks the notice says
+  `done` and shows what the command printed while it held the terminal.
+
 ## cd on the shell line
 
 As in mc, `cd` typed on the shell line moves the active panel instead
