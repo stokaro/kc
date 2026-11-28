@@ -83,6 +83,7 @@ type shellJob struct {
 	sawC    bool // an OSC 133 C mark started it: its output follows the mark
 	shown   bool
 	out     tailBuffer
+	typed   string // the line typed on the shell line, when kc knew it
 }
 
 // shellWatch follows the commands of one shell. The pty reader calls
@@ -295,6 +296,7 @@ func (w *shellWatch) startJob(pgrp int) {
 	j := &shellJob{pgrp: pgrp, start: w.now(), out: tailBuffer{limit: shellOutputLimit}}
 	if w.entered && j.start.Sub(w.enteredAt) < shellEnterWindow {
 		j.command = w.enteredText
+		j.typed = w.enteredText
 	}
 	w.entered = false
 	w.shellSince = time.Time{}
@@ -311,8 +313,25 @@ func (w *shellWatch) endJob(status int, haveStatus bool) {
 		command:    j.command,
 		status:     status,
 		haveStatus: haveStatus,
-		lastLine:   lastOutputLine(j.out.String()),
+		lastLine:   lastOutputLine(skipTypedEcho(j.out.String(), j.typed)),
 	}
+}
+
+// skipTypedEcho drops the terminal's echo of the typed line from the start
+// of a command's output. The echo is written before the command starts,
+// but kc may read it only after the command took the terminal, and then
+// it was kept as output. The first line counts as the echo when it ends
+// with the whole typed line; a line editor may redraw the prompt in front
+// of it.
+func skipTypedEcho(out, typed string) string {
+	if typed == "" {
+		return out
+	}
+	first, rest, ok := strings.Cut(out, "\n")
+	if ok && strings.HasSuffix(strings.TrimSpace(ansi.Strip(first)), typed) {
+		return rest
+	}
+	return out
 }
 
 // output takes what the shell printed, before the emulator draws it: the

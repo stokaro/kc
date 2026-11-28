@@ -103,6 +103,40 @@ func TestShellWatchWithoutMarks(t *testing.T) {
 	}
 }
 
+// The terminal echoes the typed line before the command starts, but kc may
+// read that echo only after the command took the terminal. The echo is not
+// output of the command: sleep 2 ends with no last line, not "sleep 2".
+// A busy machine let CI read it late now and then.
+func TestShellWatchSkipsTheLateEchoOfTheTypedLine(t *testing.T) {
+	for _, tc := range []struct {
+		name, typed, read, want string
+	}{
+		{name: "no output", typed: "sleep 2", read: "sleep 2\r\n", want: ""},
+		{name: "the echo and output in one read", typed: "kubectl get ns", read: "kubectl get ns\r\nNAME\r\ndefault\r\n", want: "default"},
+		{name: "a redrawn line with its prompt", typed: "sleep 2", read: "\r\x1b[K$ sleep 2\r\n", want: ""},
+		{name: "output that ends with the command", typed: "echo hello", read: "hello\r\n", want: "hello"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFakePTYShell()
+			f.w.enter(tc.typed)
+			f.fg = 200
+			f.at(shellPollBusy)
+			f.out(tc.read)
+			f.fg = 100
+			f.out("$ ")
+			f.at(shellPollBusy)
+			f.at(shellEndDelay)
+			v := f.w.view()
+			if v.done.seq != 1 {
+				t.Fatalf("view %+v, want the command ended", v)
+			}
+			if v.done.lastLine != tc.want {
+				t.Fatalf("last line %q, want %q", v.done.lastLine, tc.want)
+			}
+		})
+	}
+}
+
 func TestShellWatchFishMarks(t *testing.T) {
 	f := newFakePTYShell()
 	f.out("\x1b]133;A;special_key=1\x07$ ")
@@ -280,6 +314,15 @@ func (l *appLoop) lastToast() (showToastMsg, bool) {
 		return showToastMsg{}, false
 	}
 	return l.toasts[len(l.toasts)-1], true
+}
+
+// toastTexts lists the toasts shown so far, for a failure message.
+func (l *appLoop) toastTexts() []string {
+	texts := make([]string, 0, len(l.toasts))
+	for _, m := range l.toasts {
+		texts = append(texts, m.text)
+	}
+	return texts
 }
 
 func (l *appLoop) toastSaid(text string) func() bool {
