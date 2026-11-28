@@ -508,7 +508,6 @@ func (w *Widget) highlight() {
 		w.lines = append([]string(nil), w.styled...)
 		return
 	}
-	ensureCustomStyles()
 	lexer := w.selectLexer(text)
 	if lexer.Config().Name == "plaintext" {
 		// Plain text has nothing to color. Rendered, it is one token: its

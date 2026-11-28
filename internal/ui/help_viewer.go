@@ -215,6 +215,15 @@ func helpGlamourStyle() gansi.StyleConfig {
 	return style
 }
 
+// init draws one code block with the help renderer while the program
+// starts. glamour registers its code block colors in chroma's style
+// registry the first time it draws one, under its own lock, and the
+// viewers read that registry without it; a first draw later raced with
+// them.
+func init() { //nolint:gochecknoinits // chroma's style registry must be complete before goroutines read it, see above
+	renderHelpPage("```\nkc\n```", helpTextWidth)
+}
+
 // renderHelpPage renders md at width and returns its lines and links.
 func renderHelpPage(md string, width int) ([]string, []helpLink) {
 	src := markHelpLinks(strings.TrimSpace(md))
