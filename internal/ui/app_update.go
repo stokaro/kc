@@ -612,6 +612,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 	case configSavedMsg:
 		return a, a.handleConfigSaved(msg)
 	case showToastMsg:
+		a.logMessage(msg.text, msg.info, time.Now())
 		a.toastActive = true
 		a.toastText = msg.text
 		a.toastInfo = msg.info

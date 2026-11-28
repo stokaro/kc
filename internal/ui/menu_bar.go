@@ -171,6 +171,7 @@ func (a *App) commandMenuItems() []menubar.Item {
 		{Label: "History &back", Shortcut: "M-y", Run: a.historyBack},
 		{Label: "History &forward", Shortcut: "M-u", Run: a.historyForward},
 		{Label: "History l&ist", Shortcut: "M-H", Run: a.showHistoryList},
+		{Label: "Messa&ge log", Run: a.showMessageLog},
 		menubar.Separator(),
 		{Label: "&Help", Shortcut: "F1", Disabled: !caps.HasHelp, Run: a.panelAction(PanelActionHelp)},
 	}
