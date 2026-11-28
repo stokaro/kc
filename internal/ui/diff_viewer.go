@@ -273,13 +273,22 @@ func (v *DiffViewer) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // handleKey takes the keys of mc's diff viewer: n, Space and Enter go to the
-// next change, p and Backspace to the previous one.
+// next change, p and Backspace to the previous one. While a search has
+// matches, n and N go to the next and the previous match, as in the F3
+// viewer and less; Space and Enter still go to the next change.
 func (v *DiffViewer) handleKey(key string) (tea.Cmd, bool) {
 	switch key {
-	case "n", "space", " ", "enter":
+	case "n":
+		if v.inner.HasSearchMatches() {
+			// The viewer widget repeats the search.
+			return nil, false
+		}
 		v.jump(1)
 		return nil, true
-	case "p", "backspace":
+	case "space", " ", "enter":
+		v.jump(1)
+		return nil, true
+	case "p", "backspace", "ctrl+h":
 		v.jump(-1)
 		return nil, true
 	case "r":
@@ -366,14 +375,23 @@ func (v *DiffViewer) FooterHints() []FooterHint {
 	}
 	// The footer has room for few letter keys; p (previous change) and s
 	// (status) are documented in the README.
-	return append([]FooterHint{
+	next := []FooterHint{{Key: "n", Label: "Next", Enabled: hasChanges}}
+	if v.inner.HasSearchMatches() {
+		next = []FooterHint{
+			{Key: "n", Label: "Next match", Enabled: true},
+			{Key: "Space", Label: "Next change", Enabled: hasChanges},
+		}
+	}
+	hints := append([]FooterHint{
 		{Key: "F2", Label: "Options", Enabled: v.onOptions != nil},
 		{Key: "F3", Label: "Close", Enabled: v.onClose != nil},
 		{Key: "F7", Label: "Search", Enabled: true},
-		{Key: "n", Label: "Next", Enabled: hasChanges},
-		{Key: "r", Label: view, Enabled: v.snap != nil},
-		{Key: "C-r", Label: "Reload", Enabled: true},
-	}, viewerCopyHints(v.bar.command != "")...)
+	}, next...)
+	hints = append(hints,
+		FooterHint{Key: "r", Label: view, Enabled: v.snap != nil},
+		FooterHint{Key: "C-r", Label: "Reload", Enabled: true},
+	)
+	return append(hints, viewerCopyHints(v.bar.command != "")...)
 }
 
 // FooterStatus shows the search summary, or which change is in view.

@@ -124,6 +124,9 @@ type LogsViewer struct {
 	// lostPlace is set when the lines the user was reading were dropped
 	// to stay within the limits; the next scroll clears it.
 	lostPlace bool
+	// unseen counts the lines shown below the view since it stopped
+	// following; the status line says how many came in.
+	unseen int
 
 	// Record actions (M-d, M-z; see logs_fields.go).
 	onFields  func() tea.Cmd
@@ -226,6 +229,7 @@ func (v *LogsViewer) SetLogOptions(opts LogOptions) tea.Cmd {
 	v.inner.ScrollToEnd()
 	v.autoFollow = true
 	v.lostPlace = false
+	v.unseen = 0
 	v.context, v.correlated = nil, ""
 	return v.start()
 }
@@ -252,6 +256,15 @@ func (v *LogsViewer) SetDimensions(w, h int) {
 }
 
 func (v *LogsViewer) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	model, cmd := v.update(msg)
+	if v.autoFollow {
+		// Following shows every line as it comes; none waits below.
+		v.unseen = 0
+	}
+	return model, cmd
+}
+
+func (v *LogsViewer) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if key, ok := msg.(tea.KeyMsg); ok {
 		v.note = ""
 		if cmd, handled := v.handleLogViewKey(key); handled {
@@ -324,10 +337,14 @@ func (v *LogsViewer) handleChunk(m logStreamMsg) tea.Cmd {
 	if m.viewer != v || m.gen != v.gen || v.closed {
 		return nil
 	}
-	if len(m.lines) > 0 && v.appendRecords(m.lines) {
-		if v.autoFollow || v.inner.AtEnd() {
-			v.inner.ScrollToEnd()
-			v.autoFollow = true
+	if len(m.lines) > 0 {
+		if n := v.appendRecords(m.lines); n > 0 {
+			if v.autoFollow || v.inner.AtEnd() {
+				v.inner.ScrollToEnd()
+				v.autoFollow = true
+			} else {
+				v.unseen += n
+			}
 		}
 	}
 	if m.err != nil && !errors.Is(m.err, io.EOF) && !errors.Is(m.err, context.Canceled) {
@@ -403,6 +420,9 @@ func (v *LogsViewer) alertText() string {
 	if v.lostPlace {
 		parts = append(parts, "view moved: its lines were dropped")
 	}
+	if v.unseen > 0 && v.live() && !v.autoFollow {
+		parts = append(parts, v.followState())
+	}
 	return strings.Join(parts, "; ")
 }
 
@@ -423,8 +443,12 @@ func searchFooter(search, alert string, width int) string {
 
 // statusText is the stream options followed by the stream state. A merged
 // log starts with its coverage, so a view that misses sources says so.
+// Whether the view follows a live stream comes next.
 func (v *LogsViewer) statusText() string {
 	text := v.LogOptions().summary() + ", " + v.logViewStatus()
+	if v.live() {
+		text = v.followState() + "; " + text
+	}
 	if mux := v.Mux(); mux != nil {
 		text = mux.Stats().String() + "; " + text
 	}
@@ -435,6 +459,27 @@ func (v *LogsViewer) statusText() string {
 		text += " " + state
 	}
 	return text
+}
+
+// live reports whether lines may still come: the stream did not end or
+// fail and the viewer is open.
+func (v *LogsViewer) live() bool {
+	return !v.closed && !v.done && v.err == nil
+}
+
+// followState says whether the view follows the stream: "following", or
+// "paused" with the number of lines that came in below the view since it
+// stopped, and that End follows again.
+func (v *LogsViewer) followState() string {
+	switch {
+	case v.autoFollow:
+		return "following"
+	case v.unseen == 1:
+		return "paused, 1 new line (End follows)"
+	case v.unseen > 1:
+		return fmt.Sprintf("paused, %d new lines (End follows)", v.unseen)
+	}
+	return "paused (End follows)"
 }
 
 // streamState is the stream state for the status line, or "" while it

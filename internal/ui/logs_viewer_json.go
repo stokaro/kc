@@ -75,12 +75,13 @@ func (v *LogsViewer) handleLogViewKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 // appendRecords keeps lines as records and shows those that pass the filter.
 // In a merged log each line's prefix becomes its source.
 // The log keeps only its recent records (docs/adr/0179-bounded-log-retention.md):
-// the display lines of dropped records leave the widget too.
-func (v *LogsViewer) appendRecords(lines []string) bool {
+// the display lines of dropped records leave the widget too. It returns
+// the number of lines it showed.
+func (v *LogsViewer) appendRecords(lines []string) int {
 	if v.context != nil {
 		// The context view stays as it is; the records are kept for M-z.
 		v.appendToLog(lines)
-		return false
+		return 0
 	}
 	var shown []string
 	dropped := 0
@@ -98,7 +99,7 @@ func (v *LogsViewer) appendRecords(lines []string) bool {
 		v.inner.AppendLines(shown)
 	}
 	v.dropLines(dropped)
-	return len(shown) > 0
+	return len(shown)
 }
 
 // appendToLog keeps lines as records without showing them.

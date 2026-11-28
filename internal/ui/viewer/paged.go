@@ -362,9 +362,9 @@ func (w *PagedWidget) handleKey(key string) (tea.Cmd, bool) {
 		w.push(opUp(1))
 	case "down", "j":
 		w.push(opDown(1))
-	case "pgup", "ctrl+b":
+	case "pgup", "ctrl+b", "b":
 		w.push(opUp(w.page()))
-	case "pgdown":
+	case "pgdown", "space", " ":
 		w.push(opDown(w.page()))
 	case "home", "g":
 		w.ops = nil
@@ -391,7 +391,7 @@ func (w *PagedWidget) handleKey(key string) (tea.Cmd, bool) {
 		return w.repeatSearch(w.searchOpts.Backwards)
 	case "f2":
 		return runCallback(w.onOptions)
-	case "f3", "f10":
+	case "f3", "f10", "q":
 		return runCallback(w.onClose)
 	case "f4":
 		return runCallback(w.onEdit)

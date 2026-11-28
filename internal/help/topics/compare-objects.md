@@ -63,9 +63,9 @@ change in the cluster.
   the previous one.
 - `r` switches between the configuration and the raw view.
 - `s` adds `status` back, or removes it again.
-- `F7` searches; `Shift-F7` continues the search.
+- `F7` searches; `n` (or `Shift-F7`) then goes to the next match.
 - `M-a` copies the whole diff, `M-c` the shell command.
-- `F3`, `F10` or `Esc` close the viewer.
+- `F3`, `F10`, `q` or `Esc` close the viewer.
 
 ## Limits
 

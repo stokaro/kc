@@ -304,7 +304,7 @@ func (m *drainOptionsModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.toggle()
 	case "enter":
 		return m, m.submit(m.focus != drainFieldCancel)
-	case "backspace":
+	case "backspace", "ctrl+h": // terminals send DEL or ^H
 		if f := m.field(); f != nil && len(*f) > 0 {
 			*f = (*f)[:len(*f)-1]
 			m.err = ""

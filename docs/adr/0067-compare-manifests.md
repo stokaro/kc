@@ -1,6 +1,6 @@
 # 0067. Compare manifests selected in the two panels
 
-- Status: Accepted
+- Status: Accepted; search continuing only with Shift-F7 in the diff viewer is superseded by [0387](0387-viewer-keys-and-follow-state.md)
 - Date: 2026-11-22
 - Issue: #67
 

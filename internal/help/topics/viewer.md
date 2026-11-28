@@ -19,8 +19,9 @@ highlighted by its type. Container logs have their own viewer.
 
 ## Keys
 
-- `Up`/`Down` or `k`/`j` scroll one line; `PgUp`/`PgDn` (`C-b` too)
-  one page; `Home`/`End` (`g`/`G`) go to the start or the end.
+- `Up`/`Down` or `k`/`j` scroll one line; `PgUp`/`PgDn` (`C-b` and
+  `b`, `Space`) one page; `Home`/`End` (`g`/`G`) go to the start or
+  the end.
 - `Left`/`Right` or `h`/`l` scroll sideways; `C-a` and `C-e` go to
   the start and the end of the lines. The mouse wheel scrolls.
 - `F7`, `/` or `C-f` opens the search dialog. `n` or `Shift-F7` goes
@@ -33,7 +34,7 @@ highlighted by its type. Container logs have their own viewer.
 - `F2` opens the viewer options: color theme and wrap mode.
 - `F4` edits the object with `kubectl edit`, or a local file in your
   editor, where that applies.
-- `F3`, `F10` or `Esc` closes the viewer. A lone `Esc` closes it once
+- `F3`, `F10`, `q` or `Esc` closes the viewer. A lone `Esc` closes it once
   the Esc timeout passes, so `Esc` followed by a digit still works as
   a function key.
 
