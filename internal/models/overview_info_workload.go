@@ -43,7 +43,7 @@ func workloadInfoSummary(report *overviewReport, err error, cfgIn appconfig.Over
 		note = w.String() + " has no pods that have not terminated"
 	}
 	if note != "" {
-		out.Bars = []InfoBar{{Label: "CPU", Detail: note}, {Label: "Memory", Detail: note}, {Label: "Pods", Detail: note}}
+		out.BarsNote = note
 		out.TopNote = "no pods"
 		return out
 	}

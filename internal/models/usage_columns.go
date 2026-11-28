@@ -104,9 +104,17 @@ func formatMilliCPU(milli int64) string {
 	return fmt.Sprintf("%dm", milli)
 }
 
-// formatMemory writes memory always in MiB ("128Mi"), as k9s does.
+// formatMemory writes memory in MiB ("128Mi"), as k9s does. Less than
+// 1 MiB is written in KiB ("512Ki"): 0Mi read as no memory at all. Both
+// sort as quantities.
 func formatMemory(bytes int64) string {
-	return fmt.Sprintf("%dMi", bytes/(1<<20))
+	switch {
+	case bytes >= 1<<20 || bytes <= 0:
+		return fmt.Sprintf("%dMi", bytes/(1<<20))
+	case bytes >= 1<<10:
+		return fmt.Sprintf("%dKi", bytes/(1<<10))
+	}
+	return fmt.Sprint(bytes)
 }
 
 // formatPercent writes used as a whole percent of total, without a % sign:

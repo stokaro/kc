@@ -211,8 +211,8 @@ func TestWorkloadInfoSummaryBars(t *testing.T) {
 
 	// A workload with no pods says so.
 	gone := workloadInfoSummary(r, nil, cfg, InfoWorkload{GVR: ovDeploymentsGVR, Namespace: "a", Name: "missing"})
-	if b := bar(gone, "CPU"); b.Known || !strings.Contains(b.Detail, "has no pods") {
-		t.Fatalf("missing workload CPU = %+v", b)
+	if len(gone.Bars) != 0 || !strings.Contains(gone.BarsNote, "has no pods") {
+		t.Fatalf("missing workload: bars %+v, note %q", gone.Bars, gone.BarsNote)
 	}
 }
 
@@ -229,8 +229,8 @@ func TestWorkloadInfoWithoutReplicaSets(t *testing.T) {
 	})
 	r := computeOverview(in, appconfig.DefaultOverview(), overviewTestNow, workloadMeasured())
 	dep := workloadInfoSummary(r, nil, appconfig.DefaultOverview(), wlDeployment)
-	if len(dep.Bars) == 0 || dep.Bars[0].Known || !strings.Contains(dep.Bars[0].Detail, "replicasets.apps: forbidden") {
-		t.Fatalf("deployment bars = %+v, want the ReplicaSet reason", dep.Bars)
+	if len(dep.Bars) != 0 || !strings.Contains(dep.BarsNote, "replicasets.apps: forbidden") {
+		t.Fatalf("deployment: bars %+v, note %q, want the ReplicaSet reason once", dep.Bars, dep.BarsNote)
 	}
 	// web-1, web-2 and stale all name web-abc; without the list its UID
 	// cannot be checked, so all three count.

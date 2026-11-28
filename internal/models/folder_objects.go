@@ -1131,13 +1131,19 @@ func loadChecked(ctx context.Context, populate func(context.Context) ([]table.Ro
 	return rows, missing, err
 }
 
-// listProblem is why the list is empty: the error of the last load, or a
-// namespace that does not exist. It is nil while the source keeps rows.
+// listProblem is why the list is empty: its first load has not ended, the
+// error of the last load, or a namespace that does not exist. It is nil
+// while the source keeps rows.
 func (s *liveObjectRowSource) listProblem() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.all) > 0 {
 		return nil
+	}
+	if s.loading && !s.loaded {
+		// A large list takes seconds; without this the panel shows only
+		// /.. until it arrives.
+		return &ListLoading{Resource: s.target.gvr.Resource}
 	}
 	if s.loadErr != nil {
 		return s.loadErr

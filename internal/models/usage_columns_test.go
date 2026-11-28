@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"testing"
 
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 
@@ -43,6 +44,17 @@ func TestFormatQuantities(t *testing.T) {
 	}
 	if got := formatMemory(128<<20 + 512<<10); got != "128Mi" {
 		t.Errorf("formatMemory = %q", got)
+	}
+	// Under 1 MiB "0Mi" read as no memory; KiB keep it, and both sort as
+	// quantities (#387).
+	for bytes, want := range map[int64]string{300 << 10: "300Ki", 1<<20 - 1: "1023Ki", 512: "512", 0: "0Mi"} {
+		got := formatMemory(bytes)
+		if got != want {
+			t.Errorf("formatMemory(%d) = %q, want %q", bytes, got, want)
+		}
+		if q, err := resource.ParseQuantity(got); err != nil || q.Value() > bytes {
+			t.Errorf("formatMemory(%d) = %q does not read back as a quantity of at most %d: %v", bytes, got, bytes, err)
+		}
 	}
 }
 

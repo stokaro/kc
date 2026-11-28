@@ -50,6 +50,11 @@ func TestInfoTargetFollowsTheOtherPanelEnvtest(t *testing.T) {
 	if tgt.Open == nil || !strings.HasSuffix(tgt.Key, "|"+ns) || !strings.Contains(tgt.Label, ns) {
 		t.Fatalf("target = %+v, want the left panel's namespace %q", tgt, ns)
 	}
+	// The history of the cluster bars is kept per connection, whatever
+	// the namespace (#387).
+	if tgt.Cluster == "" || tgt.Key != tgt.Cluster+"|"+ns {
+		t.Fatalf("target cluster %q, key %q: want the key without the namespace", tgt.Cluster, tgt.Key)
+	}
 	src := tgt.Open()
 	defer src.Close()
 	if s := src.Summary(models.InfoFocus{}); s.Err != "" {

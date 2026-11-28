@@ -19,8 +19,11 @@ per context or as the default, are set in the
   discovered types the profile leaves out. `Enter` on it lists them.
 - "Include empty" still applies inside Work: an empty Work type stays
   hidden while "Include empty" is No. A type you added to Work, or
-  checked in an Only selected profile, stays listed and its count says
-  `0`, `…` while counting, `denied` or `n/a`.
+  checked in an Only selected profile, stays listed whatever its count.
+- The Count column says `…` while kc counts a type, `denied` when you
+  may not list it and `n/a` when the count failed. After a context
+  switch the counts can take seconds. In a list across all namespaces
+  types are not counted and the cell stays empty.
 - A type the profile leaves out costs nothing: kc counts and watches
   only the types it lists.
 - Inside a type the profile leaves out, the top border of a List panel

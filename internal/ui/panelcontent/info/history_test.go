@@ -227,3 +227,57 @@ type liveSource struct{ s *models.InfoSummary }
 
 func (l *liveSource) Summary(models.InfoFocus) models.InfoSummary { return *l.s }
 func (l *liveSource) Close()                                      {}
+
+// The bars cover every node and every namespace, so a switch of the
+// namespace keeps their history; it used to start over (#387). Another
+// context, the same cluster under another name, still starts a new one.
+func TestWidgetHistoryKeepsTheClusterAcrossNamespaces(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	now := t0
+	summary := models.InfoSummary{UsageAt: now, Bars: bars(30, 30)}
+	open := func() Summarizer { return &liveSource{s: &summary} }
+	target := Target{Key: "conn-1|ctx-a|cfg|shop", Cluster: "conn-1|ctx-a|cfg", Label: "ctx-a: shop", Open: open}
+	w := New(panelcontent.WidgetDeps{}, Options{Resolve: func(context.Context) Target { return target }, Now: func() time.Time { return now }})
+	w.SetFocus(ctx, true)
+	_ = w.Init(ctx)
+	step := func() {
+		now = now.Add(pollInterval)
+		summary.UsageAt = now
+		_ = w.OnSelectionChanged(ctx, panelcontent.Selection{})
+	}
+	for range 4 {
+		step()
+	}
+	target = Target{Key: "conn-1|ctx-a|cfg|kube-system", Cluster: "conn-1|ctx-a|cfg", Label: "ctx-a: kube-system", Open: open}
+	step()
+	if view := ansi.Strip(strings.Join(w.lines(60, 40), "\n")); !strings.Contains(view, "6 samples over") {
+		t.Fatalf("the namespace switch restarted the cluster history:\n%s", view)
+	}
+
+	target = Target{Key: "conn-2|ctx-b|cfg|shop", Cluster: "conn-2|ctx-b|cfg", Label: "ctx-b: shop", Open: open}
+	step()
+	if view := ansi.Strip(strings.Join(w.lines(60, 40), "\n")); !strings.Contains(view, "collecting, 1 sample") {
+		t.Fatalf("another connection joined the history:\n%s", view)
+	}
+}
+
+// Without the capacity of the nodes the summary says why once, in place of
+// the bars; it used to repeat the same reason under each of the four.
+func TestWidgetShowsTheBarsNoteOnce(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	note := "capacity needs every node and pod: pods: forbidden"
+	summary := models.InfoSummary{BarsTitle: "Cluster capacity (all nodes, all namespaces)", BarsNote: note, TopTitle: "Top pods by memory in shop", TopNote: "pods cannot be read; see above"}
+	target := Target{Key: "k", Label: "ctx", Open: func() Summarizer { return &liveSource{s: &summary} }}
+	w := New(panelcontent.WidgetDeps{}, Options{Resolve: func(context.Context) Target { return target }, Now: func() time.Time { return t0 }})
+	w.SetFocus(ctx, true)
+	_ = w.Init(ctx)
+	view := ansi.Strip(strings.Join(w.lines(80, 40), "\n"))
+	if strings.Count(view, "pods: forbidden") != 1 {
+		t.Fatalf("the reason is not shown exactly once:\n%s", view)
+	}
+	if !strings.Contains(view, "Cluster capacity") || !strings.Contains(view, "see above") {
+		t.Fatalf("the title or the top note is missing:\n%s", view)
+	}
+}

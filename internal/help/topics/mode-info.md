@@ -59,7 +59,15 @@ Percentages are truncated, as `kubectl describe node` prints them.
 For a workload the lines sum its pods: `2 pods use 11Mi of req 32Mi, no
 limit`. The sum is taken from the exact values. Each pod row under "Top
 pods" is rounded down to whole Mi, as `kubectl top` prints it, so two
-pods of 5.6Mi show as 5Mi each, while their sum shows as 11Mi.
+pods of 5.6Mi show as 5Mi each, while their sum shows as 11Mi. A pod
+under 1 Mi shows in Ki (`300Ki`), not as `0Mi`.
+
+Without the capacity of every node the bars are replaced by one line
+that says why: `reading nodes and pods…` while kc reads them, `the
+cluster has no nodes`, or `capacity needs every node and pod:` and the
+reason. "Top pods" then does not repeat that reason. While the pods or
+their metrics are still being read, "Top pods" says `reading pods…` or
+`reading metrics…`.
 
 In a narrow panel (under 48 columns, for example a 25% panel) Info is
 compact: the lines under a bar start two columns in, and a `node` or
@@ -147,7 +155,9 @@ space, the terminal does not support Unicode placeholders: set
   this session only. CPU and memory are recorded apart: a bar without
   a percentage (no requests or limits) has no history line, and the
   other keeps its own. A history restarts when the base of its
-  percentage changes.
+  percentage changes, and when the panel shows another context. The
+  bars of the cluster and of a node cover every namespace, so a switch
+  of the namespace keeps their history; a workload has its own.
 - With `metricsHistory.backends` set, Info also shows a workload's past
   usage from Prometheus. `no series` means Prometheus returned none for
   the metric; `no finite samples in this window` means it returned a

@@ -22,6 +22,18 @@ type ProblemFolder interface {
 	ListProblem() error
 }
 
+// ListLoading is the problem of a list whose first read has not ended:
+// the list says it is reading instead of looking empty. Resource names
+// what it reads, such as "pods".
+type ListLoading struct{ Resource string }
+
+func (e *ListLoading) Error() string {
+	if e.Resource == "" {
+		return "reading the list"
+	}
+	return "reading " + e.Resource
+}
+
 // problemSource is a row source that keeps why its list is empty.
 type problemSource interface {
 	listProblem() error

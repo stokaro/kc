@@ -38,6 +38,9 @@ func NoticeFor(err error) Notice {
 	if err == nil {
 		return Notice{}
 	}
+	if loading, ok := errors.AsType[*models.ListLoading](err); ok {
+		return Notice{Problem: upperFirst(loading.Error()) + "…", Pending: true}
+	}
 	kind := kubeerr.KindOf(err)
 	if kind == kubeerr.KindOther && errors.Is(err, kccluster.ErrDiscoveryPending) {
 		return Notice{Problem: "Reading the API discovery…", Pending: true}
@@ -54,6 +57,14 @@ func NoticeFor(err error) Notice {
 		n.Hint = hintRetry
 	}
 	return n
+}
+
+// upperFirst returns s with its first letter in upper case.
+func upperFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 // SetNotice sets what the list says while it shows no folder and has no
