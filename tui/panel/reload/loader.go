@@ -3,6 +3,19 @@
 // A Loader belongs to one widget. It keeps at most one load in flight, drops
 // results for a target the widget no longer shows, and limits refreshes of
 // the same target to one per Interval.
+//
+// The widget calls Show with a key for what it shows, such as a file name,
+// and a Fetch that loads it; Fetch runs in a tea.Cmd, off the update loop.
+// The widget hands every message to Update first: when Update reports
+// apply, the widget shows the Result, and it returns the command Update
+// gives back. Refresh asks for a new load of the same target, for example
+// when the program learns that it changed; Reread loads at once, as for
+// C-r. A Result carries a Version, and Fetch gets the version shown, so it
+// can report Unchanged and skip the work. An inactive Loader (SetActive)
+// starts no loads, for a widget that is not on screen, and Paused holds
+// refreshes back, for example while a dialog covers the widget.
+//
+// The zero Loader is inactive; call SetActive(true) before the first Show.
 package reload
 
 import (

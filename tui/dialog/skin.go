@@ -1,8 +1,3 @@
-// Package dialog draws the widgets of kc's dialogs in Midnight Commander's
-// dialog skin: cyan input lines, bracketed buttons with the default one
-// marked "[< OK >]", check boxes, hotkey letters in blue and separator
-// rules that the dialog frame joins with tees. Form lays the widgets out
-// and runs the keyboard and mouse handling every dialog shares.
 package dialog
 
 import (
@@ -40,8 +35,9 @@ func Normal() Skin {
 	}
 }
 
-// Danger is mc's error dialog skin, which kc uses for dialogs that change
-// the cluster: white on red, focus black on light gray, hotkeys yellow.
+// Danger is mc's error dialog skin, for a dialog that confirms a change
+// that cannot be undone: white on red, focus black on light gray, hotkeys
+// yellow.
 func Danger() Skin {
 	red := lipgloss.Color(uistyles.ColorDangerBg)
 	white := lipgloss.Color(uistyles.ColorDangerFg)

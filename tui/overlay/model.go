@@ -4,7 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// Model composes Foreground over Background at the requested position/offsets.
+// viewer is anything that draws a view, such as a tea.Model.
 type viewer interface{ View() tea.View }
 
 // Model composes Foreground over Background at the requested position/offsets.
@@ -17,6 +17,8 @@ type Model struct {
 	YOffset    int
 }
 
+// New returns a Model that draws fore over back at the given positions and
+// offsets.
 func New(fore, back viewer, xPos, yPos Position, xOff, yOff int) *Model {
 	return &Model{
 		Foreground: fore,
@@ -28,10 +30,15 @@ func New(fore, back viewer, xPos, yPos Position, xOff, yOff int) *Model {
 	}
 }
 
+// Init returns nil: the Model starts no work of its own.
 func (m *Model) Init() tea.Cmd { return nil }
 
+// Update returns m unchanged. The program updates the foreground and the
+// background itself.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) { return m, nil }
 
+// View draws Foreground over Background with Composite. A nil one counts as
+// an empty view.
 func (m *Model) View() tea.View {
 	background := func() tea.View {
 		if m.Background == nil {

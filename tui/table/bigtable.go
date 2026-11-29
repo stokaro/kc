@@ -444,6 +444,8 @@ func (m *BigTable) scrollRight(ctx context.Context) {
 	m.rebuildWindow(ctx)
 }
 
+// Update is UpdateWithContext under a context of its own with a short
+// timeout, for a program that has no context at hand.
 func (m *BigTable) Update(msg tea.Msg) (first, second tea.Cmd) {
 	ctx, cancel := context.WithTimeout(context.Background(), bigTableUpdateTimeout)
 	defer cancel()

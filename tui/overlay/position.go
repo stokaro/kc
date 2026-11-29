@@ -4,6 +4,9 @@ package overlay
 // Bottom, Left, and Center.
 type Position int
 
+// The positions. Left and Right apply to the horizontal axis, Top and
+// Bottom to the vertical one, and Center to both. Left and Top put the
+// foreground at the start of the axis.
 const (
 	Top Position = iota + 1
 	Right

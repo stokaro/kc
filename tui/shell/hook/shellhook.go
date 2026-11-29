@@ -1,14 +1,3 @@
-// Package hook adds kc's status hook to the start of the embedded
-// shell (docs/adr/0383-shell-integration-hook.md). With the hook, bash,
-// zsh, sh, dash, ash and fish 3 send an OSC 133 D mark with the exit status
-// of each command before the next prompt, which kc's shell line reads.
-// fish 4 sends the marks itself.
-//
-// The hook goes in through the way each shell finds its startup files:
-// bash reads kc.bash given with --rcfile, zsh reads kc.zsh as .zshenv from
-// ZDOTDIR, sh reads kc.sh from ENV, and fish runs kc.fish given with -C.
-// Each script reads the user's own file first and leaves no trace in the
-// environment.
 package hook
 
 import (
@@ -31,11 +20,12 @@ import (
 //go:embed kc.bash kc.zsh kc.sh kc.fish
 var scripts embed.FS
 
-// Shell is a shell kc can add the hook to.
+// Shell is a shell the hook can be added to.
 type Shell string
 
+// The shells, named as Of finds them.
 const (
-	// Unknown is a shell kc does not know; it starts unchanged.
+	// Unknown is a shell the package does not know; it starts unchanged.
 	Unknown Shell = ""
 	Bash    Shell = "bash"
 	Zsh     Shell = "zsh"
@@ -71,8 +61,8 @@ func Of(name string) Shell {
 // Prepare changes cmd so that the shell it starts loads the hook, and
 // returns which shell that is. cmd starts the shell named by cmd.Args[0]
 // with cmd.Env. The file the shell reads is written into a directory
-// under root that belongs to this version of the scripts. A shell kc does
-// not know is left alone, and on an error cmd is not changed.
+// under root that belongs to this version of the scripts. A shell the
+// package does not know is left alone, and on an error cmd is not changed.
 func Prepare(cmd *exec.Cmd, root string) (Shell, error) {
 	if len(cmd.Args) == 0 {
 		return Unknown, nil

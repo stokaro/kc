@@ -5,6 +5,18 @@
 // The bar holds no knowledge of the application. Callers describe menus as
 // data (a slice of Menu, each with Items) and attach a Run function to each
 // item. The bar handles keys and mouse events, and runs the chosen item.
+//
+// A program keeps a Bar in its model and opens it with Open on F9, or with
+// OpenAt to drop a menu down at once. While IsOpen reports true, the
+// program sends every key to HandleKey and every mouse event to
+// HandleMouse, and returns the command they give back: the bar consumes
+// them all and closes itself when an item runs or the user leaves it. In
+// View the program draws RenderBar on the top row and RenderDropdown over
+// the screen at DropdownBounds. SetWidth and SetHeight follow a resize.
+// RenderTitles and TitleIndex draw and hit-test the bar row while the bar
+// is closed, for a program that keeps the row on screen.
+//
+// Labels and titles mark their hotkey with "&", as in mc.
 package menubar
 
 import (

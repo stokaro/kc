@@ -1,3 +1,17 @@
+// Command demo shows two tables over the same 1,000 rows of made-up data,
+// side by side, with a status column that changes every second. It needs
+// nothing but a terminal.
+//
+// Usage, from the tui module:
+//
+//	go run ./table/demo [slice|linked]
+//
+// The argument picks the List: a SliceList (the default) or a LinkedList.
+// Tab moves the focus to the other table, which takes the table keys
+// (arrows, PgUp, PgDn, Home, End, Insert). m switches between ModeScroll
+// and ModeFit, b turns the column separators on and off, i inserts a row
+// after the cursor, d or Delete removes the row under it, t swaps the
+// List type, and q or C-c quits.
 package main
 
 import (

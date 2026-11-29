@@ -7,6 +7,22 @@
 // needs no extra care. Only the transmit and delete commands are raw
 // output, and they do not depend on the cursor.
 //
+// A program first calls Detect with the user's Mode and the environment.
+// Detect never writes to the terminal; the Support it returns says whether
+// to draw images and whether the commands need the tmux passthrough. To
+// draw them, the program keeps an Images for a fixed set of keys, such as
+// one per chart on screen, and asks for the cell size with QueryCellSize
+// at startup. Show turns a picture of a key into the command that sends
+// it; Begin, Job.Encode and Finish do the same with the encoding off the
+// update loop. Placeholders returns the colored rows to draw where the
+// picture goes, and the program draws text instead while it reports
+// false. The program passes the messages Owns accepts to Handle, and
+// writes the commands of Release and Forget when pictures leave the
+// screen.
+//
+// Rows, Cells, Color and Blank draw placeholder text by hand, and Encoder
+// writes the raw commands for a program that keeps its own image IDs.
+//
 // See https://sw.kovidgoyal.net/kitty/graphics-protocol/#unicode-placeholders.
 package kittygfx
 
