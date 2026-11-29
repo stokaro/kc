@@ -54,22 +54,25 @@ and `M-t` attaches to its main process.
   output, `C-c` stops it. The name is the one the shell's marks give
   (see below), else the line you typed, else the command line of the
   process.
-- When it ends, a notice on that line shows its last line of output:
-  `done · configmap/demo created · C-o shows all`. When the shell
-  reports the exit status, the notice starts with it, and it is red
-  unless the status is 0:
-  `exit 1 · error: the server doesn't have a resource type "nosuchthing" · C-o shows all`.
-  In `C-o` the output is in view and no notice shows.
-- kc sees a command by asking the terminal which process group holds
-  it, which works with every shell. A builtin such as `cd` or `read`
-  holds no process of its own, and a command that ends within a few
-  milliseconds may end before kc looks: neither shows.
+- When it ends, a notice on that line shows its exit status and its
+  last line of output, red unless the status is 0:
+  `exit 1 · error: the server doesn't have a resource type "nosuchthing" · C-o shows all`,
+  `exit 0 · configmap/demo created · C-o shows all`. When the shell
+  does not report the status (see below), the notice starts with
+  `done`. In `C-o` the output is in view and no notice shows.
 - Only the shell knows the exit status. kc reads it from OSC 133 marks
   (`C` before a command, `D;1` after it with the status). fish 4 sends
   them by itself; for bash, zsh, sh, dash, ash and fish 3, kc adds a
-  small hook when it starts the shell (see below). With marks a builtin
-  such as `cd` shows its status too. Without marks the notice says
-  `done` and shows what the command printed while it held the terminal.
+  small hook when it starts the shell (see below).
+- kc sees that a command runs by asking the terminal which process
+  group holds it, which works with every shell. A builtin such as
+  `false` or `read` holds no process of its own, and a command that ends
+  within a few milliseconds may end before kc looks. With the status
+  marks both still end with a notice. Without them neither shows, and
+  the notice of any other command says `done` and shows what the
+  command printed while it held the terminal. A builtin that waits,
+  such as `read`, does not show as running unless the shell sends a `C`
+  mark before it, as fish 4 does.
 
 ## How kc gets the exit status
 
