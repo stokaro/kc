@@ -9,3 +9,9 @@ This repository started as a fork of that project and has been modified
 substantially since. Key bindings, features and internals differ from the
 original. The modifications are also licensed under the Apache License,
 Version 2.0. See the LICENSE file for the full license text.
+
+The package github.com/stokaro/kc/tui/overlay (tui/overlay in this
+repository) is adapted from bubbletea-overlay
+(https://github.com/rmhubbert/bubbletea-overlay), Copyright (c) 2024
+Hubby, licensed under the MIT License. The MIT license text is in
+LICENSE-MIT in the directory of that package.

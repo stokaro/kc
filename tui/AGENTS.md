@@ -23,6 +23,15 @@ this file adds what differs here. Paths are relative to the repository root.
 - Add a line under "Unreleased" in `tui/CHANGELOG.md` for each change to the
   exported API or to behavior a program can see. Before v1 a breaking change
   raises the minor version, and kc adapts in the same pull request.
+- Give a new public package a package comment and a runnable example, and a
+  row in the package table of `tui/README.md`. The README's quick start is
+  `ExampleBigTable`; `tui/readme_test.go` keeps them the same.
+  `tui/LICENSE` and `tui/NOTICE` are copies of the root files, and
+  `make check-tui` fails when they differ.
+- Code adapted from another project keeps that project's license text,
+  copyright line included, next to the code (as
+  `tui/overlay/LICENSE-MIT`), says so in its comments, and
+  gets a paragraph in the root `NOTICE` and its copy.
 - kc's go.mod requires a tagged tui version. Never add a `replace` for tui,
   and never require a version that is not tagged. Tags and bumps follow
   [docs/RELEASING.md](../docs/RELEASING.md).

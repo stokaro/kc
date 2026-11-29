@@ -14,7 +14,8 @@ func debug(...string) {}
 // Composite merges and flattens the background and foreground views into a single view.
 // The foreground goes at xPos and yPos, moved by xOff columns and yOff rows,
 // and is kept inside the background.
-// Ported from rmhubbert/bubbletea-overlay (MIT).
+// Ported from github.com/rmhubbert/bubbletea-overlay, under the MIT
+// License in LICENSE-MIT.
 func Composite(fg, bg string, xPos, yPos Position, xOff, yOff int) string {
 	fgWidth, fgHeight := lipgloss.Size(fg)
 	bgWidth, bgHeight := lipgloss.Size(bg)

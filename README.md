@@ -71,6 +71,7 @@ No `fn`, no Meta key? `Esc` then a digit works as the F-key (`Esc 3` is `F3`), `
 - [Configuration](docs/configuration.md): `~/.kc/config.yaml`, custom columns, custom resource health, panel colors. [`config-default.yaml`](config-default.yaml) lists every setting with its default.
 - [Custom commands](docs/commands.md): your own commands in the `F2` menu.
 - [Installing kc](docs/install.md).
+- [tui](tui/README.md): the Midnight Commander style building blocks for Bubble Tea programs that kc is built on, as a Go module of their own.
 
 ## Contributing
 

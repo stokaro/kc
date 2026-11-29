@@ -11,21 +11,20 @@ import (
 	"github.com/stokaro/kc/tui/table"
 )
 
-func fileRow(name, size, modified string) table.Row {
-	return table.SimpleRow{ID: name, Cells: []string{name, size, modified}}
-}
-
 // This example builds a table over a slice of rows, moves the cursor and
 // marks a row as the keys of the focused panel would, and prints the view
 // without its colors. The bars show the edges of the 30 columns.
+//
+// The quick start in the module's README.md is this example; a test keeps
+// the two the same.
 func ExampleBigTable() {
 	ctx := context.Background()
 	rows := []table.Row{
-		fileRow("bin", "<DIR>", "Nov 28"),
-		fileRow("docs", "<DIR>", "Nov 29"),
-		fileRow("go.mod", "1.2K", "Nov 27"),
-		fileRow("main.go", "8.4K", "Nov 29"),
-		fileRow("README.md", "3.1K", "Nov 20"),
+		table.SimpleRow{ID: "bin", Cells: []string{"bin", "<DIR>", "Nov 28"}},
+		table.SimpleRow{ID: "docs", Cells: []string{"docs", "<DIR>", "Nov 29"}},
+		table.SimpleRow{ID: "go.mod", Cells: []string{"go.mod", "1.2K", "Nov 27"}},
+		table.SimpleRow{ID: "main.go", Cells: []string{"main.go", "8.4K", "Nov 29"}},
+		table.SimpleRow{ID: "README.md", Cells: []string{"README.md", "3.1K", "Nov 20"}},
 	}
 	cols := []table.Column{{Title: "Name"}, {Title: "Size"}, {Title: "Modified"}}
 
@@ -51,6 +50,10 @@ func ExampleBigTable() {
 	// |README.md      │3.1K │Nov 20  |
 	// cursor: go.mod
 	// marked: [docs]
+}
+
+func fileRow(name, size, modified string) table.Row {
+	return table.SimpleRow{ID: name, Cells: []string{name, size, modified}}
 }
 
 // This example replaces the rows while the cursor is on a row that goes
