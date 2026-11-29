@@ -42,6 +42,16 @@ class VersionTest(unittest.TestCase):
         self.assertFalse(release.incompatible_patch(None, "v0.1.0", report))
 
 
+class ProxyTest(unittest.TestCase):
+    def test_gorelease_asks_git_for_tui_and_keeps_other_entries(self):
+        self.assertEqual(release.without_proxy(""), release.MODULE)
+        self.assertEqual(
+            release.without_proxy("example.com/private,*.corp"),
+            "example.com/private,*.corp," + release.MODULE,
+        )
+        self.assertEqual(release.without_proxy(release.MODULE), release.MODULE)
+
+
 class ChangelogTest(unittest.TestCase):
     def test_section_ends_at_the_next_heading(self):
         text = ("# Title\n\n## Unreleased\n\n## v0.2.0 (2026-12-01)\n\n### Added\n\n- B.\n\n"
