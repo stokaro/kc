@@ -231,11 +231,12 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		msg.Height = max(5, msg.Height)
 		// The screen gives the shell all rows but the key bar's, sizes
 		// the panels and, last, the dialogs: the help window draws the
-		// panels at the new size behind it.
+		// panels at the new size behind it, shell line included, so the
+		// line cached at the old width goes first.
+		a.invalidateTerminalArea("window resize")
 		cmds = append(cmds, a.screen.Update(msg))
 		a.invalidateView("window resize")
 		a.invalidateFunctionBar("window resize")
-		a.invalidateTerminalArea("window resize")
 		a.logPanelSizes()
 		return a, tea.Batch(cmds...)
 	}

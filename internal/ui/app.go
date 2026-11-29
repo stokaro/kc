@@ -3546,7 +3546,11 @@ func (a *App) installFolderNavHandlers() {
 			if !ok {
 				return
 			}
-			a.setActivePanel(idx, "panel folder nav focus")
+			// handleFolderNav works on the active panel, and the screen
+			// gives no focus to a hidden one.
+			if a.setActivePanel(idx, "panel folder nav focus"); a.activeIndex() != idx {
+				return
+			}
 			a.handleFolderNav(back, selID, next)
 		})
 	}

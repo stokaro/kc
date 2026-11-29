@@ -167,6 +167,11 @@ func (a *App) handleExplainLoaded(msg explainLoadedMsg) tea.Cmd {
 	if a.activeIndex() != msg.panel {
 		a.setActivePanel(msg.panel, "explain loaded")
 	}
+	// The screen gives no focus to a hidden panel; the folder would land
+	// on the other panel, which did not ask for it.
+	if a.activeIndex() != msg.panel {
+		return a.ShowInfo("Schema loaded while its panel was hidden; press M-e again", 3*time.Second)
+	}
 	a.handleFolderNav(false, msg.selID, msg.folder)
 	a.invalidateView("explain opened")
 	a.invalidateFunctionBar("explain opened")
