@@ -15,9 +15,9 @@ import (
 //
 // Each step is optional and reports whether it took the key; the first
 // that does ends the walk, and its command is the result. The screen walks
-// a Route of its own steps (Screen.Update). A program that keeps the state
-// of the screen itself, as kc does, walks one of its own steps, and the
-// order stays the same.
+// a Route of its own steps (Screen.Update). A program with steps of its
+// own gives them to the screen in Options.Route, or walks a Route itself
+// when it keeps the state of the screen, and the order stays the same.
 type Route struct {
 	// Prefixes is the Esc and C-x prefix of the panels. Key ends a
 	// waiting prefix before the first step, whatever the key; nil has no

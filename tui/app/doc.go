@@ -23,6 +23,11 @@
 // answers of dialogs. The screen routes it past the menu bar and the
 // dialogs, and a program that routes messages itself asks IsBackground.
 //
+// A program with rules of its own keeps them through Options: the rows it
+// adds under the panels (Layout), its own frame (Frame), its steps of the
+// key walk (Route), its handling of the mouse and of pasted text, and
+// panels that wrap a panel.Panel (UpdatePanel).
+//
 // The parts work alone too, for a program that keeps the state of the
 // screen itself: Layout draws a frame of the screen and gives the panels
 // their size, FullScreen draws the shell over the whole screen,
