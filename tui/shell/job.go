@@ -83,7 +83,6 @@ type shellJob struct {
 	sawC    bool // an OSC 133 C mark started it: its output follows the mark
 	shown   bool
 	out     tailBuffer
-	typed   string // the line typed on the shell line, when it was known
 	// untilD is all the shell printed since Enter after the echo of the
 	// typed line, for a shell that sends D marks; nil for others, and for
 	// a command that started without Enter.
@@ -113,8 +112,8 @@ type shellWatch struct {
 	sawD bool
 	// entered: Enter ran a line on the shell; enteredText is the line
 	// when it was known. enterOut is what followed after the echo, for a
-	// shell that sends D but not C marks; inEcho is true until the echo
-	// ended.
+	// shell that sends D but not C marks. inEcho is true from Enter until
+	// the echo of the typed line ended.
 	entered     bool
 	enteredText string
 	enteredAt   time.Time
@@ -303,7 +302,6 @@ func (w *shellWatch) startJob(pgrp int) {
 	j := &shellJob{pgrp: pgrp, start: w.now(), out: tailBuffer{limit: shellOutputLimit}}
 	if w.entered && j.start.Sub(w.enteredAt) < shellEnterWindow {
 		j.command = w.enteredText
-		j.typed = w.enteredText
 	}
 	if w.sawD && w.entered {
 		j.untilD = &tailBuffer{limit: shellOutputLimit}
@@ -320,7 +318,7 @@ func (w *shellWatch) endJob(status int, haveStatus, byMark bool) {
 	j := w.job
 	w.job = nil
 	w.shellSince = time.Time{}
-	out := skipTypedEcho(j.out.String(), j.typed)
+	out := j.out.String()
 	if byMark && !j.sawC && j.untilD != nil {
 		out = trimPromptSP(j.untilD.String())
 	}
@@ -333,28 +331,12 @@ func (w *shellWatch) endJob(status int, haveStatus, byMark bool) {
 	}
 }
 
-// skipTypedEcho drops the terminal's echo of the typed line from the start
-// of a command's output. The echo is written before the command starts,
-// but the watch may read it only after the command took the terminal, and then
-// it was kept as output. The first line counts as the echo when it ends
-// with the whole typed line; a line editor may redraw the prompt in front
-// of it.
-func skipTypedEcho(out, typed string) string {
-	if typed == "" {
-		return out
-	}
-	first, rest, ok := strings.Cut(out, "\n")
-	if ok && strings.HasSuffix(strings.TrimSpace(ansi.Strip(first)), typed) {
-		return rest
-	}
-	return out
-}
-
 // pastEcho returns p without the echo of the typed line. The terminal
 // records Enter before the shell reads it, so all the shell prints after
 // Enter up to its first newline is the echo: the part of the typed line
-// the watch had not read yet, and the newline. Unlike skipTypedEcho, this
-// also drops an echo that the watch read in parts. w.mu is held.
+// the watch had not read yet, and the newline. The echo is written before
+// the command starts, but the watch may read its end only after the
+// command took the terminal. w.mu is held.
 func (w *shellWatch) pastEcho(p []byte) []byte {
 	if !w.inEcho {
 		return p
@@ -408,21 +390,23 @@ func (w *shellWatch) output(p []byte) {
 // that sends D marks it also keeps all that follows Enter, which is the
 // command's output when a D mark ends it: the watch may read the last line only
 // after the shell took the terminal back. Without a command, it keeps what
-// follows Enter for such a shell. w.mu is held.
+// follows Enter for such a shell. None of it keeps the echo of the typed
+// line. w.mu is held.
 func (w *shellWatch) capture(p []byte, held bool) {
 	if len(p) == 0 {
 		return
 	}
+	p = w.pastEcho(p)
 	switch {
 	case w.job != nil:
 		if w.job.sawC || held {
 			_, _ = w.job.out.Write(p)
 		}
 		if w.job.untilD != nil {
-			_, _ = w.job.untilD.Write(w.pastEcho(p))
+			_, _ = w.job.untilD.Write(p)
 		}
 	case w.entered && w.sawD:
-		_, _ = w.enterOut.Write(w.pastEcho(p))
+		_, _ = w.enterOut.Write(p)
 	}
 }
 
@@ -437,6 +421,8 @@ func (w *shellWatch) mark(body string) bool {
 		}
 		w.job.sawC = true
 		w.job.out.reset()
+		// The shell read the line before it sent C: the echo is over.
+		w.inEcho = false
 		if command := markCommand(params); command != "" {
 			w.job.command = command
 		}

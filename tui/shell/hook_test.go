@@ -97,10 +97,13 @@ func hookShells() []hookShell {
 		},
 		{
 			// bash 5.1 runs each element of an array; bash 3.2 runs the
-			// first.
+			// first. The last element takes a while, as a slow prompt
+			// may: the D mark comes first, the prompt after it. Job
+			// control is off for it, so sleep does not take the
+			// terminal.
 			name:     "bash with an array PROMPT_COMMAND",
 			path:     lookPath("bash"),
-			files:    map[string]string{".bashrc": bashrc + "PROMPT_COMMAND=('__user_status=$?' 'false')\n"},
+			files:    map[string]string{".bashrc": bashrc + "PROMPT_COMMAND=('__user_status=$?' 'false' 'set +m; sleep 0.3; set -m')\n"},
 			userSaw:  "[3] $",
 			envCheck: plainEnv, envWant: "env::unset:unset",
 		},
@@ -233,11 +236,28 @@ func (l *termLoop) showsLine(s string) bool {
 	})
 }
 
-// enterLine types s on the shell line, waits until the terminal shows it
-// and presses Enter. Once the echo is drawn, the watch has read it, so it
+// atPrompt reports whether the last line the terminal shows ends with
+// the prompt, with nothing typed after it.
+func (l *termLoop) atPrompt() bool {
+	lines := strings.Split(ansi.Strip(l.screen()), "\n")
+	for _, line := range slices.Backward(lines) {
+		if line = strings.TrimRight(line, " "); line != "" {
+			return strings.HasSuffix(line, "$")
+		}
+	}
+	return false
+}
+
+// enterLine waits for the prompt, types s on the shell line, waits until
+// the terminal shows it and presses Enter. The end of the last command
+// comes with its D mark, before the rest of the prompt hooks and the
+// prompt; a line typed before the line editor started is echoed by the
+// terminal and then again after the prompt, and that second echo counts
+// as output (#472). Once the echo is drawn, the watch has read it, so it
 // does not count as output of the command.
 func (l *termLoop) enterLine(s string) {
 	l.t.Helper()
+	l.until(10*time.Second, "the prompt before "+s, l.atPrompt)
 	for _, r := range s {
 		l.handle(tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
