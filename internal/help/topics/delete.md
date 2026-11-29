@@ -134,8 +134,8 @@ and asks you to unmark them first.
 
 - `F8` is grayed out when the API server says you may not delete the
   object under the cursor, or none of the marked objects, and in
-  read-only mode. When you may delete only some of the marked objects,
-  `F8` names the others.
+  read-only mode, except in `/port-forwards`. When you may delete only
+  some of the marked objects, `F8` names the others.
 - A row without a UID cannot be deleted; kc asks you to refresh the
   panel instead of deleting by name.
 - Rows in `/owners`, `/used-by` and `/requires` are read-only; delete

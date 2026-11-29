@@ -6,6 +6,7 @@ The keys of the panels and viewers. `F1` in kc opens the help page of what has f
 |------------|---------------------------------------------------------------------------------|
 | `Enter`    | Enter the row under the cursor; on `/..` go up. On a row that cannot be entered (a `logs` row, a key, a file) it does what `F3` does. |
 | `Up`, `Down`, `PgUp`, `PgDn`, `Home`, `End` | Move the cursor. |
+| `Left`, `Right` | Scroll a list sideways when its columns are wider than the panel (table mode Scroll, the default; see [Panel options](../internal/help/topics/panel-options.md)). |
 | `F1`       | Help for what has focus: the dialog on top, the panel mode, or the folder or row under the cursor. See [Help](features.md#help). |
 | `F2`       | User menu – the custom commands menu, as in mc. In viewers and in a Logs panel: the options dialog. |
 | `F3`       | View – YAML viewer, ConfigMap/Secret key viewer, pod logs viewer, a file in a container or local panel, etc. In a Logs panel: show its stream full screen, from the lines it has. Closes the viewer again. `Enter` on a row that cannot be entered (a `logs` row, a key, a file) does the same. |
@@ -20,7 +21,7 @@ The keys of the panels and viewers. `F1` in kc opens the help page of what has f
 | `Tab`      | Switch panels. When one panel fills the screen, show both panels again and go to the one that was hidden. With typed text on the shell line it goes to the shell (completion). |
 | `C-u`      | Swap the two panels, as in mc. |
 | `C-1`, `C-2` | Step the left or right panel to its next mode (List, Describe, Manifest, Logs, Info, and Command after a command ran there). They work only while both panels are visible. See [Panel mode](../internal/help/topics/panel-mode.md). |
-| `M-w`      | Widen the active panel to the next of 33%, 50%, 66%, 75% and 100% of the screen; from 100% it goes back to 50% (Options > Panel width). At 100% the other panel is hidden and `M-w` or `Tab` brings it back. The panel options (`M-F1`, `M-F2`) pick a width directly. `Esc w` does the same. |
+| `M-w`      | Widen the active panel to the next of 33%, 50%, 66%, 75% and 100% of the screen; from 100% it goes back to 50% (Options > Panel width). At 100% the other panel is hidden, the top border says `M-w or Tab: both panels`, and `M-w` or `Tab` brings it back. The panel options (`M-F1`, `M-F2`) pick a width directly. `Esc w` does the same. |
 | `C-w`      | Switch the columns of an object list between normal and wide (`kubectl get -o wide`). Left/Right menu: Columns normal/wide. |
 | `C-o`      | Toggle the integrated terminal. In the full-screen terminal every key but `C-o` goes to the shell at once, `Esc`, `Tab` and the function keys included. When the shell exits (`exit`, `C-d`), kc starts a new one, returns to the panels and says so; a shell that keeps exiting at once is retried after a delay and then left stopped until `C-o`. |
 | `Ins`, `C-t` | Mark the row under the cursor and move down, as in mc. `C-a` marks every row. The bottom border shows how many rows are marked (`3 marked`). |
@@ -47,7 +48,6 @@ The keys of the panels and viewers. `F1` in kc opens the help page of what has f
 | `M-s`      | In a merged logs viewer: open the sources dialog (states, source filter, stream limit, retry). |
 | `M-m`      | In a merged logs viewer: show only the source of the line in focus; again to show every source. The other sources keep streaming. |
 | `M-l`      | Open a local directory in the active panel, or leave it again. `Esc l` does the same. |
-| `M-w`      | Widen the active panel to the next of 33%, 50%, 66%, 75% and 100% of the screen; from 100% back to 50%. At 100% the other panel is hidden and the top border says `M-w or Tab: both panels`. `Esc w` does the same. |
 | `M-c`      | Copy the kubectl command shown above the shell line (the command that lists the active panel; on an overview finding, all of its input commands). `Esc c` does the same where Option does not act as Meta. Locally kc uses pbcopy, wl-copy, xclip or xsel; over SSH it sends OSC 52 (allow clipboard access in your terminal); inside tmux it also fills the tmux buffer. |
 | `M-n`      | In the node list: cordon, uncordon or drain the marked nodes (see [Node Actions](features.md#node-actions)). `Esc n` does the same. |
 | `M-j`      | Owners: opens `<object>/owners` with the owner references of the selected object, the controller first with the cursor on it. Owners that no longer exist or whose kind the cluster does not serve are listed dim with the reason. The Flux Kustomization, HelmRelease or Argo CD Application the object's labels name is listed too, checked against its inventory. `Esc j` does the same. |
