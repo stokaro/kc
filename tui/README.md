@@ -48,6 +48,7 @@ for Windows, but nothing tests them there.
 | [`pagedfile`](https://pkg.go.dev/github.com/stokaro/kc/tui/pagedfile) | Block-wise reading of large text files, with a bounded cache and a streaming search. |
 | [`overlay`](https://pkg.go.dev/github.com/stokaro/kc/tui/overlay) | One block of styled terminal text drawn over another, as a dialog over the panels. |
 | [`styles`](https://pkg.go.dev/github.com/stokaro/kc/tui/styles) | The colors and lipgloss styles of the mc look, with a replaceable panel palette. |
+| [`skin`](https://pkg.go.dev/github.com/stokaro/kc/tui/skin) | Panel palettes from YAML skin files, built in or the user's own, and rules that give labels such as a cluster name a color. |
 | [`kittygfx`](https://pkg.go.dev/github.com/stokaro/kc/tui/kittygfx) | Images through the Unicode placeholders of the Kitty graphics protocol. |
 | [`panel/reload`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel/reload) | Loading and refreshing panel content in the background, one load at a time. |
 | [`shell/hook`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell/hook) | Startup scripts that make bash, zsh, sh and fish report the exit status of each command. |
@@ -136,7 +137,7 @@ More of kc's interface moves into this module, as
 [ADR 0431](https://github.com/stokaro/kc/blob/main/docs/adr/0431-tui-module.md)
 plans it: the panels and the list widget, the two-panel screen, the stack of
 open dialogs with mc's Esc handling, the function key bar and key prefixes,
-the embedded shell behind `C-o`, a help viewer for Markdown pages, skins and
+the embedded shell behind `C-o`, a help viewer for Markdown pages and
 navigation. An example program, a two-panel file browser, comes last. Until
 then, [kc](https://github.com/stokaro/kc) is the program that shows how the
 packages fit together.

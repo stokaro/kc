@@ -18,6 +18,7 @@
 //   - pagedfile: block-wise reading of files too large for memory.
 //   - overlay: one block of terminal text drawn over another.
 //   - styles: the colors and styles of the mc look.
+//   - skin: panel palettes from YAML skin files, and label color rules.
 //   - kittygfx: images through the Unicode placeholders of the Kitty
 //     graphics protocol.
 //   - panel/reload: loading and refreshing panel content in the background.

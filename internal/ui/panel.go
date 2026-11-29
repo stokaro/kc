@@ -20,8 +20,8 @@ import (
 	describewidget "github.com/stokaro/kc/internal/ui/panelcontent/describe"
 	listwidget "github.com/stokaro/kc/internal/ui/panelcontent/list"
 	manifestwidget "github.com/stokaro/kc/internal/ui/panelcontent/manifest"
-	"github.com/stokaro/kc/internal/ui/skin"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/skin"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
@@ -31,7 +31,7 @@ type Panel struct {
 	// bottom border; scopeHits are the clickable columns of the last render.
 	scope                panelScopeLabel
 	scopeHits            scopeHits
-	contextColors        skin.ContextColors
+	contextColors        skin.Rules
 	search               quickSearch
 	title                string
 	frameWidth           int
@@ -122,7 +122,7 @@ func NewPanel(title string, cfg ...*appconfig.Config) *Panel {
 
 // SetContextColors sets the rules that tint the frame for the panel's
 // context.
-func (p *Panel) SetContextColors(cc skin.ContextColors) {
+func (p *Panel) SetContextColors(cc skin.Rules) {
 	p.contextColors = cc
 	p.invalidateRenderCache()
 }

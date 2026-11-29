@@ -12,6 +12,18 @@ version's heading.
 
 ## Unreleased
 
+### Added
+
+- `skin`, formerly part of kc: skin files that set the panel palette
+  (`Parse`, `File`, `ParseColor`), the built-in skins `mc` and `dark`
+  (`Builtins`), and `Load`, which takes a skin from the program's skin
+  directory before a built-in one. Skins are decoded with
+  `go.yaml.in/yaml/v3`: unknown keys are refused, keys are lower case, and
+  every unknown key is reported with its line.
+- `skin.Rules`: label color rules, a glob or a regular expression to a
+  color, with the first match winning. kc colors a panel frame by the
+  kubeconfig context name with them.
+
 ## v0.1.0 - 2026-11-29
 
 The first version: the packages of kc that were already free of kc and
