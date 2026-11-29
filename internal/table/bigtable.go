@@ -983,7 +983,9 @@ func (m *BigTable) dropForFill(w []int) {
 //     so one long name cannot take most of the line;
 //  2. Fill columns narrow, down to their floor (fillFloor);
 //  3. the columns with a MinWidth narrow, the widest first, down to it;
-//     a column that stops at its share (StopAtShare) stays at capWidth.
+//     a column that stops at its share (StopAtShare) stays at capWidth;
+//  4. the Yield columns narrow, the widest first, down to their MinWidth,
+//     until the last Whole column ends inside the viewport.
 //
 // A line that is still too wide pans.
 func (m *BigTable) shrinkToViewport(w []int) {
@@ -993,7 +995,7 @@ func (m *BigTable) shrinkToViewport(w []int) {
 	}
 	capWidth := m.w * 2 / 5
 	excess = m.shrinkWidest(w, excess, func(i int) int {
-		if m.cols[i].Fill || m.cols[i].MinWidth <= 0 {
+		if m.cols[i].Fill || m.cols[i].MinWidth <= 0 || m.cols[i].Yield {
 			return w[i]
 		}
 		return max(capWidth, m.cols[i].MinWidth)
@@ -1007,12 +1009,38 @@ func (m *BigTable) shrinkToViewport(w []int) {
 	m.shrinkWidest(w, excess, func(i int) int {
 		c := m.cols[i]
 		switch {
-		case c.Fill || c.MinWidth <= 0:
+		case c.Fill || c.MinWidth <= 0 || c.Yield:
 			return w[i]
 		case c.StopAtShare:
 			return min(w[i], max(capWidth, c.MinWidth))
 		}
 		return c.MinWidth
+	})
+	m.yieldForWhole(w)
+}
+
+// yieldForWhole narrows the Yield columns before the last Whole column,
+// the widest first, down to their MinWidth, until that column ends inside
+// the viewport. The columns after it pan as before.
+func (m *BigTable) yieldForWhole(w []int) {
+	whole := -1
+	for i, c := range m.cols {
+		if c.Whole && i < len(w) && w[i] > 0 {
+			whole = i
+		}
+	}
+	if whole < 0 {
+		return
+	}
+	excess := scrollPlanWidth(w[:whole+1]) - m.w
+	if excess <= 0 {
+		return
+	}
+	m.shrinkWidest(w, excess, func(i int) int {
+		if c := m.cols[i]; i < whole && c.Yield && c.MinWidth > 0 {
+			return min(w[i], c.MinWidth)
+		}
+		return w[i]
 	})
 }
 

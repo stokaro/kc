@@ -202,7 +202,7 @@ func (o *ObjectsFolder) rowsFromRowListWithObjects(rl *tablecache.RowList, colum
 		keys = append(keys, appconfig.ObjectsOrderKey(c.Title))
 	}
 	if namespaced {
-		cols = withNamespaceColumn(cols, table.Column{Title: "Namespace"})
+		cols = withNamespaceColumns(cols)
 		keys = withNamespaceColumn(keys, sortKeyNamespace)
 	}
 	o.SetColumns(cols)
@@ -631,15 +631,37 @@ const objectNameMinWidth = 12
 // The Name column gives up width too, down to two fifths of the panel, so
 // at 80x24 a pod's Ready and Status stay whole beside it; in a wide panel
 // it keeps its text and the line pans. It is cut in the middle, where
-// generated names such as pod names differ.
+// generated names such as pod names differ. The Status column is the one
+// the Namespace column of a list over all namespaces makes room for.
 func serverTableColumn(c metav1.TableColumnDefinition) table.Column {
 	switch {
 	case strings.EqualFold(c.Name, "Message"):
 		return table.Column{Title: c.Name, Fill: true, MinWidth: reasonMinWidth}
 	case strings.EqualFold(c.Name, "Name"):
 		return table.Column{Title: c.Name, MinWidth: objectNameMinWidth, CutMiddle: true, StopAtShare: true}
+	case strings.EqualFold(c.Name, "Status"):
+		return table.Column{Title: c.Name, Whole: true}
 	}
 	return table.Column{Title: c.Name}
+}
+
+// namespaceMinWidth is the narrowest the Namespace column of a list over
+// all namespaces gets: at 80x24 a status of up to nine characters
+// (Completed, OOMKilled) is whole beside it and a 15-cell name.
+const namespaceMinWidth = 6
+
+// withNamespaceColumns puts the Namespace column of a list over all
+// namespaces after the first column. In a narrow panel it gives up width
+// until the Status column is whole, or in a list without one the column
+// after it, down to namespaceMinWidth and cut at the end: a namespace is
+// named by people and its start tells it apart (kube-sy…, local-p…). Where
+// those columns fit, as in a wide panel, it keeps its width.
+func withNamespaceColumns(cols []table.Column) []table.Column {
+	cols = withNamespaceColumn(cols, table.Column{Title: "Namespace", MinWidth: namespaceMinWidth, Yield: true})
+	if len(cols) > 2 && !slices.ContainsFunc(cols[2:], func(c table.Column) bool { return c.Whole }) {
+		cols[2].Whole = true
+	}
+	return cols
 }
 
 func visibleColumns(cols []metav1.TableColumnDefinition, mode string) []int {
