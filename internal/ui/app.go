@@ -51,6 +51,7 @@ import (
 	"github.com/stokaro/kc/pkg/appconfig"
 	describe "github.com/stokaro/kc/pkg/describe"
 	"github.com/stokaro/kc/pkg/kubeconfig"
+	tuiapp "github.com/stokaro/kc/tui/app"
 	tuihelp "github.com/stokaro/kc/tui/help"
 	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/menubar"
@@ -443,7 +444,7 @@ func NewApp() *App {
 func (a *App) Init() tea.Cmd {
 	cfg := a.cfg
 	a.modalManager.SetEscTimeout(cfg.Input.EscTimeout.Duration)
-	leftPercent, rightPercent := normalizePanelWidthPercents(cfg.Panel.Width.LeftPercent, cfg.Panel.Width.RightPercent)
+	leftPercent, rightPercent := tuiapp.NormalizePercents(cfg.Panel.Width.LeftPercent, cfg.Panel.Width.RightPercent)
 	a.leftPanelWidthPercent = leftPercent
 	a.rightPanelWidthPercent = rightPercent
 	var lookErr tea.Cmd
@@ -815,9 +816,21 @@ const panelHeaderOffset = 1
 
 // panelsHeight returns the height of the panel area.
 func (a *App) panelsHeight() int {
-	// A toast replaces the function key bar; it takes no row of its own.
-	reserved := 1 + a.menuBarRows() + a.configErrorRows() + a.inlineTerminalHeight() + a.commandLineHeight()
-	return max(a.height-reserved, 0)
+	return a.layout().PanelsHeight()
+}
+
+// layout is the arrangement of the screen: the visible menu bar, the
+// configuration error bar and the command line under the panels, and the
+// shell line. A toast replaces the function key bar; it takes no row of
+// its own.
+func (a *App) layout() tuiapp.Layout {
+	return tuiapp.Layout{
+		Width:   a.width,
+		Height:  a.height,
+		MenuBar: a.menuBarRows() > 0,
+		Extra:   a.configErrorRows() + a.commandLineHeight(),
+		Shell:   a.inlineTerminalHeight(),
+	}
 }
 
 // panelWidths returns the widths of the left and right panels.
@@ -833,40 +846,18 @@ func (a *App) panelWidthPercentFor(panelIdx int) int {
 }
 
 func (a *App) panelWidthsFor(total int) (leftWidth, rightWidth int) {
-	if total <= 0 {
-		return 0, 0
-	}
-	leftPercent, rightPercent := normalizePanelWidthPercents(a.leftPanelWidthPercent, a.rightPanelWidthPercent)
-	if leftPercent >= 100 {
-		return total, 0
-	}
-	if rightPercent >= 100 {
-		return 0, total
-	}
-	left := 0
-	if leftPercent > 0 {
-		left = (total*leftPercent + 50) / 100
-		if left <= 0 {
-			left = 1
-		}
-		if left >= total {
-			left = total - 1
-		}
-	}
-	// left is now in [0, total-1], so the right panel keeps at least one
-	// column.
-	return left, total - left
+	return tuiapp.Split(total, a.leftPanelWidthPercent, a.rightPanelWidthPercent)
 }
 
 func (a *App) setPanelWidthPercent(panelIdx, percent int) []tea.Cmd {
 	percent = clampPercent(percent)
 	switch panelIdx {
 	case 1:
-		left, right := normalizePanelWidthPercents(100-percent, percent)
+		left, right := tuiapp.NormalizePercents(100-percent, percent)
 		a.leftPanelWidthPercent = left
 		a.rightPanelWidthPercent = right
 	default:
-		left, right := normalizePanelWidthPercents(percent, 100-percent)
+		left, right := tuiapp.NormalizePercents(percent, 100-percent)
 		a.leftPanelWidthPercent = left
 		a.rightPanelWidthPercent = right
 	}
@@ -945,29 +936,6 @@ func (a *App) cyclePanelWidth(panelIdx int) []tea.Cmd {
 		return nil
 	}
 	return a.setPanelWidthPercent(panelIdx, next)
-}
-
-func normalizePanelWidthPercents(left, right int) (leftPercent, rightPercent int) {
-	left = clampPercent(left)
-	right = clampPercent(right)
-	switch {
-	case left == 0 && right == 0:
-		left, right = 50, 50
-	case left == 0:
-		left = clampPercent(100 - right)
-		right = clampPercent(right)
-	default:
-		if left >= 100 {
-			left, right = 100, 0
-		} else {
-			right = clampPercent(100 - left)
-		}
-	}
-	if right >= 100 {
-		left = 0
-		right = 100
-	}
-	return left, right
 }
 
 func clampPercent(v int) int {

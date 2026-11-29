@@ -14,6 +14,7 @@ import (
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuiapp "github.com/stokaro/kc/tui/app"
 	"github.com/stokaro/kc/tui/dialog"
 )
 
@@ -35,9 +36,12 @@ const (
 )
 
 // configFileMessage marks the messages of the configuration file dialog.
-// They pass any dialog: the file is checked after the editor exits, and
-// another dialog may be open by then.
-type configFileMessage interface{ configFileMessage() }
+// They pass any dialog (background.go): the file is checked after the
+// editor exits, and another dialog may be open by then.
+type configFileMessage interface {
+	configFileMessage()
+	tuiapp.Background
+}
 
 // configEditReadyMsg reports that the directory of the file exists, so the
 // editor can save a file that did not exist.

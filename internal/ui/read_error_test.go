@@ -14,6 +14,7 @@ import (
 
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/portforward"
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 func TestReadErrorText(t *testing.T) {
@@ -74,11 +75,11 @@ func TestReportReadErrorNeverBlocks(t *testing.T) {
 
 func TestWaitLoopMessagesPassModals(t *testing.T) {
 	for _, msg := range []tea.Msg{readErrorMsg{}, FolderDirtyMsg{}, DiscoveryRefreshedMsg{}} {
-		if !passesModal(msg) {
+		if !tuiapp.IsBackground(msg) {
 			t.Errorf("%T must reach the app with a modal open, or its wait loop stops", msg)
 		}
 	}
-	if passesModal(tea.KeyPressMsg{Code: 'a'}) {
+	if tuiapp.IsBackground(tea.KeyPressMsg{Code: 'a'}) {
 		t.Errorf("keys belong to the modal")
 	}
 }

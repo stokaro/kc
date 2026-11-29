@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/models"
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 type fakeAction struct {
@@ -56,7 +57,7 @@ func TestConfirmRunsActionOnlyWhenApproved(t *testing.T) {
 	action := &fakeAction{SimpleItem: models.NewSimpleItem("a", []string{"a"}, nil, models.WhiteStyle())}
 	app := &App{ctx: t.Context(), width: 100, height: 30, modalManager: NewModalManager(nil),
 		leftPanel: NewPanel("l"), rightPanel: NewPanel("r"), leftPanelWidthPercent: 50, rightPanelWidthPercent: 50}
-	if !passesModal(confirmResultMsg{}) {
+	if !tuiapp.IsBackground(confirmResultMsg{}) {
 		t.Fatalf("the dialog's answer must reach the app")
 	}
 	app.showConfirm(nil, action)

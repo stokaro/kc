@@ -97,6 +97,13 @@ type shellExitedMsg struct {
 // over.
 type shellRestartMsg struct{ gen int }
 
+// Background makes the lifecycle messages reach the terminal whatever
+// covers the screen (app.Background): a shell that ended is replaced
+// while a dialog is open.
+func (shellExitedMsg) Background()  {}
+func (shellRestartMsg) Background() {}
+func (shellJobMsg) Background()     {}
+
 // shellLife is the lifecycle of the embedded shell. The update loop owns
 // it.
 type shellLife struct {

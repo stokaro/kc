@@ -10,6 +10,7 @@ import (
 	"github.com/stokaro/kc/internal/access"
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/nodeaction"
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 // nodeActionKey opens the node actions (cordon, uncordon, drain) for the
@@ -29,9 +30,13 @@ type nodeTarget struct {
 	panelIdx int
 }
 
-// nodeActionMsg marks the messages of the node action flow. They pass the
-// modal filter, since the drain reports progress while its dialog is open.
-type nodeActionMsg interface{ nodeActionMsg() }
+// nodeActionMsg marks the messages of the node action flow. They pass an
+// open dialog (background.go), since the drain reports progress while its
+// dialog is open.
+type nodeActionMsg interface {
+	nodeActionMsg()
+	tuiapp.Background
+}
 
 type (
 	nodeMenuChosenMsg struct {

@@ -14,6 +14,10 @@ type CopyRequestMsg struct {
 	What string
 }
 
+// Background makes the request reach the program, which owns the
+// clipboard, from the viewer in a dialog (app.Background).
+func (CopyRequestMsg) Background() {}
+
 // textPos is a position in the content: a raw line and a display column.
 type textPos struct {
 	line int

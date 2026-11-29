@@ -9,27 +9,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func TestNormalizePanelWidthPercents(t *testing.T) {
-	cases := []struct {
-		left, right                 int
-		expectedLeft, expectedRight int
-	}{
-		{0, 0, 50, 50},
-		{75, 0, 75, 25},
-		{0, 80, 20, 80},
-		{120, 10, 100, 0},
-		{25, 90, 25, 75},
-		{33, 0, 33, 67},
-	}
-
-	for _, tc := range cases {
-		l, r := normalizePanelWidthPercents(tc.left, tc.right)
-		if l != tc.expectedLeft || r != tc.expectedRight {
-			t.Fatalf("normalizePanelWidthPercents(%d,%d) = (%d,%d), want (%d,%d)", tc.left, tc.right, l, r, tc.expectedLeft, tc.expectedRight)
-		}
-	}
-}
-
 func TestPanelWidthsForDistributions(t *testing.T) {
 	app := NewApp()
 	app.leftPanelWidthPercent = 50

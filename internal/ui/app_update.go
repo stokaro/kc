@@ -15,6 +15,7 @@ import (
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	"github.com/stokaro/kc/internal/workloadaction"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuiapp "github.com/stokaro/kc/tui/app"
 	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/kittygfx"
 	tuitoast "github.com/stokaro/kc/tui/toast"
@@ -266,10 +267,12 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		}
 	}
 
-	// Handle modals first
+	// Handle modals first. Background messages (background.go) skip them:
+	// dialog results, so they can close their dialog, and the messages of
+	// background wait loops, which would stop if a dialog swallowed one.
 	if a.modalManager.IsVisible() && !pastModal {
 		switch {
-		case passesModal(msg):
+		case tuiapp.IsBackground(msg):
 			// Fall through to the main switch.
 		default:
 			// Intercept modal-scoped commits while the dialog is open.
@@ -1169,83 +1172,4 @@ func (a *App) handleCommandWatchTick(msg commandWatchTickMsg) (tea.Model, tea.Cm
 	restart := panel.RestartCommand(ctx)
 	next := a.scheduleCommandWatch(msg.PanelIdx)
 	return a, tea.Batch(restart, next)
-}
-
-// passesModal reports whether msg skips an open modal and goes to the main
-// switch. Modal results do, so they can close their dialog. So do messages
-// from background wait loops: their handler re-arms the wait, and if the
-// modal swallowed one, the loop would stop for the rest of the session
-// (no more read errors, panel refreshes or discovery updates).
-func passesModal(msg tea.Msg) bool {
-	switch msg.(type) {
-	case PanelModeSelectedMsg, DeleteConfirmMsg, NamespaceCreateResultMsg, CopyToLocalResultMsg, RowFilterResultMsg, markGroupResultMsg, viewNameMsg:
-		return true
-	case deleteImpactMsg:
-		// The count of what goes with an object arrives while its delete
-		// dialog is open; the dialog decides whether it is stale.
-		return true
-	case viewer.CopyRequestMsg:
-		// The app owns the clipboard; the viewer only asks.
-		return true
-	case readErrorMsg, FolderDirtyMsg, DiscoveryRefreshedMsg:
-		return true
-	case contextSwitchedMsg:
-		// A switch finishes behind a dialog: the lease it carries must
-		// reach the panel or be released.
-		return true
-	case panelcontent.BackgroundMsg:
-		// Panel content keeps loading behind a dialog; a dropped result
-		// would leave the widget waiting for it.
-		return true
-	case tuikeys.EscTimeoutMsg:
-		// The panels' Esc prefix ends behind a dialog too, so it cannot
-		// take the first key after the dialog closes.
-		return true
-	case showToastMsg, toastTickMsg:
-		// Toasts must keep their hide timer running behind a dialog, or
-		// one shown before the dialog opened never goes away.
-		return true
-	case confirmResultMsg:
-		// The confirmation dialog answers itself.
-		return true
-	case nodeActionMsg:
-		// Node action dialogs answer themselves, and a drain reports
-		// progress while its dialog is open.
-		return true
-	case workloadMessage:
-		// The workload dialogs answer themselves.
-		return true
-	case transferChoiceMsg, transferCancelMsg, transferCloseMsg, transferTickMsg, transferDoneMsg:
-		// The copy dialog drives itself; a swallowed tick would freeze its
-		// progress and a swallowed result would leave it open for good.
-		return true
-	case accessResultMsg:
-		// Function keys and an open access view redraw from the cache.
-		return true
-	case setCompareMsg:
-		// A comparison started from the context picker finishes after
-		// the picker closed; another dialog may be open by then.
-		return true
-	case compareResultMsg:
-		// The result names its viewer; it must not be lost when another
-		// dialog (viewer options) is on top while the manifests load.
-		return true
-	case portForwardPlanMsg, portForwardInputMsg, portForwardStartedMsg:
-		// The dialog answers itself; a forward that finished starting
-		// reports even when another dialog opened meanwhile.
-		return true
-	case configSavedMsg:
-		// C-s keeps the options dialog open; its result must still show.
-		return true
-	case configFileMessage:
-		// The editor and the check after it run after the configuration
-		// file dialog closed; another dialog may be open by then.
-		return true
-	case tuitoast.BusyShowMsg, tuitoast.BusyTickMsg, busyDoneMsg:
-		// The spinner and the result of withBusy work belong to the app.
-		// A dialog that kept or opened over the work swallowed them: the
-		// spinner stopped and the result never arrived.
-		return true
-	}
-	return false
 }
