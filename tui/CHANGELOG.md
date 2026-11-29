@@ -12,6 +12,13 @@ version's heading.
 
 ## Unreleased
 
+## v0.3.0 - 2026-11-29
+
+The rest of kc's mc interface: the function keys, the dialog stack and the
+standard dialogs, the toast line, the embedded shell, the panel with its
+list widget and the two-panel screen, and an example program that uses
+nothing from kc. Nothing breaks callers of v0.2.0.
+
 ### Added
 
 - `keys`, formerly part of kc: the function key bar (`Bar`, `Slot`, with

@@ -7,11 +7,10 @@
 // at a time: the table, the panel and its list widget, the dialog widgets
 // and the dialog stack, the menu bar, the function key bar, the toast
 // line, the viewer, the embedded shell, the two-panel screen and the parts
-// they build on. The module imports nothing from kc,
-// Kubernetes or controller-runtime, and a test in this package fails when
-// it does.
+// they build on. The module imports nothing from kc, Kubernetes or
+// controller-runtime, and a test in this package fails when it does.
 //
-// The packages so far:
+// The packages:
 //
 //   - table: a table over a long list that reads only the rows on screen.
 //   - dialog: the widgets and the key handling of mc's dialogs, and the
