@@ -6,6 +6,8 @@ kc is developed independently from its original [sttts/kc](https://github.com/st
 
 Use the Go version declared in `go.mod`. Python 3.9 or later is needed only for agent-file checks and the changed-package selector. Lint tools are pinned in the module's `tool` block and run through `go tool`; do not substitute a globally installed linter.
 
+The repository holds two Go modules: kc at the root and the nested `github.com/stokaro/kc/tui` in `tui/` ([ADR 0431](docs/adr/0431-tui-module.md)). The committed `go.work` joins them, so builds and tests use tui from the same commit. `./...` at the root stops at `tui/go.mod`; the make targets name both modules. Run `go get` and `go mod tidy` with `GOWORK=off`, and see [tui/AGENTS.md](tui/AGENTS.md) before changing tui.
+
 Read [AGENTS.md](AGENTS.md) for repository invariants. The four skills in `.agents/skills` load by task; `.claude/skills` links to the same directory, and `CLAUDE.md` imports the shared instructions. No global plugin installation or Superpowers hook is required. Without Git symlink support, read the canonical paths from `AGENTS.md`.
 
 ## Select checks by the change
@@ -19,11 +21,14 @@ Read [AGENTS.md](AGENTS.md) for repository invariants. The four skills in `.agen
 | `make test-tui` | UI state/render tests, the table and headless-driver unit tests |
 | `make test-headless` | Real kc/terminal-driver startup, resize, help and clean exit against isolated envtest; startup against a server that never answers |
 | `make test-fuzz` | Log formatter fuzz target, bounded by `FUZZ_TIME` (default `10s`) |
-| `make lint` | Pinned golangci-lint and nolintguard over the whole tree; zero issues |
-| `make lint-fix` | Apply available fixes, then check the whole tree |
-| `make build` | Compile all packages |
+| `make lint` | Pinned golangci-lint and nolintguard over both modules; zero issues |
+| `make lint-fix` | Apply available fixes, then check both modules |
+| `make build` | Compile all packages of both modules |
+| `make check-tui` | The tui module alone with `GOWORK=off`: `go mod tidy -diff`, build, vet and tests, including the import boundary test |
+| `make check-drift` | kc built with its `go.mod` alone, against the tui version it requires; may fail between a tui change and the next tui tag |
+| `make release-check` | What a kc release needs: tidy, build and unit tests of kc with `GOWORK=off` (see [docs/RELEASING.md](docs/RELEASING.md)) |
 
-`make test` aliases `test-integration`; missing envtest assets fail instead of silently skipping integration coverage. `test-unit`, `test-integration`, `test-tui` and `test-race` accept `PACKAGES`, `GO_TEST_FLAGS` and `TEST_TIMEOUT` (default `5m` per package):
+`make check-modules` runs `check-tui` and `check-drift`. `make test` aliases `test-integration`; missing envtest assets fail instead of silently skipping integration coverage. `test-unit`, `test-integration`, `test-tui` and `test-race` accept `PACKAGES`, `GO_TEST_FLAGS` and `TEST_TIMEOUT` (default `5m` per package):
 
 ```sh
 make test-unit PACKAGES='./internal/ui/panelcontent/reload' GO_TEST_FLAGS='-run TestOneLoadInFlightAndStaleResultDropped'

@@ -2,7 +2,7 @@
 
 This document is for maintainers. kc uses [GoReleaser](https://goreleaser.com) to build archives for Linux and macOS (amd64 and arm64), publish GitHub Releases to [`stokaro/kc`](https://github.com/stokaro/kc/releases), and update the Homebrew cask in the tap [`stokaro/homebrew-kc`](https://github.com/stokaro/homebrew-kc). Users install it with `brew install --cask stokaro/kc/kc`. The decisions behind this setup are in [`docs/adr/0119-release-pipeline.md`](adr/0119-release-pipeline.md).
 
-The configuration is `.goreleaser.yaml`; the workflow is `.github/workflows/release.yml`.
+The configuration is `.goreleaser.yaml`; the workflow is `.github/workflows/release.yml`. The nested module `github.com/stokaro/kc/tui` has its own versions and workflow; see [The tui module](#the-tui-module).
 
 ## One-time setup
 
@@ -37,7 +37,7 @@ The first release of this fork is `v1.0.0` (November 2026); the repository has n
 
 ## Cutting a release
 
-1. Make sure `main` is green. A pull request that touched the release files has run the `goreleaser check and snapshot` job of the release workflow.
+1. Make sure `main` is green and builds with kc's `go.mod` alone: `make release-check` passes, and the "kc against its required tui" job of the module checks shows no warning. Otherwise cut a tui version and merge the bump of kc's requirement first (see [The tui module](#the-tui-module)). A pull request that touched the release files has run the `goreleaser check and snapshot` job of the release workflow.
 2. Tag the commit on `main` and push the tag:
 
    ```bash
@@ -46,7 +46,9 @@ The first release of this fork is `v1.0.0` (November 2026); the repository has n
    git push origin v1.1.0
    ```
 
-3. The tag starts the `release` job of `.github/workflows/release.yml`. It mints the tap token from the GitHub App (or takes the fallback secret) and stops when there is none, builds and archives the binaries, writes `kc_checksums.txt` and signs it with cosign (`kc_checksums.txt.sigstore.json`), notarizes the macOS binaries when the Apple secrets exist, publishes the GitHub Release, and pushes the cask to the tap.
+   kc tags are `vX.Y.Z`. A tui version is never a `v*` tag.
+
+3. The tag starts the `release` job of `.github/workflows/release.yml`. It mints the tap token from the GitHub App (or takes the fallback secret) and stops when there is none, runs `make release-check`, builds and archives the binaries with `GOWORK=off`, writes `kc_checksums.txt` and signs it with cosign (`kc_checksums.txt.sigstore.json`), notarizes the macOS binaries when the Apple secrets exist, publishes the GitHub Release, and pushes the cask to the tap.
 4. Check the result on a machine without a kubeconfig:
 
    ```bash
@@ -70,13 +72,14 @@ If the job fails after the GitHub Release was created, fix the cause and re-run 
 
 ## Checking the configuration without publishing
 
-The release workflow runs on every pull request that changes `.goreleaser.yaml`, the workflow itself, `cmd/kc`, `go.mod`, `go.sum`, `LICENSE` or `README.md`. It runs `goreleaser check` (which also fails on deprecated settings), builds a snapshot of all four archives without signing or publishing, runs the extracted linux/amd64 binary with `--version` and `version --client` with an empty home directory and no kubeconfig, and checks that the generated cask points to `stokaro/kc`.
+The release workflow runs on every pull request that changes `.goreleaser.yaml`, the workflow itself, `cmd/kc`, `go.mod`, `go.sum`, `Makefile`, `LICENSE` or `README.md`. It runs `make release-check` (with `GOWORK=off`: `go mod tidy -diff`, the build and the unit tests of kc alone), `goreleaser check` (which also fails on deprecated settings), builds a snapshot of all four archives without signing or publishing, runs the extracted linux/amd64 binary with `--version` and `version --client` with an empty home directory and no kubeconfig, and checks that the generated cask points to `stokaro/kc`. After each build GoReleaser runs `make check-buildinfo` on the binary, which fails when `go version -m` shows a dependency without a version (built in the workspace) or a replaced one.
 
 To do the same locally:
 
 ```bash
+make release-check
 goreleaser check
-goreleaser release --snapshot --clean --skip=publish,sign
+GOWORK=off goreleaser release --snapshot --clean --skip=publish,sign
 mkdir -p /tmp/kc-smoke/home
 tar -xzf dist/kc_*_darwin_arm64.tar.gz -C /tmp/kc-smoke kc   # pick your platform
 env -i HOME=/tmp/kc-smoke/home KUBECONFIG=/tmp/kc-smoke/home/missing PATH=/usr/bin:/bin /tmp/kc-smoke/kc --version
@@ -84,6 +87,70 @@ cat dist/homebrew/Casks/kc.rb
 ```
 
 A snapshot never touches GitHub or the tap. Its version is `0.0.0-SNAPSHOT-<commit>`. Without `goreleaser` installed, use `go run github.com/goreleaser/goreleaser/v2@latest` instead.
+
+## The tui module
+
+The repository holds a second Go module, `github.com/stokaro/kc/tui`, in `tui/` ([ADR 0431](adr/0431-tui-module.md)). It has its own versions, its own changelog (`tui/CHANGELOG.md`) and its own GitHub Releases, named "tui vX.Y.Z" and never marked as the latest release.
+
+Its versions are tags of the form `tui/vX.Y.Z`, cut when tui is ready and not tied to kc releases. Never give tui a `v*` tag: that starts a kc release. The `v*` filter of the release workflow does not match `tui/v*`, and the release job names the kc tags GoReleaser compares (`GORELEASER_CURRENT_TAG`, `GORELEASER_PREVIOUS_TAG`), so a tui tag never becomes a kc version or the base of kc's release notes.
+
+### How kc depends on tui
+
+The committed `go.work` (`use . ./tui`) makes local builds and the CI jobs use tui from the same commit as kc. kc's `go.mod` requires a tagged tui version, as it would require an outside module, and never has a `replace`. A kc release builds with `GOWORK=off`, so it uses that tagged version, as `go install github.com/stokaro/kc/cmd/kc@<tag>` does.
+
+A change to both modules lands in one pull request. Until the next tui tag, kc's `go.mod` may name a tui version without that change. The "kc against its required tui" job then warns, `go install github.com/stokaro/kc/cmd/kc@main` may fail, and `GOWORK=off go mod tidy` fails while kc imports a tui package that the required tag lacks. Tag tui soon after such a change, and at the latest before the next kc release.
+
+- Never require a tui version that is not tagged: `go mod download` in the CI jobs would fail.
+- Run `go get` and `go mod tidy` for kc with `GOWORK=off`. Do not run `go work sync`.
+- Commit `go.work.sum` when the go command writes one.
+- The "tui alone" job (`make check-tui`) checks tui with `GOWORK=off`, with only its own `go.mod` and minimum versions, as other programs get it. It must pass on every pull request.
+
+### Cutting a tui version
+
+1. Each change on `main` added a line under "Unreleased" in `tui/CHANGELOG.md`. Pick the version by the policy below, and move those lines under `## vX.Y.Z` in a pull request, leaving "Unreleased" empty.
+2. When it is merged and CI on `main` has passed, start the "Tag tui" workflow (`.github/workflows/tui-release.yml`) on `main`, from the Actions tab or with:
+
+   ```bash
+   gh workflow run tui-release.yml --repo stokaro/kc --ref main -f version=v0.2.0
+   ```
+
+   Before it creates anything, the workflow checks that:
+
+   - the version has the form `v0.MINOR.PATCH`, is above the latest `tui/v*` tag, and that tag's commit is an ancestor of this one;
+   - the commit is on `main` and every CI check run on it passed;
+   - `tui/CHANGELOG.md` has notes under `## vX.Y.Z` and none under "Unreleased";
+   - `make check-tui` passes, the import boundary test included;
+   - `gorelease` (pinned in the go.mod tool block) finds no incompatible API change when the version only raises the patch number.
+
+   It then pushes the annotated tag `tui/vX.Y.Z`, creates the GitHub Release "tui vX.Y.Z" with the changelog section as notes, and asks proxy.golang.org for the version.
+3. Bump kc's requirement in a pull request. Renovate opens it without waiting for its weekly schedule; by hand:
+
+   ```bash
+   GOWORK=off go get github.com/stokaro/kc/tui@v0.2.0
+   GOWORK=off go mod tidy
+   make release-check
+   ```
+
+The module proxy and the checksum database keep a version the first time anyone fetches it. A wrong tui version cannot be fixed: release the next one, and never move or reuse a tui tag.
+
+Without the workflow, run the same checks by hand on the `main` commit, then tag it:
+
+```bash
+git fetch origin && git switch --detach origin/main
+make tui-release-check VERSION=v0.2.0
+git tag -a tui/v0.2.0 -m "tui v0.2.0"
+git push origin tui/v0.2.0
+python3 scripts/tui-release.py notes v0.2.0 > notes.md
+gh release create tui/v0.2.0 --repo stokaro/kc --verify-tag --latest=false --title "tui v0.2.0" --notes-file notes.md
+```
+
+### Compatibility before tui/v1
+
+- There is no promise beyond the version number. A change that breaks callers raises the minor version (v0.4.x to v0.5.0); additions and fixes raise the patch version. `tui/CHANGELOG.md` lists breaking changes first, under "Breaking", with what a caller has to change.
+- kc is the reference consumer: a breaking change lands in the same pull request as kc's adaptation.
+- A deprecation period is welcome but not required.
+- tui's `go` directive and minimum dependency versions are never above kc's.
+- v1 comes when the migration of ADR 0431 and the example program are done, every public package has documentation and runnable examples, and two minor versions in a row needed no breaking change. The "Tag tui" workflow refuses v1 until a decision changes that. After v1 a breaking change needs a new major module path (`github.com/stokaro/kc/tui/v2`, tags `tui/v2.x.y`).
 
 ## Apple signing and notarization
 

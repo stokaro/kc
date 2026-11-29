@@ -1,0 +1,61 @@
+name: Module checks
+
+# The repository holds two Go modules: kc and the nested
+# github.com/stokaro/kc/tui. The other workflows build and test both through
+# the committed go.work. These jobs check each module the way it is consumed:
+# tui as a program outside this repository gets it, and kc with the tagged tui
+# version its go.mod requires. See docs/adr/0431-tui-module.md.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modules-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  tui:
+    name: tui alone
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tui/go.mod
+          cache-dependency-path: '**/go*.sum'
+
+      # go mod tidy -diff, build, vet and the tests, including the import
+      # boundary test, with GOWORK=off: only tui's go.mod and its minimum
+      # versions count.
+      - name: Check the tui module without the workspace
+        run: make check-tui
+
+  drift:
+    name: kc against its required tui
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: '**/go*.sum'
+
+      # Between a tui change and the next tui tag, kc may not build with its
+      # go.mod alone. That is allowed, so this job only warns; the release
+      # workflow refuses to release such a commit (docs/RELEASING.md).
+      - name: Build kc with its go.mod alone
+        run: |
+          set -u
+          if make check-drift; then
+            exit 0
+          fi
+          required="$(GOWORK=off go list -m -f '{{.Version}}' github.com/stokaro/kc/tui 2>/dev/null || true)"
+          echo "::warning title=kc needs a newer tui tag::kc does not build with its go.mod alone (required tui version: ${required:-none}). Tag tui and bump kc's requirement before the next kc release; see docs/RELEASING.md."

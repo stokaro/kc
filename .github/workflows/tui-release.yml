@@ -1,0 +1,90 @@
+name: Tag tui
+
+# Cuts a version of the nested module github.com/stokaro/kc/tui: the tag
+# tui/vX.Y.Z and a GitHub Release with the notes from tui/CHANGELOG.md. The
+# module proxy and the checksum database keep a version the first time anyone
+# fetches it, so every check runs before the tag exists. Start it from the
+# Actions tab on main. See docs/RELEASING.md and docs/adr/0431-tui-module.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version without the tui/ prefix, for example v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tui-release
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    # The ci check below leaves out the runs of this job by this name.
+    name: tag tui
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      checks: read
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Start from main
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::start this workflow on main, not ${GITHUB_REF}"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: '**/go*.sum'
+
+      - name: Version, tag order, commit and changelog
+        run: python3 scripts/tui-release.py check "$VERSION"
+
+      - name: CI passed on the commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/tui-release.py ci "$GITHUB_SHA" --ignore "tag tui"
+
+      - name: The module alone
+        run: make check-tui
+
+      - name: API changes against the previous tag
+        run: python3 scripts/tui-release.py api "$VERSION"
+
+      - name: Tag and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          tag="tui/${VERSION}"
+          python3 scripts/tui-release.py notes "$VERSION" > "$RUNNER_TEMP/notes.md"
+          git -c user.name='github-actions[bot]' \
+            -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            tag -a "$tag" -m "tui ${VERSION}" "$GITHUB_SHA"
+          git push origin "refs/tags/${tag}"
+          # Not the latest release: that stays kc's.
+          gh release create "$tag" --verify-tag --latest=false \
+            --title "tui ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md"
+
+      # The tag exists either way; this only makes the version visible to
+      # Renovate and other programs sooner.
+      - name: Ask the module proxy for the new version
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if GOWORK=off GOPROXY=https://proxy.golang.org go list -m "github.com/stokaro/kc/tui@${VERSION}"; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::warning::proxy.golang.org does not list github.com/stokaro/kc/tui@${VERSION} yet"

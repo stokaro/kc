@@ -11,10 +11,20 @@ builds:
     binary: kc
     goos: [linux, darwin]
     goarch: [amd64, arm64]
+    # GOWORK=off builds kc from its go.mod alone, with the tagged tui version
+    # it requires, as `go install github.com/stokaro/kc/cmd/kc@<tag>` does.
+    # The committed go.work is for development (docs/adr/0431-tui-module.md).
     env:
       - CGO_ENABLED=0
+      - GOWORK=off
     flags:
       - -trimpath
+    # Fails the build, before anything is published, when a dependency has no
+    # version or is replaced (see check-buildinfo in the Makefile).
+    hooks:
+      post:
+        - cmd: make --no-print-directory check-buildinfo BINARY={{ .Path }}
+          output: true
     mod_timestamp: '{{ .CommitTimestamp }}'
     # The variables live in package main, so these paths do not contain the
     # module path.

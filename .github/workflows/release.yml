@@ -4,6 +4,9 @@ name: Release
 # release depends on checks the GoReleaser configuration and builds a
 # snapshot, so a broken configuration shows up before the next tag.
 # See docs/RELEASING.md and docs/adr/0119-release-pipeline.md.
+#
+# The pattern v* does not match tui/v* tags: the nested tui module has its
+# own workflow (tui-release.yml) and kc releases only from v* tags.
 on:
   push:
     tags:
@@ -15,6 +18,7 @@ on:
       - "cmd/kc/**"
       - "go.mod"
       - "go.sum"
+      - "Makefile"
       - "LICENSE"
       - "README.md"
 
@@ -27,13 +31,17 @@ concurrency:
 
 env:
   GORELEASER_VERSION: v2.19.0
+  # A release builds kc from its go.mod alone, with the tagged tui version it
+  # requires, as `go install github.com/stokaro/kc/cmd/kc@<tag>` does. The
+  # committed go.work is for development (docs/adr/0431-tui-module.md).
+  GOWORK: "off"
 
 jobs:
   check:
     name: goreleaser check and snapshot
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,6 +50,12 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache-dependency-path: '**/go*.sum'
+
+      # Between a tui change and the next tui tag, main may not build with
+      # kc's go.mod alone. A release job would stop here; see docs/RELEASING.md.
+      - name: kc builds and tests with its go.mod alone
+        run: make release-check
 
       - name: Check the GoReleaser configuration
         uses: goreleaser/goreleaser-action@v7
@@ -143,8 +157,29 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+          cache-dependency-path: '**/go*.sum'
 
       - uses: sigstore/cosign-installer@v4.1.2
+
+      # Nothing is published yet. A failure means kc needs a newer tui tag or
+      # a tidy go.mod; see docs/RELEASING.md.
+      - name: kc builds and tests with its go.mod alone
+        run: make release-check
+
+      # tui/v* tags live in the same repository, and GoReleaser OSS cannot
+      # ignore a tag prefix. Name the kc tags it compares, so a tui tag on the
+      # same commit or in between does not become the version or the base of
+      # the release notes.
+      - name: Name the kc tags of this release
+        run: |
+          set -eu
+          echo "GORELEASER_CURRENT_TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+          if previous="$(git describe --tags --abbrev=0 --match 'v[0-9]*' "${GITHUB_REF_NAME}^" 2>/dev/null)"; then
+            echo "GORELEASER_PREVIOUS_TAG=${previous}" >> "$GITHUB_ENV"
+            echo "release notes since ${previous}"
+          else
+            echo "no earlier kc tag; release notes cover the whole history"
+          fi
 
       - name: Release
         uses: goreleaser/goreleaser-action@v7

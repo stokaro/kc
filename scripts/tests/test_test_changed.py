@@ -152,6 +152,40 @@ class SelectionTest(RepositoryTest):
                 with self.subTest(path=path):
                     self.assertEqual(selector.select_tests(self.root, [path]).packages, ("./...",))
 
+    def test_each_workspace_module_gets_a_pattern_when_selection_widens(self):
+        self.write("go.work", "go 1.23\n\nuse (\n\t.\n\t./tui // nested module\n)\n")
+        with mock.patch.object(selector, "load_packages", side_effect=AssertionError("Go not needed")):
+            for path in ("Makefile", "go.work", "tui/go.mod", "tui/go.sum"):
+                with self.subTest(path=path):
+                    plan = selector.select_tests(self.root, [path])
+                    self.assertEqual(plan.packages, ("./...", "./tui/..."))
+
+    def test_nested_module_package_selects_its_importers_in_the_root_module(self):
+        self.write("go.work", "go 1.23\n\nuse (\n\t.\n\t./tui\n)\n")
+        packages = [
+            {"ImportPath": "example.test/kc/tui/keys", "Dir": str(self.root / "tui/keys")},
+            self.package("a", Imports=["example.test/kc/tui/keys"]),
+            self.package("b"),
+        ]
+        with mock.patch.object(selector, "load_packages", return_value=packages) as load:
+            plan = selector.select_tests(self.root, ["tui/keys/keys.go"])
+        load.assert_called_once_with(self.root, ("./...", "./tui/..."))
+        self.assertEqual(plan.packages, ("./a", "./tui/keys"))
+
+    def test_go_work_use_directives_become_patterns(self):
+        cases = {
+            "go 1.23\nuse .\nuse ./tui\n": ("./...", "./tui/..."),
+            "use (\n\t\"./tui/\"\n\t../outside\n\t./tui\n)\nuse .\n": ("./...", "./tui/..."),
+            "use ./tui\n": ("./tui/...",),
+            "go 1.23\n": ("./...",),
+        }
+        for text, patterns in cases.items():
+            with self.subTest(text=text):
+                self.write("go.work", text)
+                self.assertEqual(selector.workspace_patterns(self.root), patterns)
+        (self.root / "go.work").unlink()
+        self.assertEqual(selector.workspace_patterns(self.root), ("./...",))
+
     def test_unknown_input_widens_instead_of_guessing_an_owner(self):
         for path in ("a/custom-config.yaml", "a/data.txt"):
             with self.subTest(path=path):

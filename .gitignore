@@ -27,9 +27,8 @@ __pycache__/
 # Dependency directories (remove the comment below to include it)
 # vendor/
 
-# Go workspace file
-go.work
-go.work.sum
+# go.work and go.work.sum are committed: they join kc and the nested tui
+# module (docs/adr/0431-tui-module.md).
 
 # env file
 .env

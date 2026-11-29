@@ -35,6 +35,12 @@
       "schedule": ["before 6am on the first day of the month"]
     },
     {
+      "description": "A tui tag is cut for kc: bump kc's requirement at once (docs/RELEASING.md).",
+      "matchManagers": ["gomod"],
+      "matchPackageNames": ["github.com/stokaro/kc/tui"],
+      "schedule": ["at any time"]
+    },
+    {
       "description": "bubbleterm is replaced by a fork pinned to its kc branch; update it by hand.",
       "matchManagers": ["gomod"],
       "matchPackageNames": [
