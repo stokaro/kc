@@ -12,6 +12,11 @@ version's heading.
 
 ## Unreleased
 
+## v0.1.0 - 2026-11-29
+
+The first version: the packages of kc that were already free of kc and
+Kubernetes.
+
 ### Added
 
 - The module, its package comment and a test that keeps kc, Kubernetes and
