@@ -78,9 +78,9 @@ jobs:
             --title "tui ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md"
 
       # The tag exists either way; this only makes the version visible to
-      # Renovate and other programs sooner. The proxy keeps a miss for up to
-      # 30 minutes, and a request one second after the push missed the tag
-      # for tui/v0.1.0, so the first request waits a minute.
+      # Renovate and other programs sooner. The proxy keeps its view of the
+      # repository for up to 30 minutes, so nothing before the tag may ask it
+      # about tui: the API step lists tui's versions from Git for that reason.
       - name: Ask the module proxy for the new version
         run: |
           sleep 60

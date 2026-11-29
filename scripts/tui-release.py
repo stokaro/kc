@@ -19,6 +19,7 @@ import subprocess
 import sys
 
 PREFIX = "tui/"
+MODULE = "github.com/stokaro/kc/tui"
 CHANGELOG = Path("tui/CHANGELOG.md")
 # Before v1 every version is v0.MINOR.PATCH, without a prerelease suffix.
 RELEASE = re.compile(r"v0\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
@@ -154,11 +155,25 @@ def incompatible_patch(previous: str | None, version: str, report: str) -> bool:
     return parse_tagged(previous)[:2] == parse(version)[:2] and "## incompatible changes" in report
 
 
+def without_proxy(noproxy: str) -> str:
+    """GONOPROXY with the tui module added to the effective value."""
+    names = [name for name in noproxy.split(",") if name]
+    if MODULE not in names:
+        names.append(MODULE)
+    return ",".join(names)
+
+
 def api(root: Path, version: str, remote: str) -> None:
     """gorelease's report against the previous tag; refuses a patch with breaks."""
     parse(version)
     previous = latest(remote_tags(root, remote))
     off = dict(os.environ, GOWORK="off")
+    # gorelease lists tui's versions. Asked through proxy.golang.org moments
+    # before the tag exists, the proxy keeps that view of the repository for
+    # up to 30 minutes and answers "unknown revision" for the new version, as
+    # it did for tui/v0.1.0 and v0.2.0. Ask Git directly; the checksum
+    # database still verifies the base version.
+    off["GONOPROXY"] = without_proxy(capture(["go", "env", "GONOPROXY"], root, env=off).strip())
     tool = capture(["go", "tool", "-n", "gorelease"], root, env=off).strip()
     args = [tool, f"-base={previous or 'none'}", f"-version={version}"]
     print("$ (cd tui && GOWORK=off " + shlex.join(["gorelease", *args[1:]]) + ")", flush=True)
