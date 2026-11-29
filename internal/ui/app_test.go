@@ -76,16 +76,16 @@ func TestPanelSetDimensions(t *testing.T) {
 	model, _ := panel.Update(tea.WindowSizeMsg{Width: 100, Height: 50})
 	panel = model.(*Panel)
 
-	if panel.frameWidth != 100 {
-		t.Errorf("Expected frame width to be 100, got %d", panel.frameWidth)
+	if frameWidth, _ := panel.FrameSize(); frameWidth != 100 {
+		t.Errorf("Expected frame width to be 100, got %d", frameWidth)
 	}
 
 	size, _ := panel.FrameContentSize(t.Context(), 100, 50)
-	if panel.width != size.Width {
-		t.Errorf("Expected content width to be %d, got %d", size.Width, panel.width)
+	if got := panel.ContentSize(); got.Width != size.Width {
+		t.Errorf("Expected content width to be %d, got %d", size.Width, got.Width)
 	}
-	if panel.height != size.Height {
-		t.Errorf("Expected content height to be %d, got %d", size.Height, panel.height)
+	if got := panel.ContentSize(); got.Height != size.Height {
+		t.Errorf("Expected content height to be %d, got %d", size.Height, got.Height)
 	}
 }
 

@@ -36,6 +36,27 @@ version's heading.
   `TextInputResultMsg`) is mc's input dialog with validation; `Confirm`
   (`Confirmation`) confirms a change, with its details, notes and the
   command that does the same. `Wrap` breaks a line at spaces.
+- `panel.Panel`, formerly part of kc's panel: the frame around the active
+  widget (path, alert, mark, hint, position, mode label and details line),
+  the cache of the last frame, one widget per `Mode` built from the factory
+  the program registers (`RegisterMode`, `SetMode`, `Widget`), quick search
+  (`StartQuickSearch`, `QuickSearchKey`, with the `Searcher` interface of
+  the list and `SearchNote` for a match among rows the list does not show),
+  and `Hooks` for what the program adds to the frame and to a mode switch.
+- The widget contract in `panel`, formerly kc's `panelcontent`: `Widget`,
+  `Deps`, `Size`, `Frame`, `Action`, `Selection`, the optional interfaces
+  `FrameInfoProvider`, `FooterProvider`, `SelectionProvider`,
+  `ItemProvider`, `SelectionListener`, `Refresher`, `Rereader`,
+  `TextViewer` and `ImageOwner`, and the messages `BackgroundMsg`,
+  `TerminalMsg`, `MouseMsg`, `MarkGroupRequest` and `RereadDoneMsg`.
+- Row source capabilities in `panel`: `ProblemFolder` (why a folder lists
+  nothing), `StaleFolder` (rows kept from before a failed read) and
+  `Sorted` with `SortMark` (the sorted column).
+- `panel/list`, formerly kc's list widget: `Widget` draws a folder through
+  `table.BigTable` with the cursor and marks by row ID, group marks
+  (`MarkGroup`), quick search, `Notice` for a folder that lists nothing and
+  the stale alert, and `Hooks` for the program's Enter rows, links, row
+  names, keys, folder options and wording.
 
 ## v0.2.0 - 2026-11-29
 

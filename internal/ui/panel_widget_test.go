@@ -28,7 +28,7 @@ func TestPanelModeSwitchesToManifest(t *testing.T) {
 	if !ok {
 		t.Fatalf("manifest widget does not implement FrameInfoProvider")
 	}
-	info := provider.FrameInfo(ctx, panelcontent.FrameInfoRequest{Width: panel.width})
+	info := provider.FrameInfo(ctx, panelcontent.FrameInfoRequest{Width: panel.ContentSize().Width})
 	if !info.SuppressFooter {
 		t.Fatalf("expected manifest to suppress footer")
 	}

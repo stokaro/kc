@@ -8,8 +8,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	models "github.com/stokaro/kc/internal/models"
-	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	"github.com/stokaro/kc/tui/panel"
 )
 
 // The group keys of mc: C-a marks every row, "*" inverts the marks, "+"
@@ -28,17 +27,15 @@ func (w *Widget) markableRows(ctx context.Context) []markableRow {
 	rows := w.folderLines(ctx, 0, w.folderLen(ctx))
 	out := make([]markableRow, 0, len(rows))
 	for _, row := range rows {
-		if back, ok := row.(models.Back); ok && back.IsBack() {
+		if back, ok := row.(panel.Back); ok && back.IsBack() {
 			continue
 		}
 		id, cells, _, ok := row.Columns()
 		if !ok || id == "" {
 			continue
 		}
-		name := ""
-		if obj, ok := row.(models.ObjectItem); ok {
-			name = obj.Name()
-		} else if len(cells) > 0 {
+		name, named := w.rowName(row)
+		if !named && len(cells) > 0 {
 			name = strings.TrimPrefix(cells[0], "/")
 		}
 		out = append(out, markableRow{id: id, name: name})
@@ -170,5 +167,5 @@ func (w *Widget) MarkGroup(ctx context.Context, pattern string, mark bool) (int,
 
 // requestMarkGroup asks the panel shell for the pattern dialog.
 func requestMarkGroup(mark bool) tea.Cmd {
-	return func() tea.Msg { return panelcontent.MarkGroupRequest{Mark: mark} }
+	return func() tea.Msg { return panel.MarkGroupRequest{Mark: mark} }
 }

@@ -61,10 +61,11 @@ func listStatus(t *testing.T, app *App) (status, border string) {
 	t.Helper()
 	app.View()
 	p := app.leftPanel
-	if p.frameWidth <= 0 || p.frameHeight <= 0 {
-		t.Fatalf("the left panel has no frame size (%dx%d)", p.frameWidth, p.frameHeight)
+	frameWidth, frameHeight := p.FrameSize()
+	if frameWidth <= 0 || frameHeight <= 0 {
+		t.Fatalf("the left panel has no frame size (%dx%d)", frameWidth, frameHeight)
 	}
-	lines := strings.Split(ansi.Strip(p.Render(t.Context(), p.frameWidth, p.frameHeight, true)), "\n")
+	lines := strings.Split(ansi.Strip(p.Render(t.Context(), frameWidth, frameHeight, true)), "\n")
 	if len(lines) < 2 {
 		t.Fatalf("the left panel has %d lines", len(lines))
 	}

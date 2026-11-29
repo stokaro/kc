@@ -12,8 +12,6 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	models "github.com/stokaro/kc/internal/models"
-	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	"github.com/stokaro/kc/tui/panel"
 	uistyles "github.com/stokaro/kc/tui/styles"
 	table "github.com/stokaro/kc/tui/table"
@@ -21,7 +19,8 @@ import (
 
 // Widget implements the list mode content for panels.
 type Widget struct {
-	deps panelcontent.WidgetDeps
+	deps  panel.Deps
+	hooks Hooks
 
 	width  int
 	height int
@@ -32,17 +31,12 @@ type Widget struct {
 	selected int
 	scroll   int
 
-	tableMode       table.GridMode
-	columnsMode     string
-	objOrder        string
-	groupNamespaces bool
-	resShowNonEmpty bool
-	resOrder        string
+	tableMode table.GridMode
 
 	useFolder     bool
-	folder        models.Folder
+	folder        panel.Folder
 	folderHasBack bool
-	folderHandler func(back bool, selID string, next models.Folder)
+	folderHandler func(back bool, selID string, next panel.Folder)
 
 	// notice is what the list says while it shows no folder and has no
 	// items (SetNotice).
@@ -78,7 +72,7 @@ type footerHeight struct {
 	shown, budget int
 }
 
-func displayNameFromItem(it models.Item) string {
+func displayNameFromItem(it panel.Item) string {
 	if it == nil {
 		return ""
 	}
@@ -89,17 +83,15 @@ func displayNameFromItem(it models.Item) string {
 	return strings.TrimPrefix(cells[0], "/")
 }
 
-// New creates a list widget with the provided dependencies.
-func New(deps panelcontent.WidgetDeps) *Widget {
+// New creates a list widget with the provided dependencies and the
+// program's hooks.
+func New(deps panel.Deps, hooks Hooks) *Widget {
 	return &Widget{
-		deps:            deps,
-		items:           make([]Item, 0),
-		tableMode:       table.ModeScroll,
-		columnsMode:     "normal",
-		objOrder:        "name",
-		groupNamespaces: true,
-		resOrder:        "favorites",
-		positionMemory:  make(map[string]PositionInfo),
+		deps:           deps,
+		hooks:          hooks,
+		items:          make([]Item, 0),
+		tableMode:      table.ModeScroll,
+		positionMemory: make(map[string]PositionInfo),
 	}
 }
 
@@ -120,7 +112,7 @@ func (w *Widget) Update(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) {
 		return nil, true
 	case tea.KeyMsg:
 		cmd, handled = w.handleKey(ctx, m)
-	case panelcontent.MouseMsg:
+	case panel.MouseMsg:
 		cmd, handled = w.handleMouse(ctx, m)
 	}
 	if !handled {
@@ -129,7 +121,7 @@ func (w *Widget) Update(ctx context.Context, msg tea.Msg) (tea.Cmd, bool) {
 	return w.selectionCmd(ctx, prev, cmd), true
 }
 
-func (w *Widget) View(ctx context.Context, frame panelcontent.Frame) tea.View {
+func (w *Widget) View(ctx context.Context, frame panel.Frame) tea.View {
 	w.width = frame.Size.Width
 	w.height = frame.Size.Height
 	w.footer.budget = frame.Size.Height + w.footer.shown
@@ -371,14 +363,14 @@ func (w *Widget) folderRowDetails(ctx context.Context) string {
 	return ""
 }
 
-func (w *Widget) FrameInfo(ctx context.Context, req panelcontent.FrameInfoRequest) panelcontent.FrameInfo {
-	info := panelcontent.FrameInfo{
+func (w *Widget) FrameInfo(ctx context.Context, req panel.FrameInfoRequest) panel.FrameInfo {
+	info := panel.FrameInfo{
 		TopIndicator:    "─",
 		BottomIndicator: "─",
 	}
 	if w.useFolder && w.folder != nil {
 		if since, err := staleOf(w.folder); !since.IsZero() {
-			info.Alert = staleAlert(since, err)
+			info.Alert = w.staleAlert(since, err)
 		}
 	}
 	if len(w.items) == 0 {
@@ -459,10 +451,10 @@ func (w *Widget) CurrentSelectionID(ctx context.Context) string {
 	return ""
 }
 
-func (w *Widget) SelectedNavItem(ctx context.Context) (models.Item, bool) {
+func (w *Widget) SelectedNavItem(ctx context.Context) (panel.Item, bool) {
 	if !w.useFolder || w.folder == nil {
 		if current := w.CurrentItem(ctx); current != nil && current.Item != nil {
-			if back, ok := current.Item.(models.Back); ok && back.IsBack() {
+			if back, ok := current.Item.(panel.Back); ok && back.IsBack() {
 				return nil, false
 			}
 			if current.Item != nil {
@@ -480,14 +472,23 @@ func (w *Widget) SelectedNavItem(ctx context.Context) (models.Item, bool) {
 	if !ok || item == nil {
 		return nil, false
 	}
-	if back, ok := item.(models.Back); ok && back.IsBack() {
+	if back, ok := item.(panel.Back); ok && back.IsBack() {
 		return nil, false
 	}
 	return item, true
 }
 
 // Folder exposes the current backing folder when folder mode is active.
-func (w *Widget) Folder() models.Folder {
+func (w *Widget) Folder() panel.Folder {
+	return w.folder
+}
+
+// ShownFolder returns the folder the list shows: nil when it has none or
+// folder mode is off.
+func (w *Widget) ShownFolder() panel.Folder {
+	if !w.useFolder || w.folder == nil {
+		return nil
+	}
 	return w.folder
 }
 
@@ -496,11 +497,11 @@ func (w *Widget) Enter(ctx context.Context) tea.Cmd {
 	return w.enterItem(ctx)
 }
 
-func (w *Widget) SetFolder(ctx context.Context, f models.Folder, hasBack bool) {
+func (w *Widget) SetFolder(ctx context.Context, f panel.Folder, hasBack bool) {
 	w.folder = f
 	w.folderGen++
 	w.folderHasBack = hasBack
-	w.applyObjectOrderToFolder()
+	w.configure()
 	if w.useFolder && w.folder != nil {
 		w.ensureBigTable(ctx)
 	} else {
@@ -509,7 +510,7 @@ func (w *Widget) SetFolder(ctx context.Context, f models.Folder, hasBack bool) {
 	w.syncFromFolder(ctx)
 }
 
-func (w *Widget) SetFolderNavHandler(h func(back bool, selID string, next models.Folder)) {
+func (w *Widget) SetFolderNavHandler(h func(back bool, selID string, next panel.Folder)) {
 	w.folderHandler = h
 }
 
@@ -519,7 +520,7 @@ func (w *Widget) UseFolder(on bool) {
 		w.bt = nil
 		return
 	}
-	w.applyObjectOrderToFolder()
+	w.configure()
 }
 
 func (w *Widget) ClearFolder() {
@@ -542,7 +543,7 @@ func (w *Widget) RefreshFolder(ctx context.Context) {
 	// The list goes first: SetList finds the cursor's place among the rows
 	// the table showed, and redrawing for new columns would read the new
 	// rows into that window first.
-	w.bt.SetList(ctx, newDisplayList(w.folder))
+	w.bt.SetList(ctx, w.displayList())
 	rawCols := w.folder.Columns()
 	newCols := headerColumns(w.folder, rawCols)
 	header := columnsToTitles(newCols)
@@ -557,18 +558,20 @@ func (w *Widget) RefreshFolder(ctx context.Context) {
 	w.syncFromFolder(ctx)
 }
 
-func (w *Widget) SetResourceViewOptions(showNonEmpty bool, order string) {
-	w.resShowNonEmpty = showNonEmpty
-	switch order {
-	case "alpha", "group", "favorites":
-		w.resOrder = order
-	default:
-		w.resOrder = "favorites"
-	}
+// Reconfigure applies the program's view options to the shown folder
+// again (Hooks.Configure) and reads its rows, as after a change of the
+// options.
+func (w *Widget) Reconfigure(ctx context.Context) {
+	w.configure()
+	w.RefreshFolder(ctx)
 }
 
-func (w *Widget) ResourceViewOptions() (bool, string) {
-	return w.resShowNonEmpty, w.resOrder
+// configure hands the shown folder to Hooks.Configure.
+func (w *Widget) configure() {
+	if !w.useFolder || w.folder == nil || w.hooks.Configure == nil {
+		return
+	}
+	w.hooks.Configure(w.folder)
 }
 
 func (w *Widget) SetTableMode(ctx context.Context, mode string) {
@@ -588,105 +591,6 @@ func (w *Widget) TableMode() string {
 		return "fit"
 	}
 	return "scroll"
-}
-
-func (w *Widget) SetColumnsMode(ctx context.Context, mode string) {
-	if strings.EqualFold(mode, "wide") {
-		w.columnsMode = "wide"
-	} else {
-		w.columnsMode = "normal"
-	}
-	w.applyObjectOrderToFolder()
-	w.RefreshFolder(ctx)
-}
-
-func (w *Widget) ColumnsMode() string { return w.columnsMode }
-
-func (w *Widget) SetObjectOrder(ctx context.Context, order string) {
-	w.objOrder = models.NormalizeObjectOrder(order)
-	w.applyObjectOrderToFolder()
-	w.RefreshFolder(ctx)
-}
-
-// ObjectOrder returns the order the panel asks object lists for.
-func (w *Widget) ObjectOrder() string { return w.objOrder }
-
-// SetNamespaceGrouping groups lists across namespaces by namespace (on) or
-// sorts all their rows as one list.
-func (w *Widget) SetNamespaceGrouping(ctx context.Context, on bool) {
-	w.groupNamespaces = on
-	w.applyObjectOrderToFolder()
-	w.RefreshFolder(ctx)
-}
-
-// NamespaceGrouping returns the grouping the panel asks lists for, and
-// whether the shown folder spans namespaces, so the grouping applies to it.
-func (w *Widget) NamespaceGrouping() (on, applies bool) {
-	if !w.useFolder || w.folder == nil {
-		return w.groupNamespaces, false
-	}
-	g, ok := w.folder.(models.NamespaceGroupingConfigurable)
-	if !ok {
-		return w.groupNamespaces, false
-	}
-	_, applies = g.NamespaceGrouping()
-	return w.groupNamespaces, applies
-}
-
-// SortState describes the sort of an object list.
-type SortState struct {
-	// Keys are the order keys of the columns, Titles their titles.
-	Keys   []string
-	Titles []string
-	// Applied is the order the rows are sorted by.
-	Applied string
-}
-
-// SortState returns the shown folder's sort. ok is false when the folder
-// cannot sort by column.
-func (w *Widget) SortState() (SortState, bool) {
-	if !w.useFolder || w.folder == nil {
-		return SortState{}, false
-	}
-	sortable, ok := w.folder.(models.ObjectSortable)
-	if !ok {
-		return SortState{}, false
-	}
-	st := SortState{Keys: sortable.SortKeys(), Applied: sortable.ObjectOrder()}
-	cols := w.folder.Columns()
-	st.Titles = make([]string, len(st.Keys))
-	for i, k := range st.Keys {
-		st.Titles[i] = k
-		// A load between the two reads can change the columns.
-		if len(cols) == len(st.Keys) {
-			st.Titles[i] = strings.TrimSpace(cols[i].Title)
-		}
-	}
-	return st, true
-}
-
-func (w *Widget) applyObjectOrderToFolder() {
-	if !w.useFolder || w.folder == nil {
-		return
-	}
-	if configurable, ok := w.folder.(models.ObjectOrderConfigurable); ok {
-		configurable.ApplyObjectOrder(w.objOrder)
-	}
-	if c, ok := w.folder.(models.ColumnsModeConfigurable); ok {
-		c.ApplyColumnsMode(w.columnsMode)
-	}
-	if g, ok := w.folder.(models.NamespaceGroupingConfigurable); ok {
-		g.ApplyNamespaceGrouping(w.groupNamespaces)
-	}
-}
-
-func (w *Widget) ToggleColumnsMode(ctx context.Context) tea.Cmd {
-	if w.columnsMode == "wide" {
-		w.SetColumnsMode(ctx, "normal")
-	} else {
-		w.SetColumnsMode(ctx, "wide")
-	}
-	return nil
 }
 
 func (w *Widget) SelectByRowID(ctx context.Context, id string) {
@@ -844,13 +748,13 @@ func (w *Widget) CurrentItems() []Item { return w.Items() }
 
 // functionKeyActions maps the function keys to the panel actions they invoke.
 // F2 is the user menu, as in mc; F9 opens the menu bar.
-var functionKeyActions = map[string]panelcontent.Action{
-	"f1": panelcontent.ActionHelp,
-	"f2": panelcontent.ActionMenu,
-	"f3": panelcontent.ActionView,
-	"f4": panelcontent.ActionEdit,
-	"f7": panelcontent.ActionCreate,
-	"f8": panelcontent.ActionDelete,
+var functionKeyActions = map[string]panel.Action{
+	"f1": panel.ActionHelp,
+	"f2": panel.ActionMenu,
+	"f3": panel.ActionView,
+	"f4": panel.ActionEdit,
+	"f7": panel.ActionCreate,
+	"f8": panel.ActionDelete,
 }
 
 func (w *Widget) handleKey(ctx context.Context, m tea.KeyMsg) (tea.Cmd, bool) {
@@ -880,13 +784,17 @@ func (w *Widget) handleKey(ctx context.Context, m tea.KeyMsg) (tea.Cmd, bool) {
 		w.toggleSelection()
 	case "ctrl+a":
 		w.selectAll(ctx)
-	case "ctrl+w":
-		return w.ToggleColumnsMode(ctx), true
 	case "*":
 		w.invertSelection(ctx)
 	case "+", "-":
 		return requestMarkGroup(key == "+"), true
 	default:
+		// A key of the program's, such as kc's C-w for the wide columns.
+		if w.hooks.Key != nil {
+			if cmd, ok := w.hooks.Key(ctx, m); ok {
+				return cmd, true
+			}
+		}
 		return nil, false
 	}
 	w.saveCurrentPosition()
@@ -912,9 +820,9 @@ func (w *Widget) handleTableKey(ctx context.Context, m tea.KeyMsg, key string) b
 	return true
 }
 
-func (w *Widget) handleMouse(ctx context.Context, msg panelcontent.MouseMsg) (tea.Cmd, bool) {
+func (w *Widget) handleMouse(ctx context.Context, msg panel.MouseMsg) (tea.Cmd, bool) {
 	switch msg.Intent {
-	case panelcontent.MouseIntentWheel:
+	case panel.MouseIntentWheel:
 		if bt := w.folderTable(); bt != nil {
 			// The wheel moves the cursor as the arrow keys do.
 			switch {
@@ -931,7 +839,7 @@ func (w *Widget) handleMouse(ctx context.Context, msg panelcontent.MouseMsg) (te
 		}
 		w.saveCurrentPosition()
 		return nil, true
-	case panelcontent.MouseIntentClick:
+	case panel.MouseIntentClick:
 		return w.selectByVisibleRow(ctx, msg.Row, msg.Button), true
 	default:
 		return nil, false
@@ -1002,10 +910,10 @@ func (w *Widget) renderItem(item Item, selected bool) string {
 	}
 	prefix := " "
 	if item.Item != nil {
-		if back, ok := item.Item.(models.Back); ok && back.IsBack() {
+		if back, ok := item.Item.(panel.Back); ok && back.IsBack() {
 			prefix = "/"
 			name = ".."
-		} else if _, ok := item.Item.(models.Enterable); ok {
+		} else if _, ok := item.Item.(panel.Enterable); ok {
 			prefix = "/"
 		}
 	}
@@ -1038,7 +946,7 @@ func (w *Widget) selectByVisibleRow(ctx context.Context, row int, button tea.Mou
 		if id, ok := w.bt.VisibleRowID(row - tableHeaderLines); ok {
 			w.SelectByRowID(ctx, id)
 			if button == tea.MouseRight {
-				return w.invoke(ctx, panelcontent.ActionMenu)
+				return w.invoke(ctx, panel.ActionMenu)
 			}
 		}
 		return nil
@@ -1049,7 +957,7 @@ func (w *Widget) selectByVisibleRow(ctx context.Context, row int, button tea.Mou
 		w.adjustScroll()
 		w.saveCurrentPosition()
 		if button == tea.MouseRight {
-			return w.invoke(ctx, panelcontent.ActionMenu)
+			return w.invoke(ctx, panel.ActionMenu)
 		}
 	}
 	return nil
@@ -1118,32 +1026,23 @@ func (w *Widget) enterItem(ctx context.Context) tea.Cmd {
 	}
 	row := rows[0]
 	id, _, _, _ := row.Columns()
-	if back, ok := row.(models.Back); ok && back.IsBack() {
+	if back, ok := row.(panel.Back); ok && back.IsBack() {
 		w.folderHandler(true, id, nil)
 		return nil
 	}
-	if action, ok := row.(models.ConfirmedAction); ok {
-		return func() tea.Msg { return models.ConfirmRequest{Action: action} }
-	}
-	if mr, ok := row.(models.MessageRow); ok {
-		msg := mr.EnterMessage()
-		return func() tea.Msg { return msg }
-	}
-	if launcher, ok := row.(models.ExecLauncher); ok {
-		if item, ok := row.(models.Item); ok {
-			mode := launcher.ExecMode()
-			return func() tea.Msg { return models.ExecRequest{Item: item, Mode: mode} }
+	// Rows that ask the program for something, such as kc's rows that
+	// change the cluster after a confirmation.
+	if w.hooks.Enter != nil {
+		if cmd, ok := w.hooks.Enter(row); ok {
+			return cmd
 		}
 	}
-	if link, ok := row.(models.ObjectLink); ok {
-		return func() tea.Msg { return models.OpenObjectRequest{Link: link} }
-	}
-	enterable, ok := row.(models.Enterable)
+	enterable, ok := row.(panel.Enterable)
 	if !ok {
 		// A leaf row opens like F3 does, as mc's Enter opens a file: a
 		// logs row streams its log, a key or file shows its content. The
 		// panel does nothing where F3 is not offered.
-		return w.invoke(ctx, panelcontent.ActionView)
+		return w.invoke(ctx, panel.ActionView)
 	}
 	next, err := enterable.Enter()
 	if err != nil || next == nil {
@@ -1151,17 +1050,6 @@ func (w *Widget) enterItem(ctx context.Context) tea.Cmd {
 	}
 	w.folderHandler(false, id, next)
 	return nil
-}
-
-// Namespace reports the active namespace when the backing folder exposes one.
-func (w *Widget) Namespace() string {
-	if w.folder == nil {
-		return ""
-	}
-	if ns, ok := w.folder.(interface{ Namespace() string }); ok {
-		return ns.Namespace()
-	}
-	return ""
 }
 
 func (w *Widget) adjustScroll() {
@@ -1201,7 +1089,7 @@ func isBackItem(it Item) bool {
 		return true
 	}
 	if it.Item != nil {
-		if back, ok := it.Item.(models.Back); ok {
+		if back, ok := it.Item.(panel.Back); ok {
 			return back.IsBack()
 		}
 	}
@@ -1218,15 +1106,15 @@ func (w *Widget) syncFromFolder(ctx context.Context) {
 	rows := w.folderLines(ctx, 0, rowCount)
 	items := make([]Item, 0, len(rows)+1)
 	for _, row := range rows {
-		if back, ok := row.(models.Back); ok && back.IsBack() {
-			if itemRow, ok := row.(models.Item); ok {
+		if back, ok := row.(panel.Back); ok && back.IsBack() {
+			if itemRow, ok := row.(panel.Item); ok {
 				items = append(items, Item{Item: itemRow, Name: ".."})
 			} else {
 				items = append(items, Item{Name: ".."})
 			}
 			continue
 		}
-		itemRow, ok := row.(models.Item)
+		itemRow, ok := row.(panel.Item)
 		if !ok {
 			continue
 		}
@@ -1257,7 +1145,7 @@ func (w *Widget) folderLines(ctx context.Context, top, num int) []table.Row {
 	return w.folder.Lines(ctx, top, num)
 }
 
-func (w *Widget) folderItemByID(ctx context.Context, id string) (models.Item, bool) {
+func (w *Widget) folderItemByID(ctx context.Context, id string) (panel.Item, bool) {
 	if !w.useFolder || w.folder == nil {
 		return nil, false
 	}
@@ -1298,7 +1186,7 @@ func (w *Widget) ensureBigTable(ctx context.Context) {
 	cols := headerColumns(w.folder, rawCols)
 	w.lastColTitles = columnsToTitles(rawCols)
 	w.lastHeader = columnsToTitles(cols)
-	bt := table.NewBigTable(cols, newDisplayList(w.folder), max(1, w.width), max(1, w.height))
+	bt := table.NewBigTable(cols, w.displayList(), max(1, w.width), max(1, w.height))
 	bt.SetMode(ctx, w.tableMode)
 	w.decorateBigTable(ctx, &bt)
 	w.bt = &bt
@@ -1323,7 +1211,7 @@ func (w *Widget) decorateBigTable(ctx context.Context, bt *table.BigTable) {
 
 // --- helpers ----------------------------------------------------------------
 
-func (w *Widget) invoke(ctx context.Context, action panelcontent.Action) tea.Cmd {
+func (w *Widget) invoke(ctx context.Context, action panel.Action) tea.Cmd {
 	if w.deps.InvokeAction == nil {
 		return nil
 	}
@@ -1337,8 +1225,8 @@ func (w *Widget) selectionCmd(ctx context.Context, prev string, cmds ...tea.Cmd)
 	return tea.Batch(cmds...)
 }
 
-func (w *Widget) selectionSnapshot(ctx context.Context) panelcontent.Selection {
-	selection := panelcontent.Selection{}
+func (w *Widget) selectionSnapshot(ctx context.Context) panel.Selection {
+	selection := panel.Selection{}
 	if w.deps.Path != nil {
 		selection.Path = w.deps.Path()
 	}
@@ -1357,8 +1245,8 @@ const (
 )
 
 // headerColumns returns cols with the sort mark on the sorted column.
-func headerColumns(f models.Folder, cols []table.Column) []table.Column {
-	sortable, ok := f.(models.ObjectSortable)
+func headerColumns(f panel.Folder, cols []table.Column) []table.Column {
+	sortable, ok := f.(panel.Sorted)
 	if !ok {
 		return cols
 	}
@@ -1409,7 +1297,7 @@ func (w *Widget) QuickSearch(ctx context.Context, prefix string, next bool) bool
 		if it.Item == nil {
 			continue
 		}
-		if back, ok := it.Item.(models.Back); ok && back.IsBack() {
+		if back, ok := it.Item.(panel.Back); ok && back.IsBack() {
 			continue
 		}
 		name := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(it.Name), "/"))
@@ -1419,6 +1307,22 @@ func (w *Widget) QuickSearch(ctx context.Context, prefix string, next bool) bool
 		id, _, _, _ := it.Item.Columns()
 		w.SelectByRowID(ctx, id)
 		w.saveCurrentPosition()
+		return true
+	}
+	return false
+}
+
+// HasRows reports whether the list shows a row other than "..": quick
+// search keeps text typed into a list without rows, which may still be
+// reading them.
+func (w *Widget) HasRows() bool {
+	for _, it := range w.items {
+		if it.Item == nil || it.Name == ".." {
+			continue
+		}
+		if back, ok := it.Item.(panel.Back); ok && back.IsBack() {
+			continue
+		}
 		return true
 	}
 	return false

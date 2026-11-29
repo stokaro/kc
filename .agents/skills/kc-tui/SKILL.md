@@ -19,7 +19,7 @@ authorize changing the product's interaction model.
   too: discovery and a RESTMapper lookup can issue network requests. Capture
   the target on the UI goroutine, perform I/O in a `tea.Cmd`, and apply its
   result through a message. Never mutate the model from a command goroutine.
-- Reuse [the widget contract](../../../internal/ui/panelcontent/widget.go) and
+- Reuse [the widget contract](../../../tui/panel/widget.go) and
   [reload.Loader](../../../tui/panel/reload/loader.go). Give
   each asynchronous result an owner and generation/connection identity;
   reject stale results and release their resources.

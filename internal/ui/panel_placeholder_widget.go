@@ -33,14 +33,14 @@ func (w *placeholderWidget) View(ctx context.Context, frame panelcontent.Frame) 
 	}
 	width := frame.Size.Width
 	if width <= 0 {
-		width = w.panel.width
+		width = w.panel.ContentSize().Width
 	}
 	if width <= 0 {
 		width = 1
 	}
 	height := frame.Size.Height
 	if height <= 0 {
-		height = w.panel.height
+		height = w.panel.ContentSize().Height
 	}
 	if height <= 0 {
 		height = 1

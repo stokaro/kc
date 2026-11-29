@@ -17,6 +17,7 @@ import (
 
 	"github.com/stokaro/kc/internal/tablecache"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/panel"
 )
 
 // Sort keys with a meaning of their own. Every other key names a server-side
@@ -441,12 +442,9 @@ func compareSortValues(a, b sortValue, desc bool) int {
 	return direction(c, desc)
 }
 
-// SortMark reports the column an object list is sorted by.
-type SortMark struct {
-	// Column is the index into Folder.Columns.
-	Column int
-	Desc   bool
-}
+// SortMark reports the column an object list is sorted by; see
+// panel.SortMark.
+type SortMark = panel.SortMark
 
 // ObjectSortable folders sort their rows by a column and report it, so the
 // panel can mark the column header and cycle the sort.

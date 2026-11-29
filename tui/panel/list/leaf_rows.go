@@ -6,7 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	models "github.com/stokaro/kc/internal/models"
+	"github.com/stokaro/kc/tui/panel"
 	uistyles "github.com/stokaro/kc/tui/styles"
 	table "github.com/stokaro/kc/tui/table"
 )
@@ -17,13 +17,20 @@ import (
 // so it is clear there is nothing below them.
 type displayList struct {
 	table.List
+	// link is Hooks.Link: rows it accepts are no leaves.
+	link func(table.Row) bool
 }
 
-func newDisplayList(l table.List) table.List {
+func newDisplayList(l table.List, link func(table.Row) bool) table.List {
 	if l == nil {
 		return nil
 	}
-	return displayList{List: l}
+	return displayList{List: l, link: link}
+}
+
+// displayList is the shown folder decorated for display.
+func (w *Widget) displayList() table.List {
+	return newDisplayList(w.folder, w.hooks.Link)
 }
 
 func (l displayList) Lines(ctx context.Context, top, num int) []table.Row {
@@ -49,7 +56,7 @@ func (l displayList) Find(ctx context.Context, rowID string) (int, table.Row, bo
 // decorate is decorateRows, and marks the rows stale while the folder
 // keeps them across loads that could not reach the API server.
 func (l displayList) decorate(rows []table.Row) []table.Row {
-	rows = decorateRows(rows)
+	rows = decorateRows(rows, l.link)
 	if since, _ := staleOf(l.List); !since.IsZero() {
 		rows = markStale(rows)
 	}
@@ -58,31 +65,31 @@ func (l displayList) decorate(rows []table.Row) []table.Row {
 
 // decorateRows returns decorated copies. Folders may hand out their internal
 // slice, so it must not be modified in place.
-func decorateRows(rows []table.Row) []table.Row {
+func decorateRows(rows []table.Row, link func(table.Row) bool) []table.Row {
 	out := make([]table.Row, len(rows))
 	for i := range rows {
-		out[i] = decorateRow(rows[i])
+		out[i] = decorateRow(rows[i], link)
 	}
 	return out
 }
 
-func decorateRow(row table.Row) table.Row {
-	if row == nil || !isLeafRow(row) {
+func decorateRow(row table.Row, link func(table.Row) bool) table.Row {
+	if row == nil || !isLeafRow(row, link) {
 		return row
 	}
 	return leafRow{Row: row}
 }
 
-func isLeafRow(row table.Row) bool {
-	if _, ok := row.(models.Enterable); ok {
+func isLeafRow(row table.Row, link func(table.Row) bool) bool {
+	if _, ok := row.(panel.Enterable); ok {
 		return false
 	}
-	// A link to a live object carries its own "@" marker, like a symlink
-	// in mc.
-	if _, ok := row.(models.ObjectLink); ok {
+	// A link carries its own marker, like a symlink in mc; kc's links to
+	// live objects show "@".
+	if link != nil && link(row) {
 		return false
 	}
-	if back, ok := row.(models.Back); ok && back.IsBack() {
+	if back, ok := row.(panel.Back); ok && back.IsBack() {
 		return false
 	}
 	return true
@@ -114,10 +121,12 @@ func (r leafRow) Columns() (string, []string, []*lipgloss.Style, bool) {
 	return id, cells, styles, ok
 }
 
-var defaultRowForeground = models.WhiteStyle().GetForeground()
+// defaultRowForeground is the white of a plain row.
+var defaultRowForeground = lipgloss.Color("#FFFFFF")
 
-// isDefaultRowStyle reports whether a cell uses the plain row style. Cells with
-// a status color (not ready, deleting, ...) keep their own color.
+// isDefaultRowStyle reports whether a cell uses the plain row style: no
+// color or plain white. Cells with a status color (not ready, deleting,
+// ...) keep their own color.
 func isDefaultRowStyle(st *lipgloss.Style) bool {
 	if st == nil {
 		return true

@@ -6,30 +6,17 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	models "github.com/stokaro/kc/internal/models"
-	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
-	table "github.com/stokaro/kc/tui/table"
+	"github.com/stokaro/kc/tui/panel"
 )
 
-// configMapsFolder lists the configmaps names in namespace shop.
-func configMapsFolder(names ...string) *rowsFolder {
-	gvr := schema.GroupVersionResource{Version: "v1", Resource: "configmaps"}
-	var rows []table.Row
-	for _, n := range names {
-		rows = append(rows, models.NewObjectRow(n, []string{n}, nil, gvr, "shop", n, nil))
-	}
-	return &rowsFolder{rows: rows}
-}
-
-// marksWidget shows the configmaps names in a folder widget.
+// marksWidget shows rows named names in a folder widget.
 func marksWidget(t *testing.T, names ...string) *Widget {
 	t.Helper()
-	w := New(panelcontent.WidgetDeps{})
+	w := New(panel.Deps{}, Hooks{})
 	w.UseFolder(true)
 	_, _ = w.Update(t.Context(), tea.WindowSizeMsg{Width: 40, Height: 10})
-	w.SetFolder(t.Context(), configMapsFolder(names...), false)
+	w.SetFolder(t.Context(), namesFolder(names...), false)
 	return w
 }
 
@@ -66,7 +53,7 @@ func TestFrameInfoCountsMarks(t *testing.T) {
 			if got := w.MarkedCount(ctx); got != len(tc.marked) {
 				t.Fatalf("MarkedCount = %d, want %d", got, len(tc.marked))
 			}
-			if got := w.FrameInfo(ctx, panelcontent.FrameInfoRequest{Width: 40}).FooterStatus; got != tc.want {
+			if got := w.FrameInfo(ctx, panel.FrameInfoRequest{Width: 40}).FooterStatus; got != tc.want {
 				t.Fatalf("FooterStatus = %q, want %q", got, tc.want)
 			}
 		})
@@ -90,7 +77,7 @@ func TestUnmarkKeepsToItsGeneration(t *testing.T) {
 
 	// Another folder with rows of the same IDs: the old generation's
 	// unmark must not reach them.
-	w.SetFolder(ctx, configMapsFolder("ux-a", "ux-b"), false)
+	w.SetFolder(ctx, namesFolder("ux-a", "ux-b"), false)
 	if w.MarksGeneration() == gen {
 		t.Fatal("a new folder kept the mark generation")
 	}
@@ -101,7 +88,7 @@ func TestUnmarkKeepsToItsGeneration(t *testing.T) {
 	if got := markedIDs(t, w); !slices.Equal(got, []string{"ux-a", "ux-b"}) {
 		t.Fatalf("marked after a stale Unmark = %v, want [ux-a ux-b]", got)
 	}
-	if got := w.FrameInfo(ctx, panelcontent.FrameInfoRequest{Width: 40}).FooterStatus; !strings.HasPrefix(got, "2 marked • ") {
+	if got := w.FrameInfo(ctx, panel.FrameInfoRequest{Width: 40}).FooterStatus; !strings.HasPrefix(got, "2 marked • ") {
 		t.Fatalf("FooterStatus = %q, want the two marks first", got)
 	}
 }

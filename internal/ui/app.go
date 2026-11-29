@@ -46,7 +46,6 @@ import (
 	"github.com/stokaro/kc/internal/promhistory"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	describewidget "github.com/stokaro/kc/internal/ui/panelcontent/describe"
-	listwidget "github.com/stokaro/kc/internal/ui/panelcontent/list"
 	manifestwidget "github.com/stokaro/kc/internal/ui/panelcontent/manifest"
 	"github.com/stokaro/kc/internal/workloadaction"
 	"github.com/stokaro/kc/pkg/appconfig"
@@ -56,6 +55,7 @@ import (
 	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/menubar"
 	tuimodal "github.com/stokaro/kc/tui/modal"
+	listwidget "github.com/stokaro/kc/tui/panel/list"
 	viewpkg "github.com/stokaro/kc/tui/viewer"
 )
 

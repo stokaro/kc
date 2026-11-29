@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/stokaro/kc/internal/kubeerr"
+	"github.com/stokaro/kc/tui/panel"
 )
 
 // StaleFolder is a folder that can say that the rows it shows are left
@@ -11,12 +12,9 @@ import (
 // reach the API server. The UI keeps the rows, marks them stale and names
 // the outage in the frame, instead of an empty or blank list.
 //
-// Stale reads memory only; the UI calls it while drawing.
-type StaleFolder interface {
-	// Stale returns when the loads began to fail and the last error, or
-	// the zero time while the rows are current.
-	Stale() (since time.Time, err error)
-}
+// Stale reads memory only; the UI calls it while drawing. See
+// panel.StaleFolder.
+type StaleFolder = panel.StaleFolder
 
 // staleSource is a row source that keeps rows across failed loads.
 type staleSource interface {

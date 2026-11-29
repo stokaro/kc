@@ -5,38 +5,20 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/stokaro/kc/internal/kubeerr"
-	models "github.com/stokaro/kc/internal/models"
+	"github.com/stokaro/kc/tui/panel"
 	uistyles "github.com/stokaro/kc/tui/styles"
 	table "github.com/stokaro/kc/tui/table"
 )
 
-// staleOf is when the folder the list shows began to fail to reach its
-// API server while it keeps earlier rows, and the last error; the zero
-// time while the rows are current.
+// staleOf is when the folder the list shows began to fail to read while
+// it keeps earlier rows, and the last error; the zero time while the rows
+// are current.
 func staleOf(l table.List) (time.Time, error) {
-	sf, ok := l.(models.StaleFolder)
+	sf, ok := l.(panel.StaleFolder)
 	if !ok {
 		return time.Time{}, nil
 	}
 	return sf.Stale()
-}
-
-// staleAlert is the frame's alert for rows left from before since:
-// "unreachable since 15:04:05, retrying", or what the server said about
-// the credentials or its certificate; then the shorter forms a narrow
-// panel draws, without ", retrying" and without the time. The time is
-// local, as the clock the user reads.
-func staleAlert(since time.Time, err error) []string {
-	what := "unreachable"
-	switch kubeerr.KindOf(err) {
-	case kubeerr.KindCredentials:
-		what = "credentials rejected"
-	case kubeerr.KindCertificate:
-		what = "certificate not trusted"
-	}
-	at := what + " since " + since.Local().Format(time.TimeOnly)
-	return []string{at + ", retrying", at, what}
 }
 
 // staleStyle draws every cell of a stale row: the values stay readable,
@@ -76,6 +58,6 @@ func markStale(rows []table.Row) []table.Row {
 }
 
 func isBack(row table.Row) bool {
-	back, ok := row.(models.Back)
+	back, ok := row.(panel.Back)
 	return ok && back.IsBack()
 }

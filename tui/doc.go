@@ -4,9 +4,9 @@
 //
 // kc's panels, function key bar, menu bar, dialogs, viewer and embedded
 // shell move into this module one package at a time. It holds the table,
-// the dialog widgets and the dialog stack, the menu bar, the function key
-// bar, the viewer and the parts they build on so far; the panels, the
-// screen and the shell follow. The module imports nothing from kc,
+// the panel and its list widget, the dialog widgets and the dialog stack,
+// the menu bar, the function key bar, the viewer and the parts they build
+// on so far; the screen and the shell follow. The module imports nothing from kc,
 // Kubernetes or controller-runtime, and a test in this package fails when
 // it does.
 //
@@ -28,8 +28,9 @@
 //   - skin: panel palettes from YAML skin files, and label color rules.
 //   - kittygfx: images through the Unicode placeholders of the Kitty
 //     graphics protocol.
-//   - panel: the row source a program implements: folders of rows that
-//     a panel browses.
+//   - panel: one panel: the row source a program implements, the widget
+//     contract, and the panel's frame, modes and quick search.
+//   - panel/list: the list widget that draws a folder through the table.
 //   - panel/reload: loading and refreshing panel content in the background.
 //   - nav: the stack of folders a panel has entered, a walk along row IDs,
 //     and a history of places.

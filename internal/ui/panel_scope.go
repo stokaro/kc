@@ -103,6 +103,7 @@ func (p *Panel) SetScope(scope panelScopeLabel) {
 		return
 	}
 	p.scope = scope
+	p.syncFrameColor()
 	p.invalidateRenderCache()
 }
 

@@ -100,10 +100,11 @@ func shellCd(t *testing.T, app *App, line string) {
 func followerText(t *testing.T, app *App) string {
 	t.Helper()
 	p := app.rightPanel
-	if p.frameWidth <= 0 || p.frameHeight <= 0 {
-		t.Fatalf("the right panel has no frame size (%dx%d)", p.frameWidth, p.frameHeight)
+	frameWidth, frameHeight := p.FrameSize()
+	if frameWidth <= 0 || frameHeight <= 0 {
+		t.Fatalf("the right panel has no frame size (%dx%d)", frameWidth, frameHeight)
 	}
-	return ansi.Strip(p.Render(t.Context(), p.frameWidth, p.frameHeight, false))
+	return ansi.Strip(p.Render(t.Context(), frameWidth, frameHeight, false))
 }
 
 // followerPlaceholder is what a follower in mode shows with nothing to show.

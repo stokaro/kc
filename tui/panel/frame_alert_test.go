@@ -1,4 +1,4 @@
-package ui
+package panel
 
 import (
 	"strings"
@@ -6,8 +6,6 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
-
-	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 )
 
 // The alert of a frame sits at the right end of the top border, after the
@@ -30,8 +28,8 @@ func TestFrameAlertInTheTopBorder(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			p := NewPanel("left")
-			frame := p.renderFrame(strings.Repeat(" ", 10), panelcontent.FrameInfo{Alert: forms}, tt.title, tt.width, 6, true, false)
+			p := newListPanel(nil)
+			frame := p.renderFrame(strings.Repeat(" ", 10), FrameInfo{Alert: forms}, tt.title, tt.width, 6, true, false)
 			top, _, _ := strings.Cut(frame, "\n")
 			plain := ansi.Strip(top)
 			if w := lipgloss.Width(top); w != tt.width {
@@ -53,12 +51,12 @@ func TestFrameAlertInTheTopBorder(t *testing.T) {
 	}
 }
 
-// An alert and the type mark share the top border; the alert comes first.
-func TestFrameAlertBeforeTheTypeMark(t *testing.T) {
+// An alert and the mark share the top border; the alert comes first.
+func TestFrameAlertBeforeTheMark(t *testing.T) {
 	t.Parallel()
-	p := NewPanel("left")
-	p.SetTypeMark("outside Work")
-	frame := p.renderFrame(strings.Repeat(" ", 10), panelcontent.FrameInfo{Alert: []string{"unreachable"}}, "/leases", 60, 6, true, false)
+	p := newListPanel(nil)
+	p.SetMark("outside Work")
+	frame := p.renderFrame(strings.Repeat(" ", 10), FrameInfo{Alert: []string{"unreachable"}}, "/leases", 60, 6, true, false)
 	top, _, _ := strings.Cut(frame, "\n")
 	if plain := ansi.Strip(top); !strings.Contains(plain, " unreachable ─ outside Work ──┐") {
 		t.Fatalf("top border = %q", plain)

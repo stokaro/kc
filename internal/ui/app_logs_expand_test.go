@@ -73,7 +73,7 @@ func newExpandFixture(t *testing.T, lines ...string) *expandFixture {
 		},
 	})
 	f.w.Resize(t.Context(), panelcontent.Size{Width: 80, Height: 10})
-	f.app.rightPanel.widgets[PanelModeLogs] = f.w
+	f.app.rightPanel.SetWidget(PanelModeLogs, f.w)
 	debounced := f.w.OnSelectionChanged(t.Context(), panelcontent.Selection{Item: testPodItem()})()
 	openCmd, _ := f.w.Update(t.Context(), debounced)
 	f.read, _ = f.w.Update(t.Context(), openCmd())

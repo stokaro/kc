@@ -2,19 +2,12 @@ package list
 
 import (
 	"errors"
-	"net"
-	"net/url"
-	"os"
 	"slices"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-
-	models "github.com/stokaro/kc/internal/models"
-	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	"github.com/stokaro/kc/tui/panel"
 	table "github.com/stokaro/kc/tui/table"
 )
 
@@ -32,40 +25,35 @@ func (f *staleRowsFolder) Stale() (time.Time, error) {
 	return f.since, f.err
 }
 
-func refused() error {
-	return &url.Error{Op: "Get", URL: "https://10.0.0.1:6443/api/v1/pods", Err: &net.OpError{Op: "dial", Net: "tcp", Err: os.NewSyscallError("connect", syscall.ECONNREFUSED)}}
-}
-
 func staleTestRows() []table.Row {
 	return []table.Row{
-		models.BackItem{},
-		models.NewSimpleItem("web-1", []string{"web-1", "Running"}, nil, models.NotReadyStyle()),
+		parentRow{},
+		newRow("web-1", []string{"web-1", "Running"}, &notReadyStyle),
 	}
 }
 
 func TestStaleFolderMarksTheFrame(t *testing.T) {
 	since := time.Date(2026, 11, 28, 15, 4, 5, 0, time.Local)
+	errDown := errors.New("connection refused")
+	byHook := func(at time.Time, err error) []string {
+		return []string{err.Error() + " since " + at.Format(time.TimeOnly), err.Error()}
+	}
 	tests := []struct {
 		name  string
 		since time.Time
-		err   error
+		hook  func(time.Time, error) []string
 		alert []string
 	}{
-		{
-			name: "unreachable", since: since, err: refused(),
-			alert: []string{"unreachable since 15:04:05, retrying", "unreachable since 15:04:05", "unreachable"},
-		},
-		{
-			name: "credentials", since: since, err: apierrors.NewUnauthorized("token expired"),
-			alert: []string{"credentials rejected since 15:04:05, retrying", "credentials rejected since 15:04:05", "credentials rejected"},
-		},
-		{name: "current", since: time.Time{}},
+		{name: "default", since: since, alert: []string{"stale since 15:04:05", "stale"}},
+		{name: "hook", since: since, hook: byHook, alert: []string{"connection refused since 15:04:05", "connection refused"}},
+		{name: "current", since: time.Time{}, hook: byHook},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
-			w := folderWidget(t, &staleRowsFolder{rows: staleTestRows(), since: tt.since, err: tt.err}, 40, 10)
-			info := w.FrameInfo(t.Context(), panelcontent.FrameInfoRequest{Width: 40})
+			f := &staleRowsFolder{rows: staleTestRows(), since: tt.since, err: errDown}
+			w := folderWidget(t, f, Hooks{StaleAlert: tt.hook}, 40, 10)
+			info := w.FrameInfo(t.Context(), panel.FrameInfoRequest{Width: 40})
 			if !slices.Equal(info.Alert, tt.alert) {
 				t.Errorf("Alert = %q, want %q", info.Alert, tt.alert)
 			}
@@ -78,7 +66,7 @@ func TestStaleFolderMarksTheFrame(t *testing.T) {
 func TestStaleRowsKeepTheirCells(t *testing.T) {
 	ctx := t.Context()
 	src := &staleRowsFolder{rows: staleTestRows(), since: time.Now(), err: errors.New("connection refused")}
-	rows := newDisplayList(src).Lines(ctx, 0, 2)
+	rows := newDisplayList(src, nil).Lines(ctx, 0, 2)
 	if len(rows) != 2 {
 		t.Fatalf("got %d rows, want 2", len(rows))
 	}
@@ -97,8 +85,8 @@ func TestStaleRowsKeepTheirCells(t *testing.T) {
 
 	// The control: the same rows, current, keep their own colors.
 	src.since = time.Time{}
-	_, _, styles, _ = newDisplayList(src).Lines(ctx, 0, 2)[1].Columns()
-	if len(styles) == 0 || styles[0] == &staleStyle || !sameColor(styles[0].GetForeground(), models.NotReadyStyle().GetForeground()) {
+	_, _, styles, _ = newDisplayList(src, nil).Lines(ctx, 0, 2)[1].Columns()
+	if len(styles) == 0 || styles[0] == &staleStyle || !sameColor(styles[0].GetForeground(), notReadyStyle.GetForeground()) {
 		t.Errorf("current row style = %v, want its own color", styles)
 	}
 }
