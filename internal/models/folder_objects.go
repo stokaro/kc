@@ -1055,6 +1055,7 @@ func (s *liveObjectRowSource) ensureLocked(ctx context.Context) {
 	}
 	if s.deps == nil {
 		started := time.Now()
+		s.dirty = false
 		rows, missing, err := loadChecked(ctx, s.populate, s.namespaceCheck)
 		s.applyLoadLocked(ctx, started, rows, missing, err)
 		return
@@ -1186,6 +1187,7 @@ func (s *liveObjectRowSource) listProblem() error {
 
 // applyLoadLocked stores the result of a list load that began at started:
 // its rows, or its error, and missing, the answer of the namespace check.
+// The caller cleared dirty when the load began.
 func (s *liveObjectRowSource) applyLoadLocked(ctx context.Context, started time.Time, rows []table.Row, missing, err error) {
 	s.loadErr, s.nsMissing = err, missing
 	if err != nil {
@@ -1205,7 +1207,8 @@ func (s *liveObjectRowSource) applyLoadLocked(ctx context.Context, started time.
 	s.failingSince = time.Time{}
 	s.all = rows
 	s.applyFilterLocked()
-	s.dirty = false
+	// dirty was cleared when the load began; an event since then set it
+	// again and must not be lost.
 }
 
 func (s *liveObjectRowSource) rebuildIndexLocked() {
