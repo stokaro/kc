@@ -53,6 +53,7 @@ import (
 	describe "github.com/stokaro/kc/pkg/describe"
 	"github.com/stokaro/kc/pkg/kubeconfig"
 	tuihelp "github.com/stokaro/kc/tui/help"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/menubar"
 	viewpkg "github.com/stokaro/kc/tui/viewer"
 )
@@ -60,7 +61,7 @@ import (
 // EscTimeoutMsg ends the Esc sequence of a dialog when its timeout
 // expires. seq numbers the Esc it was started for, so the timeout of an
 // earlier Esc leaves a newer one alone. The panels' Esc prefix has its own
-// message, escPrefixTimeoutMsg.
+// message, tuikeys.EscTimeoutMsg.
 type EscTimeoutMsg struct{ seq uint64 }
 
 // FolderDirtyMsg requests an immediate refresh for the given panel.
@@ -200,18 +201,14 @@ type App struct {
 	activePanel  int // 0 = left, 1 = right
 	showTerminal bool
 	allResources []schema.GroupVersionKind
-	// escPressed is set while the Esc prefix waits for its key (see
-	// armEscPrefix); escSeq numbers the prefixes, so the timeout of an
-	// earlier one does not end a newer one.
-	escPressed bool
-	escSeq     uint64
+	// prefixes is the Esc or C-x prefix that waits for its key at the
+	// panels and the dashboard (key_prefix.go).
+	prefixes tuikeys.Prefixes
 	// optionHintShown is set once the hint about Option not sending Meta
 	// has been shown (see optionMetaHint).
 	optionHintShown bool
 	// menuBar is the F9 pull-down menu bar (see menu_bar.go).
 	menuBar menubar.Bar
-	// ctrlXPending is set after C-x, the prefix of mc's two-key commands.
-	ctrlXPending bool
 	// Data providers
 	kubeMgr *kubeconfig.Manager
 	clPool  *kccluster.Pool
@@ -309,7 +306,7 @@ type App struct {
 	mainViewCache         cachedView
 	terminalAreaCache     cachedView
 	activeCommandSelector *CommandSelectorModel
-	commandKeys           commandHotkeys // hotkeys of custom commands; see command_hotkeys.go
+	commandKeys           tuikeys.Map // hotkeys of custom commands; see command_hotkeys.go
 	functionBar           *functionBar
 	// Namespace auto-navigation state
 	// panelScope is each panel's namespace scope (models.AllNamespaces for
@@ -406,7 +403,6 @@ func NewApp() *App {
 		activePanel:            0,
 		showTerminal:           false,
 		allResources:           make([]schema.GroupVersionKind, 0),
-		escPressed:             false,
 		viewConfig:             NewViewConfig(),
 		namespaceCreatePanel:   -1,
 		leftPanelWidthPercent:  50,

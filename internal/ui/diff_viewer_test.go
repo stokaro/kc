@@ -358,7 +358,7 @@ func TestCtrlXOtherKeyIsDropped(t *testing.T) {
 	model, _ := app.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
 	model, _ = model.(*App).Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	app = model.(*App)
-	if app.ctrlXPending {
+	if ctrlXPending(app) {
 		t.Fatal("prefix still pending")
 	}
 	model, _ = app.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})

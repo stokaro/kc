@@ -187,7 +187,7 @@ func TestDashboardOpensOverUnchangedPanelsEnvtest(t *testing.T) {
 
 	// A lone Esc closes the dashboard when the Esc timeout passes.
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	_, _ = app.Update(escPrefixTimeoutMsg{seq: app.escSeq})
+	_, _ = app.Update(escTimeoutOf(t, app))
 	if app.dashboardOpen() {
 		t.Fatal("Esc did not close the dashboard")
 	}

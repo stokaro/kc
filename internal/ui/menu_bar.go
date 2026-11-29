@@ -353,7 +353,7 @@ func (a *App) openMenuBar(i int) {
 	if a.showTerminal {
 		return
 	}
-	a.escPressed = false
+	a.prefixes.DropEsc()
 	if i < 0 {
 		a.menuBar.Open(a.menuBarMenus(), a.width)
 	} else {

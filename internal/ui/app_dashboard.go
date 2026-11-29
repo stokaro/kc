@@ -18,6 +18,7 @@ import (
 	"github.com/stokaro/kc/internal/ui/dashboard"
 	infowidget "github.com/stokaro/kc/internal/ui/panelcontent/info"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/menubar"
 )
 
@@ -220,7 +221,7 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 		a.invalidateView("dashboard")
 		return cmd, true
 	}
-	if t, ok := msg.(escPrefixTimeoutMsg); ok {
+	if t, ok := msg.(tuikeys.EscTimeoutMsg); ok {
 		return a.dashboardEscTimeout(t), true
 	}
 	// A resize reaches the dashboard also under a dialog: it is the help
@@ -245,7 +246,7 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 		return a.dashboardPress(msg), true
 	case tea.MouseClickMsg:
 		// A click is an action of its own: a pending Esc is dropped.
-		a.escPressed = false
+		a.prefixes.DropEsc()
 		m := msg.Mouse()
 		switch {
 		case m.Y == a.height-1:
@@ -275,19 +276,19 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 // still steps back once; when that step closed the dashboard, the key goes
 // to the panels, as it did when Esc closed the dashboard at once (ADR 0381).
 func (a *App) dashboardPress(press tea.KeyPressMsg) tea.Cmd {
-	if d, ok := altDigit(press); ok {
-		a.escPressed = false
+	if d, ok := tuikeys.MetaDigit(press); ok {
+		a.prefixes.DropEsc()
 		fk, _ := digitFunctionKeyName(d)
 		return a.dashboardKey(fk)
 	}
 	key := press.String()
-	if !a.escPressed {
+	if !a.escPending() {
 		if key == "esc" {
 			return a.armEscPrefix()
 		}
 		return a.dashboardKey(key)
 	}
-	a.escPressed = false
+	a.prefixes.DropEsc()
 	if fk, ok := digitFunctionKeyName(key); ok {
 		return a.dashboardKey(fk)
 	}
@@ -304,8 +305,8 @@ func (a *App) dashboardPress(press tea.KeyPressMsg) tea.Cmd {
 
 // dashboardEscTimeout steps back when a lone Esc waited out the Esc
 // timeout, unless a dialog or the menu bar opened in the meantime.
-func (a *App) dashboardEscTimeout(msg escPrefixTimeoutMsg) tea.Cmd {
-	if !a.endEscPrefix(msg) {
+func (a *App) dashboardEscTimeout(msg tuikeys.EscTimeoutMsg) tea.Cmd {
+	if !a.prefixes.Expire(msg) {
 		return nil
 	}
 	if a.menuBar.IsOpen() || (a.modalManager != nil && a.modalManager.IsModalVisible()) {
@@ -340,9 +341,9 @@ func (a *App) dashboardKey(key string) tea.Cmd {
 
 // dashboardFunctionKeyClick runs the F-key under column x of the bar.
 func (a *App) dashboardFunctionKeyClick(x int) tea.Cmd {
-	keys := a.dash.model.FunctionKeys()
-	i := prefixedFunctionKeyAt(a.prefixMarker(), len(keys), a.width, x)
-	if i < 0 || !keys[i].Enabled || keys[i].Label == "" {
+	bar := a.dashboardBar()
+	i := bar.At(a.width, x)
+	if i < 0 || !bar.Slots[i].Enabled || bar.Slots[i].Label == "" {
 		return nil
 	}
 	return a.dashboardKey(fmt.Sprintf("f%d", i+1))
@@ -374,14 +375,15 @@ func (a *App) dashboardResult(cmd tea.Cmd, act dashboard.Action) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// dashboardKeys are the F-key bar under the dashboard.
-func (a *App) dashboardKeys() []functionKey {
+// dashboardBar is the F-key bar under the dashboard, after the marker of a
+// pending prefix.
+func (a *App) dashboardBar() tuikeys.Bar {
 	fk := a.dash.model.FunctionKeys()
-	keys := make([]functionKey, len(fk))
+	slots := make([]tuikeys.Slot, len(fk))
 	for i, k := range fk {
-		keys[i] = functionKey{Key: fmt.Sprintf("%2d", i+1), Label: k.Label, Enabled: k.Enabled}
+		slots[i] = tuikeys.Slot{Key: fmt.Sprintf("%2d", i+1), Label: k.Label, Enabled: k.Enabled}
 	}
-	return keys
+	return tuikeys.Bar{Slots: slots, Prefix: a.prefixes.Marker()}
 }
 
 // openDashboardLogs makes w the investigation window and shows the logs
@@ -466,7 +468,7 @@ func (d *dashboardState) stopEngine() {
 
 // dashboardScreen is the dashboard and its key bar, without dialogs.
 func (a *App) dashboardScreen() string {
-	bottom := renderPrefixedFunctionKeys(a.prefixMarker(), a.dashboardKeys(), a.width)
+	bottom := a.dashboardBar().Render(a.width)
 	if a.toastActive && !a.toastOnCommandLine() {
 		bottom = renderToast(a.toastText, a.toastInfo, a.width)
 	}

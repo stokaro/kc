@@ -12,6 +12,16 @@ version's heading.
 
 ## Unreleased
 
+### Added
+
+- `keys`, formerly part of kc: the function key bar (`Bar`, `Slot`, with
+  the slot layout `Starts`, `RenderAt` and the click mapping `Bar.At`), the
+  marker of a pending prefix, the Esc and C-x prefixes (`Prefixes`, with a
+  numbered Esc timeout, `EscTimeoutMsg`), Meta digits and Esc digits as
+  function keys (`MetaDigit`, `DigitFunctionKey`), key names in mc notation
+  (`Name`, `Parse`) and a key map that derives the Esc and Meta forms of
+  each binding (`Map`).
+
 ## v0.2.0 - 2026-11-29
 
 The seams of the packages that were almost generic: skins, the help viewer,

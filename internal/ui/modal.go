@@ -15,6 +15,7 @@ import (
 
 	"github.com/stokaro/kc/internal/help"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/overlay"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
@@ -324,7 +325,7 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Tick(m.escTimeout, func(time.Time) tea.Msg { return EscTimeoutMsg{seq: seq} })
 		case "1", "2", "3", "4", "5", "6", "7", "8", "9", "0":
 			if m.escPressed {
-				if fk, ok := functionKeyFromDigit(msg.String()); ok {
+				if fk, ok := tuikeys.DigitFunctionKey(msg.String()); ok {
 					m.escPressed = false
 					rerouted = tea.KeyPressMsg(tea.Key{Code: fk})
 					break
@@ -337,8 +338,8 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			// M-<digit> is the F-key, as Esc <digit> is: tmux before 3.5
 			// joins a fast Esc and digit into one Meta key (ADR 0381).
 			if press, ok := msg.(tea.KeyPressMsg); ok {
-				if d, ok := altDigit(press); ok {
-					fk, _ := functionKeyFromDigit(d)
+				if d, ok := tuikeys.MetaDigit(press); ok {
+					fk, _ := tuikeys.DigitFunctionKey(d)
 					m.escPressed = false
 					rerouted = tea.KeyPressMsg(tea.Key{Code: fk})
 					break
@@ -826,13 +827,13 @@ func (m *Modal) buildFooter(includeEsc bool) string {
 		}
 	}
 
-	var keys []functionKey
+	var keys []tuikeys.Slot
 	var hotkeys []string
 	if numbered {
-		keys = make([]functionKey, 10)
+		keys = make([]tuikeys.Slot, 10)
 		hotkeys = make([]string, 10)
 		for i := range keys {
-			keys[i] = functionKey{Key: fmt.Sprintf("%2d", i+1)}
+			keys[i] = tuikeys.Slot{Key: fmt.Sprintf("%2d", i+1)}
 			hotkeys[i] = fmt.Sprintf("F%d", i+1)
 		}
 		if withHelp {
@@ -840,11 +841,11 @@ func (m *Modal) buildFooter(includeEsc bool) string {
 		}
 	} else {
 		if withHelp {
-			keys = append(keys, functionKey{Key: " F1", Label: "Help", Enabled: true})
+			keys = append(keys, tuikeys.Slot{Key: " F1", Label: "Help", Enabled: true})
 			hotkeys = append(hotkeys, "F1")
 		}
 		if includeEsc && m.closeOnSingleEsc && !hasEsc {
-			keys = append(keys, functionKey{Key: " Esc", Label: "Close", Enabled: true})
+			keys = append(keys, tuikeys.Slot{Key: " Esc", Label: "Close", Enabled: true})
 			hotkeys = append(hotkeys, "Esc")
 		}
 	}
@@ -854,7 +855,7 @@ func (m *Modal) buildFooter(includeEsc bool) string {
 			keys[n-1].Enabled = hint.Enabled
 			continue
 		}
-		keys = append(keys, functionKey{Key: " " + hint.Key, Label: hint.Label, Enabled: hint.Enabled})
+		keys = append(keys, tuikeys.Slot{Key: " " + hint.Key, Label: hint.Label, Enabled: hint.Enabled})
 		hotkeys = append(hotkeys, hint.Key)
 	}
 	return m.renderFooterSlots(keys, hotkeys, numbered)
@@ -883,7 +884,7 @@ func (m *Modal) footerStatus(lineWidth, naturalTotal int, numbered bool) (status
 // Esc Esc reads as the way to close at once.
 func (m *Modal) escMarker() string {
 	if m.escPressed && m.closeOnEscTimeout {
-		return "Esc-"
+		return tuikeys.Esc.Marker()
 	}
 	return ""
 }
@@ -916,7 +917,7 @@ func (m *Modal) titleStatus(width int) string {
 	return strings.TrimRight(ansi.Strip(status), " ")
 }
 
-func (m *Modal) renderFooterSlots(keys []functionKey, hotkeys []string, numbered bool) string {
+func (m *Modal) renderFooterSlots(keys []tuikeys.Slot, hotkeys []string, numbered bool) string {
 	natural := make([]int, len(keys))
 	naturalTotal := 0
 	for i, k := range keys {
@@ -927,7 +928,7 @@ func (m *Modal) renderFooterSlots(keys []functionKey, hotkeys []string, numbered
 	// A pending Esc takes the left of the line; the keys and the status
 	// share the rest, and their hotspots move right by its width.
 	marker := m.escMarker()
-	mw := prefixMarkerWidth(marker, m.width)
+	mw := tuikeys.MarkerWidth(marker, m.width)
 	lineWidth := m.width - mw
 
 	status, statusWidth := m.footerStatus(lineWidth, naturalTotal, numbered)
@@ -962,10 +963,7 @@ func (m *Modal) renderFooterSlots(keys []functionKey, hotkeys []string, numbered
 			enabled: k.Enabled && strings.TrimSpace(k.Label) != "",
 		})
 	}
-	footer := renderFunctionKeySlotsAt(keys, starts)
-	if mw > 0 {
-		footer = prefixMarkerStyle.Render(truncateStringToWidth(" "+marker+" ", mw)) + footer
-	}
+	footer := tuikeys.Marker(marker, m.width) + tuikeys.RenderAt(keys, starts)
 	if status == "" {
 		return footer
 	}
@@ -1041,7 +1039,7 @@ func (m *Modal) fullscreenTitle(style lipgloss.Style, width int, rule func(...st
 
 // footerSlotNatural is the width a key needs: its key, its label and one
 // cell of space after them.
-func footerSlotNatural(k functionKey) int {
+func footerSlotNatural(k tuikeys.Slot) int {
 	return lipgloss.Width(k.Key) + lipgloss.Width(k.Label) + 1
 }
 
@@ -1055,7 +1053,7 @@ func footerSlotNatural(k functionKey) int {
 // narrow for the first keep keys cuts their labels.
 func layoutFooterSlots(natural []int, keep, width int) (int, []int) {
 	n := len(natural)
-	equal := functionKeySlotStarts(n, width)
+	equal := tuikeys.Starts(n, width)
 	fits := true
 	for i, w := range natural {
 		if w > equal[i+1]-equal[i] {
@@ -1075,7 +1073,7 @@ func layoutFooterSlots(natural []int, keep, width int) (int, []int) {
 		total -= natural[n]
 	}
 	if total > width || n == 0 {
-		return n, functionKeySlotStarts(n, width)
+		return n, tuikeys.Starts(n, width)
 	}
 	spare := width - total
 	starts := make([]int, n+1)
@@ -1175,33 +1173,6 @@ func keyMsgForLabel(label string) (tea.KeyMsg, bool) {
 		return nil, false
 	}
 	return nil, false
-}
-
-func functionKeyFromDigit(d string) (rune, bool) {
-	switch d {
-	case "1":
-		return tea.KeyF1, true
-	case "2":
-		return tea.KeyF2, true
-	case "3":
-		return tea.KeyF3, true
-	case "4":
-		return tea.KeyF4, true
-	case "5":
-		return tea.KeyF5, true
-	case "6":
-		return tea.KeyF6, true
-	case "7":
-		return tea.KeyF7, true
-	case "8":
-		return tea.KeyF8, true
-	case "9":
-		return tea.KeyF9, true
-	case "0":
-		return tea.KeyF10, true
-	default:
-		return 0, false
-	}
 }
 
 func (m *Modal) footerCursorForView() *tea.Cursor {

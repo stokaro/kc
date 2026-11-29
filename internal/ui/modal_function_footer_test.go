@@ -8,6 +8,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	tuikeys "github.com/stokaro/kc/tui/keys"
 )
 
 type hintedModel struct {
@@ -52,7 +54,7 @@ func TestModalFunctionKeyFooterUsesSlots(t *testing.T) {
 		t.Fatalf("function key footer should not show Esc, got %q", plain)
 	}
 
-	starts := functionKeySlotStarts(10, 100)
+	starts := tuikeys.Starts(10, 100)
 	if key, enabled := m.keyAtFooterColumn(starts[6]); key != "F7" || !enabled {
 		t.Fatalf("slot 7 maps to %q (enabled=%t), want enabled F7", key, enabled)
 	}
@@ -92,7 +94,7 @@ func TestModalDialogFooterUsesSlots(t *testing.T) {
 	if got := lipgloss.Width(m.buildFooter(false)); got != 100 {
 		t.Fatalf("dialog footer is %d columns wide, want 100", got)
 	}
-	starts := functionKeySlotStarts(2, 100)
+	starts := tuikeys.Starts(2, 100)
 	if !strings.HasPrefix(plain, " EnterApply") || !strings.HasPrefix(plain[starts[1]:], " EscCancel") {
 		t.Fatalf("dialog footer should use two equal slots, got %q", plain)
 	}

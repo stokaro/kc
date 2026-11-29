@@ -45,6 +45,7 @@ for Windows, but nothing tests them there.
 | [`table`](https://pkg.go.dev/github.com/stokaro/kc/tui/table) | A table over a long list that reads only the rows on screen, with the cursor and marks kept by row ID. |
 | [`dialog`](https://pkg.go.dev/github.com/stokaro/kc/tui/dialog) | The widgets and keys of mc's dialogs: input lines, check boxes, rules and buttons in a form. |
 | [`menubar`](https://pkg.go.dev/github.com/stokaro/kc/tui/menubar) | The F9 pull-down menu bar, with menus described as data. |
+| [`keys`](https://pkg.go.dev/github.com/stokaro/kc/tui/keys) | The function key bar, the Esc and C-x prefixes, Meta digits as function keys, key names in mc notation and a key map. |
 | [`viewer`](https://pkg.go.dev/github.com/stokaro/kc/tui/viewer) | The F3 text viewer with syntax highlighting and search, for text in memory and for files too large for it. |
 | [`help`](https://pkg.go.dev/github.com/stokaro/kc/tui/help) | The F1 help: a book of linked Markdown pages, its search, and a viewer with mc's keys and colors. |
 | [`pagedfile`](https://pkg.go.dev/github.com/stokaro/kc/tui/pagedfile) | Block-wise reading of large text files, with a bounded cache and a streaming search. |

@@ -89,7 +89,9 @@ func TestFollowerPanelsLeaveTheRowKeysAlone(t *testing.T) {
 					if writable && !app.rightPanel.Capabilities(t.Context()).CanEdit {
 						t.Fatal("the followed row cannot be edited; the test checks nothing")
 					}
-					app.escPressed = k.esc
+					if k.esc {
+						armEsc(app)
+					}
 					_, cmd := app.Update(k.msg)
 					if toast := findToast(cmd); toast != nil {
 						t.Fatalf("%s showed %q", k.name, toast.text)
@@ -145,7 +147,7 @@ func TestF7IsLabeledAndRefusedOnlyInNamespaces(t *testing.T) {
 	t.Run("Esc 7 outside /namespaces, read-only", func(t *testing.T) {
 		app, panel := readOnlyTestApp(t, false)
 		panel.SetCurrentPath("/deployments")
-		app.escPressed = true
+		armEsc(app)
 		if _, cmd := app.handleKeyMsg(tea.KeyPressMsg{Code: '7', Text: "7"}, nil); findToast(cmd) != nil {
 			t.Fatalf("Esc 7 in /deployments showed %q", findToast(cmd).text)
 		}
@@ -185,7 +187,7 @@ func TestF2SaysWhyTheUserMenuIsEmpty(t *testing.T) {
 		// Read-only mode hides a dangerous command.
 		app, _ := readOnlyTestApp(t, false)
 		app.cfg.Commands = []appconfig.CommandConfig{{Name: "Restart", Command: "kubectl rollout restart", Dangerous: true}}
-		app.escPressed = true
+		armEsc(app)
 		_, cmd := app.handleKeyMsg(tea.KeyPressMsg{Code: '2', Text: "2"}, nil)
 		toast := findToast(cmd)
 		if toast == nil || !strings.HasPrefix(toast.text, "No user menu entry applies here") {

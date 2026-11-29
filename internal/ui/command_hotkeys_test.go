@@ -5,6 +5,7 @@ package ui
 // have no exported surface.
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,41 +13,30 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 )
 
-func TestHotkeyOf(t *testing.T) {
+// The names tuikeys.Name gives key presses are the hotkeys ParseHotkey
+// writes, so a custom command's hotkey matches its key. tui/keys tests the
+// names themselves.
+func TestHotkeyNotationsAgree(t *testing.T) {
 	t.Parallel()
-	tests := []struct {
-		name string
-		key  tea.Key
-		want string
-	}{
-		{name: "alt digit", key: tea.Key{Code: '1', Mod: tea.ModAlt}, want: "M-1"},
-		{name: "alt shift letter", key: tea.Key{Code: 'h', Mod: tea.ModAlt | tea.ModShift}, want: "M-H"},
-		{name: "alt upper letter", key: tea.Key{Code: 'H', Mod: tea.ModAlt}, want: "M-H"},
-		{name: "alt shifted code", key: tea.Key{Code: '1', ShiftedCode: '!', Mod: tea.ModAlt | tea.ModShift}, want: "M-!"},
-		{name: "ctrl x", key: tea.Key{Code: 'x', Mod: tea.ModCtrl}, want: "C-x"},
-		{name: "ctrl alt", key: tea.Key{Code: 'x', Mod: tea.ModCtrl | tea.ModAlt}, want: "C-M-x"},
-		{name: "plain", key: tea.Key{Code: 'a', Text: "a"}, want: "a"},
-		{name: "f11", key: tea.Key{Code: tea.KeyF11}, want: "F11"},
-		{name: "shift f11", key: tea.Key{Code: tea.KeyF11, Mod: tea.ModShift}, want: ""},
-		{name: "enter", key: tea.Key{Code: tea.KeyEnter}, want: ""},
-		{name: "space", key: tea.Key{Code: ' ', Mod: tea.ModAlt}, want: ""},
-		{name: "ctrl digit", key: tea.Key{Code: '1', Mod: tea.ModCtrl}, want: ""},
+	for _, k := range []tea.Key{{Code: '1', Mod: tea.ModAlt}, {Code: 'h', Mod: tea.ModAlt | tea.ModShift}, {Code: 'x', Mod: tea.ModCtrl | tea.ModAlt}, {Code: tea.KeyF12}} {
+		name := tuikeys.Name(tea.KeyPressMsg(k))
+		norm, err := appconfig.ParseHotkey(name)
+		if err != nil || norm != name {
+			t.Errorf("ParseHotkey(%q) = %q, %v; notations differ", name, norm, err)
+		}
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			if got := hotkeyOf(tea.KeyPressMsg(tc.key)); got != tc.want {
-				t.Fatalf("hotkeyOf(%+v) = %q, want %q", tc.key, got, tc.want)
-			}
-		})
-	}
-	// Every key ParseHotkey accepts must be one hotkeyOf can produce.
-	for _, k := range []tea.Key{{Code: '1', Mod: tea.ModAlt}, {Code: 'x', Mod: tea.ModCtrl}, {Code: tea.KeyF12}} {
-		got := hotkeyOf(tea.KeyPressMsg(k))
-		if norm, err := appconfig.ParseHotkey(got); err == nil && norm != got {
-			t.Errorf("ParseHotkey(%q) = %q, notations differ", got, norm)
+	// Every hotkey ParseHotkey accepts binds in the key map.
+	for _, hotkey := range []string{"M-1", "M-H", "C-M-x", "F11", "F24", "C-x 1", "C-x C-d", "M-!"} {
+		key, err := appconfig.ParseHotkey(hotkey)
+		if err != nil {
+			t.Fatalf("ParseHotkey(%q): %v", hotkey, err)
+		}
+		var m tuikeys.Map
+		if err := m.Bind(key, func() tea.Cmd { return nil }); err != nil {
+			t.Errorf("Bind(%q): %v", key, err)
 		}
 	}
 }
@@ -179,7 +169,7 @@ func TestCommandHotkeyDispatch(t *testing.T) {
 		appconfig.CommandConfig{Name: "Shadow", Command: "echo s", Type: appconfig.CommandTypeGlobal, Hotkey: "M-s", Confirm: appconfig.CommandConfirm{Enabled: true}},
 		appconfig.CommandConfig{Name: "Chord", Command: "echo c", Type: appconfig.CommandTypeGlobal, Hotkey: "C-x 1", Confirm: appconfig.CommandConfirm{Enabled: true}},
 	)
-	if _, ok := app.commandKeys.keys["M-s"]; ok {
+	if slices.Contains(app.commandKeys.Keys(), "M-s") {
 		t.Fatalf("a hotkey that shadows a built-in key must not be bound")
 	}
 	// No object under the cursor: the selector command does not apply.
@@ -188,13 +178,13 @@ func TestCommandHotkeyDispatch(t *testing.T) {
 	}
 	// An unbound key after C-x is dropped, the chord ends.
 	pressHotkeyApp(t, app, tea.Key{Code: 'x', Mod: tea.ModCtrl})
-	if !app.ctrlXPending {
+	if !ctrlXPending(app) {
 		t.Fatalf("C-x must arm the prefix")
 	}
 	if cmd := pressHotkeyApp(t, app, tea.Key{Code: '9', Text: "9"}); cmd != nil || app.modalManager.IsModalVisible() {
 		t.Fatalf("the key after C-x must be used up")
 	}
-	if app.ctrlXPending {
+	if ctrlXPending(app) {
 		t.Fatalf("the chord must end after one key")
 	}
 	if _, ok := app.handleCommandHotkey(tea.KeyPressMsg{Code: '1', Text: "1"}); ok {
@@ -208,7 +198,7 @@ func TestCommandHotkeyDispatch(t *testing.T) {
 	// With text on the shell line, C-x stays with the shell.
 	typeOnShellLine(app, "ls")
 	pressHotkeyApp(t, app, tea.Key{Code: 'x', Mod: tea.ModCtrl})
-	if app.ctrlXPending {
+	if ctrlXPending(app) {
 		t.Fatalf("C-x must go to the shell line while it has text")
 	}
 }
@@ -223,8 +213,8 @@ func TestLoadCommandHotkeysReportsProblems(t *testing.T) {
 	if cmd := app.loadCommandHotkeys(); cmd == nil {
 		t.Fatalf("a duplicate hotkey must be reported")
 	}
-	if len(app.commandKeys.keys) != 1 || app.cfg.Commands[1].Hotkey != "M-1" {
-		t.Fatalf("keys %v; the configuration must stay as written", app.commandKeys.keys)
+	if len(app.commandKeys.Keys()) != 1 || app.cfg.Commands[1].Hotkey != "M-1" {
+		t.Fatalf("keys %v; the configuration must stay as written", app.commandKeys.Keys())
 	}
 }
 

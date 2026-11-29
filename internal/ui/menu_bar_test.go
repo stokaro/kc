@@ -10,6 +10,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	tuikeys "github.com/stokaro/kc/tui/keys"
 )
 
 func newMenuTestApp(t *testing.T) *App {
@@ -199,7 +201,7 @@ func TestMenuBarMouse(t *testing.T) {
 	if pull < 0 {
 		t.Fatal("no PullDn slot in the function key bar")
 	}
-	x := functionKeySlotStarts(len(keys), app.width)[pull]
+	x := tuikeys.Starts(len(keys), app.width)[pull]
 	app = feedMenu(app, tea.MouseClickMsg{X: x, Y: app.height - 1, Button: tea.MouseLeft},
 		tea.MouseReleaseMsg{X: x, Y: app.height - 1, Button: tea.MouseLeft})
 	if !app.menuBar.IsOpen() {

@@ -12,6 +12,7 @@ import (
 	models "github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/pkg/appconfig"
 	"github.com/stokaro/kc/pkg/kubeconfig"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 )
 
 func TestResolveReadOnly(t *testing.T) {
@@ -179,7 +180,7 @@ func TestReadOnlyHandlersRefuse(t *testing.T) {
 			return p.invokeActionIfAllowed(t.Context(), PanelActionCreateNamespace)
 		}},
 		{name: "Esc 8", action: "Delete", run: func(a *App, p *Panel) tea.Cmd {
-			a.escPressed = true
+			armEsc(a)
 			_, cmd := a.handleKeyMsg(tea.KeyPressMsg{Code: '8', Text: "8"}, nil)
 			return cmd
 		}},
@@ -216,7 +217,7 @@ func TestReadOnlyHandlersRefuse(t *testing.T) {
 func functionKeyX(a *App, id functionKeyID) int {
 	state := a.functionBarState()
 	keys := panelFunctionKeys(state)
-	starts := functionKeySlotStarts(len(keys), state.Width)
+	starts := tuikeys.Starts(len(keys), state.Width)
 	for i, k := range keys {
 		if k.ID == id {
 			return starts[i] + 1

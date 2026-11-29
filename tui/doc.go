@@ -14,6 +14,8 @@
 //   - table: a table over a long list that reads only the rows on screen.
 //   - dialog: the widgets and the key handling of mc's dialogs.
 //   - menubar: the F9 pull-down menu bar.
+//   - keys: the function key bar, the Esc and C-x prefixes, key names in
+//     mc notation and a key map.
 //   - viewer: the F3 text viewer, for text in memory and for paged files.
 //   - help: the F1 help, a book of linked Markdown pages with search.
 //   - pagedfile: block-wise reading of files too large for memory.

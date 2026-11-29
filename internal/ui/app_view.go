@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/overlay"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
@@ -337,7 +338,7 @@ func (a *App) functionBarState() functionBarState {
 		ToastInfo:    a.toastInfo,
 		ShowTerminal: a.showTerminal,
 		ActivePanel:  a.activePanel,
-		Prefix:       a.prefixMarker(),
+		Prefix:       a.prefixes.Marker(),
 	}
 	if panel := a.activePanelRef(); panel != nil {
 		state.PanelHasCommandFocus = panel.HasCommandFocus()
@@ -364,7 +365,7 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 		}
 	}
 	if a.showTerminal {
-		if functionKeyAt(len(compactFunctionKeys(functionBarState{ShowTerminal: true})), a.width, x) < 0 {
+		if (tuikeys.Bar{Slots: compactFunctionKeys(functionBarState{ShowTerminal: true})}).At(a.width, x) < 0 {
 			return nil
 		}
 		a.showTerminal = false
@@ -377,7 +378,7 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 
 	state := a.functionBarState()
 	keys := panelFunctionKeys(state)
-	i := prefixedFunctionKeyAt(state.Prefix, len(keys), state.Width, x)
+	i := panelFunctionBar(state, keys).At(state.Width, x)
 	if i < 0 {
 		return nil
 	}
@@ -428,5 +429,5 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 
 // renderToggleMessage renders the key bar shown under the fullscreen terminal.
 func (a *App) renderToggleMessage() string {
-	return renderFunctionKeySlots(compactFunctionKeys(functionBarState{ShowTerminal: true}), a.width)
+	return tuikeys.Bar{Slots: compactFunctionKeys(functionBarState{ShowTerminal: true})}.Render(a.width)
 }

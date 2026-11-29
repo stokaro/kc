@@ -15,6 +15,7 @@ import (
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	"github.com/stokaro/kc/internal/workloadaction"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/kittygfx"
 	"github.com/stokaro/kc/tui/viewer"
 )
@@ -837,9 +838,9 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		// panel shows stale rows.
 		a.refreshPanelAfterEdit(msg.target.panelIdx)
 		return a, nil
-	case escPrefixTimeoutMsg:
+	case tuikeys.EscTimeoutMsg:
 		// The Esc prefix waited out its timeout with no key.
-		a.endEscPrefix(msg)
+		a.prefixes.Expire(msg)
 		return a, nil
 	case EscTimeoutMsg:
 		// A dialog's Esc timeout after the dialog closed.
@@ -1228,7 +1229,7 @@ func passesModal(msg tea.Msg) bool {
 		// Panel content keeps loading behind a dialog; a dropped result
 		// would leave the widget waiting for it.
 		return true
-	case escPrefixTimeoutMsg:
+	case tuikeys.EscTimeoutMsg:
 		// The panels' Esc prefix ends behind a dialog too, so it cannot
 		// take the first key after the dialog closes.
 		return true

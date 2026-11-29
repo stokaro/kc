@@ -90,7 +90,7 @@ func routingStateOf(ctx context.Context, a *App) routingState {
 		modal:       a.modalManager.TopName(),
 		menuBar:     a.menuBar.IsOpen(),
 		quickSearch: a.leftPanel.QuickSearchActive() || a.rightPanel.QuickSearchActive(),
-		escPrefix:   a.escPressed, ctrlX: a.ctrlXPending,
+		escPrefix:   a.escPending(), ctrlX: ctrlXPending(a),
 	}
 }
 
@@ -472,8 +472,8 @@ func TestShellLineKeyEndsEscPrefix(t *testing.T) {
 	if got := shell.take(); got != "lsx\x154" {
 		t.Errorf("the shell read %q, want %q", got, "lsx\x154")
 	}
-	if app.escPressed || app.modalManager.TopName() != "" {
-		t.Errorf("kc took a key: Esc prefix %v, dialog %q", app.escPressed, app.modalManager.TopName())
+	if app.escPending() || app.modalManager.TopName() != "" {
+		t.Errorf("kc took a key: Esc prefix %v, dialog %q", app.escPending(), app.modalManager.TopName())
 	}
 }
 
