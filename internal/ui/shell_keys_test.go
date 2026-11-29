@@ -497,3 +497,24 @@ func TestTypedShellLineComesBeforeCommandHotkeys(t *testing.T) {
 		t.Errorf("the hotkey on an empty line opened %q, want the confirmation", name)
 	}
 }
+
+// Text pasted into an open dialog is the dialog's. It also reached the
+// shell under the panels, where a shell without bracketed paste runs each
+// pasted line as soon as it arrives.
+func TestPasteIntoADialogStaysOutOfTheShell(t *testing.T) {
+	t.Parallel()
+	a := resizeTestApp(t, 120, 40)
+	in := attachShell(t, a)
+	a.showDeleteDialog(func(m *DeleteConfirmModel) {
+		m.Configure("deployment shop/web", "kind-dev")
+		m.RequireName("web", 0, "")
+	}, nil)
+	in.take()
+	a.Update(tea.PasteMsg{Content: "web\nrm -rf x\n"})
+	if got := in.take(); got != "" {
+		t.Errorf("the shell read %q while the delete dialog was open", got)
+	}
+	if !a.screen.Modals().IsVisible() {
+		t.Fatal("the delete dialog closed")
+	}
+}

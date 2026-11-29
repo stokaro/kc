@@ -445,15 +445,27 @@ func (s *Screen) background(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-// dialog hands msg to the top dialog. Other messages than keys reach the
+// dialog hands msg to the top dialog. Messages other than input reach the
 // shell too, so its output keeps the shell line under a window current.
 func (s *Screen) dialog(msg tea.Msg) tea.Cmd {
 	cmd := s.modals.Update(msg)
 	s.modals.RefitActive()
-	if _, isKey := msg.(tea.KeyMsg); !isKey && s.shell != nil {
+	if !isInput(msg) && s.shell != nil {
 		cmd = tea.Batch(cmd, s.shell.Update(msg))
 	}
 	return cmd
+}
+
+// isInput reports whether msg is the user's input: a key, pasted text or
+// a mouse event. Input under an open dialog is the dialog's alone; the
+// shell gets the rest, such as its process output, so the shell line
+// under a window stays current.
+func isInput(msg tea.Msg) bool {
+	switch msg.(type) {
+	case tea.KeyMsg, tea.PasteMsg, tea.MouseMsg:
+		return true
+	}
+	return false
 }
 
 // resize takes the new size of the terminal.

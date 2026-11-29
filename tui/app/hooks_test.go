@@ -1,8 +1,10 @@
 package app_test
 
 import (
+	"io"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -11,6 +13,7 @@ import (
 
 	"github.com/stokaro/kc/tui/app"
 	"github.com/stokaro/kc/tui/keys"
+	"github.com/stokaro/kc/tui/modal"
 	"github.com/stokaro/kc/tui/shell"
 )
 
@@ -147,5 +150,60 @@ func TestScreenProgramShell(t *testing.T) {
 	s.SetShellFull(false)
 	if s.ShellFull() || !strings.Contains(ansi.Strip(s.View().Content), "/left") {
 		t.Error("SetShellFull(false) did not show the panels again")
+	}
+}
+
+// shellInput records what the shell would read.
+type shellInput struct {
+	mu  sync.Mutex
+	buf strings.Builder
+}
+
+func (s *shellInput) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.Write(p)
+}
+
+func (s *shellInput) Close() error { return nil }
+
+func (s *shellInput) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.String()
+}
+
+// Text pasted while a dialog is open is the dialog's. It used to reach the
+// shell too, where a shell without bracketed paste runs each pasted line.
+// A mouse event under a dialog is not the shell's either.
+func TestScreenDialogKeepsInputFromTheShell(t *testing.T) {
+	lp, _ := newPanel(t, "left")
+	rp, _ := newPanel(t, "right")
+	term := shell.New(t.Context(), shell.Config{})
+	in := &shellInput{}
+	out, outW := io.Pipe()
+	if _, err := term.Attach(out, in); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = outW.Close() })
+	s := app.New(t.Context(), lp, rp, app.Options{Terminal: term})
+	t.Cleanup(func() { _ = s.Close() })
+	s.Update(tea.WindowSizeMsg{Width: 40, Height: 10})
+	rec := &recorder{}
+	s.ShowWindow("ask", modal.NewWindow("Ask", rec, modal.EscOnce), 20, 5)
+
+	s.Update(tea.PasteMsg{Content: "rm -rf x\n"})
+	s.Update(tea.MouseClickMsg{Button: tea.MouseLeft, X: 2, Y: 2})
+	if got := in.String(); got != "" {
+		t.Errorf("the shell read %q while a dialog was open", got)
+	}
+	pasted := false
+	for _, msg := range rec.msgs {
+		if p, ok := msg.(tea.PasteMsg); ok && p.Content == "rm -rf x\n" {
+			pasted = true
+		}
+	}
+	if !pasted {
+		t.Error("the dialog did not get the pasted text")
 	}
 }
