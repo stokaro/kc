@@ -557,7 +557,9 @@ func (m *Model) Key(key string) (tea.Cmd, Action) {
 	switch key {
 	case "esc":
 		return m.back()
-	case "f10":
+	case "f10", "q":
+		// q closes at once, as in the viewers and less; a lone Esc
+		// waits for the Esc timeout and steps back one level.
 		return nil, Action{Close: true}
 	case "backspace", "ctrl+h": // terminals send DEL or ^H
 		m.up()

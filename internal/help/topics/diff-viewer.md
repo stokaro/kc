@@ -46,7 +46,10 @@ you read both objects again.
   line, `diff -u <(kubectl get ...) <(kubectl get ...)`. In the raw
   view it adds `--show-managed-fields`.
 - Scrolling and mouse selection work as in the [viewer](viewer.md).
-- `F3`, `F10`, `q` or `Esc` closes the viewer.
+- `F3`, `F10`, `q` or `Esc` closes the viewer. A lone `Esc` closes it once
+  the Esc timeout passes, so `Esc` followed by a digit still works as
+  a function key. While it waits, the bar at the bottom starts with
+  `Esc-`. `q` and `Esc Esc` close at once.
 
 ## Limits
 

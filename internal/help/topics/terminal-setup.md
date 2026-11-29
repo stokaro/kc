@@ -13,8 +13,11 @@ them, and a few settings make the keys themselves work.
 - `Esc` then a letter is the `M-` key: `Esc f` is `M-f`, `Esc H` is
   `M-H`. `Esc F1` and `Esc F2` are `M-F1` and `M-F2`.
 - While kc waits for the key after `Esc`, the bar at the bottom starts
-  with `Esc-`; after `C-x` it starts with `C-x-`. kc waits for
-  `input.escTimeout` (1 second by default).
+  with `Esc-`, at the panels, in the dashboard and in viewers; after
+  `C-x` it starts with `C-x-`. kc waits for `input.escTimeout` (1 second
+  by default). So a lone `Esc` closes a viewer or steps back in the
+  dashboard only after that wait; `q` closes both at once, and `Esc Esc`
+  closes a viewer at once.
 - `F9` (or `Esc 9`) opens the menus. Every `M-` key and `C-x` chord of
   the panels has an entry there, and each entry shows its key.
 - `C-t` marks a row where the keyboard has no `Insert` key.
