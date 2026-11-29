@@ -131,6 +131,8 @@ func New(cfg *rest.Config, opts ...Option) (*Cluster, error) {
 
 	cl, err := crcluster.New(cfg, func(co *crcluster.Options) {
 		co.Cache.DefaultNamespaces = defaultNamespaces
+		// Informers keep their last list or watch error (InformerError).
+		co.Cache.NewInformer = newErrorRecordingInformer
 		if len(selectorObjs) > 0 {
 			co.Cache.ByObject = selectorObjs
 		}

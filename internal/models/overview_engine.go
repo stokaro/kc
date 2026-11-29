@@ -13,6 +13,7 @@ import (
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
 	kccluster "github.com/stokaro/kc/internal/cluster"
+	"github.com/stokaro/kc/internal/kubeerr"
 	"github.com/stokaro/kc/pkg/appconfig"
 )
 
@@ -457,6 +458,7 @@ func newClusterOverviewConn(cl *kccluster.Cluster, release func(), kinds []overv
 		failed:    make(map[schema.GroupVersionResource]string),
 		since:     make(map[schema.GroupVersionResource]time.Time),
 		regs:      make(map[schema.GroupVersionResource]func()),
+		syncGrace: overviewSyncGrace,
 	}
 }
 
@@ -478,6 +480,10 @@ type clusterOverviewConn struct {
 	regs map[schema.GroupVersionResource]func()
 	// onEvent is Watch's callback, nil outside Watch.
 	onEvent func()
+	// syncGrace is how long an informer may take to sync before
+	// Unavailable says why it has not: overviewSyncGrace, shorter in
+	// tests.
+	syncGrace time.Duration
 }
 
 func (c *clusterOverviewConn) Reader(schema.GroupVersionResource) crclient.Reader {
@@ -532,10 +538,26 @@ func (c *clusterOverviewConn) Unavailable(gvr schema.GroupVersionResource) (stri
 	if inf.HasSynced() {
 		return "", false
 	}
-	if time.Since(c.since[gvr]) < overviewSyncGrace {
+	if time.Since(c.since[gvr]) < c.syncGrace {
 		return "loading", true
 	}
-	return "the cache did not sync (no list or watch permission?)", false
+	return unsyncedReason(kccluster.InformerError(inf), c.since[gvr]), false
+}
+
+// unsyncedReason says why an informer started at since has not synced
+// after overviewSyncGrace, from err, the last error it reported. Only a
+// refusal is about permissions. Without an error its first list is still
+// waiting for an answer; a server that does not answer, or answers 503,
+// is named with the time since when nothing could be read.
+func unsyncedReason(err error, since time.Time) string {
+	switch k := kubeerr.KindOf(err); {
+	case err == nil, k == kubeerr.KindUnreachable:
+		return "the API server has not answered since " + since.Local().Format(time.TimeOnly)
+	default:
+		// The credentials, the certificate, the refusal with the user
+		// and the verb, or another failure, in kubeerr's words.
+		return kubeerr.Cause(err)
+	}
 }
 
 // KeepAlive does nothing: the lease taken in acquireOverviewConn keeps the
