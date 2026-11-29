@@ -32,7 +32,10 @@ Resources section, on the root and other lists of resource types:
   Scroll first narrows names, API groups and overview values, so that
   a type's count, a pod's status and a finding's state stay whole. An
   object's name keeps at least two fifths of the panel and loses its
-  middle: `/web-69…6-lwzxt`.
+  middle: `/web-69…6-lwzxt`. In a list over all namespaces the
+  Namespace column then narrows until the Status column is whole (in a
+  list without one, the column after it), down to 6 cells, and loses
+  its end: `kube-sy…`.
 
 Objects section, on object lists in List mode:
 

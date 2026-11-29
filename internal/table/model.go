@@ -38,6 +38,15 @@ type Column struct {
 	// columns after it would be cut, but keeps its whole text in a wide
 	// one, where the line pans instead.
 	StopAtShare bool
+	// Yield makes a column with a MinWidth give up width in ModeScroll
+	// only for the last Whole column after it: while that column ends
+	// past the viewport, the Yield column narrows, down to MinWidth, and
+	// its cells end in "…". Otherwise it keeps its width, also when the
+	// line pans. Without a Whole column after it, it never narrows.
+	Yield bool
+	// Whole marks a column that the Yield columns before it give up
+	// width for, so that it is shown whole when they can make room.
+	Whole bool
 	// Drop lets the column be left out in ModeScroll so that a Fill
 	// column keeps its Keep width. The lowest Drop goes first. A dropped
 	// column is not drawn, its title neither. Zero never drops. ModeFit

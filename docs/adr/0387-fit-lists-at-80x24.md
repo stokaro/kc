@@ -1,6 +1,6 @@
 # 0387. Lists fit a panel of an 80x24 terminal
 
-- Status: Proposed
+- Status: Accepted; the last consequence (the Namespace column does not narrow) superseded by [0387-namespace-column-at-80x24](0387-namespace-column-at-80x24.md)
 - Date: 2026-11-28
 - Issue: #387 (the truncation item; the other items are separate changes)
 - Amends: [0176](0176-overview-and-info-layout.md), decision 1 (the overview finding columns)
