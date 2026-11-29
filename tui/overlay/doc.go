@@ -15,5 +15,5 @@
 //
 // The code is adapted from github.com/rmhubbert/bubbletea-overlay,
 // Copyright (c) 2024 Hubby, under the MIT License. The license text is in
-// LICENSE.bubbletea-overlay in this directory.
+// LICENSE-MIT in this directory.
 package overlay

@@ -29,5 +29,5 @@ version's heading.
   package, checked by `go test`.
 - `README.md`, and copies of the repository's `LICENSE` and `NOTICE`, so that
   the module zip carries the license and pkg.go.dev shows the documentation.
-- `overlay/LICENSE.bubbletea-overlay`: the MIT license of bubbletea-overlay,
+- `overlay/LICENSE-MIT`: the MIT license of bubbletea-overlay,
   which `overlay` is adapted from, next to the code and named in `NOTICE`.

@@ -15,7 +15,7 @@ func debug(...string) {}
 // The foreground goes at xPos and yPos, moved by xOff columns and yOff rows,
 // and is kept inside the background.
 // Ported from github.com/rmhubbert/bubbletea-overlay, under the MIT
-// License in LICENSE.bubbletea-overlay.
+// License in LICENSE-MIT.
 func Composite(fg, bg string, xPos, yPos Position, xOff, yOff int) string {
 	fgWidth, fgHeight := lipgloss.Size(fg)
 	bgWidth, bgHeight := lipgloss.Size(bg)

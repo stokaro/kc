@@ -150,5 +150,5 @@ repository's.
 The `overlay` package is adapted from
 [bubbletea-overlay](https://github.com/rmhubbert/bubbletea-overlay), which
 is under the MIT License. Its license text is kept next to the code, in
-[overlay/LICENSE.bubbletea-overlay](overlay/LICENSE.bubbletea-overlay),
+[overlay/LICENSE-MIT](overlay/LICENSE-MIT),
 and [NOTICE](NOTICE) names it.
