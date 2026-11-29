@@ -12,6 +12,12 @@ version's heading.
 
 ## Unreleased
 
+### Fixed
+
+- `app.Screen` no longer hands pasted text and mouse events to the shell
+  while a dialog is open. Pasted text went to the dialog and to the shell
+  line, where a shell without bracketed paste ran each pasted line at once.
+
 ## v0.4.0 - 2026-11-29
 
 Hooks that let a program with rules of its own run its screen through

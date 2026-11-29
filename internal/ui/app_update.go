@@ -532,8 +532,8 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 				}
 				return a, tea.Batch(cmds...)
 			}
-			// The screen hands the message to the top dialog, and other
-			// messages than keys to the shell too (process output), so the
+			// The screen hands the message to the top dialog, and messages
+			// other than input to the shell too (process output), so the
 			// shell line under a window stays current.
 			cmds = append(cmds, a.screen.Update(msg))
 			// The dialog may have changed (a key moved the selection); the
