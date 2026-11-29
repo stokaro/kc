@@ -13,6 +13,7 @@ import (
 
 	"github.com/stokaro/kc/internal/help"
 	tuihelp "github.com/stokaro/kc/tui/help"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 func helpTestApp(t *testing.T, width, height int) *App {
@@ -170,7 +171,7 @@ func TestHelpLinksPrevIndexAndQuit(t *testing.T) {
 		t.Fatalf("key bar = %q, want the viewer's keys", bar)
 	}
 	helpPress(a, tea.KeyF10)
-	if a.modalManager.IsModalVisible() {
+	if a.modalManager.IsVisible() {
 		t.Fatal("F10 did not close the help")
 	}
 }
@@ -199,9 +200,9 @@ func TestF1InADialogOpensItsPageAndKeepsTheDialog(t *testing.T) {
 	if a.modalManager.TopName() != windowModalKey {
 		t.Fatalf("after Esc the top dialog is %q, want the investigation window", a.modalManager.TopName())
 	}
-	input, ok := a.modalManager.modals[windowModalKey].content.(*TextInputModal)
+	input, ok := a.modalManager.Window(windowModalKey).Content().(*TextInputModal)
 	if !ok {
-		t.Fatalf("content is %T", a.modalManager.modals[windowModalKey].content)
+		t.Fatalf("content is %T", a.modalManager.Window(windowModalKey).Content())
 	}
 	if got := input.Value(); !strings.Contains(got, "15m") {
 		t.Fatalf("the dialog lost the typed text: %q", got)
@@ -213,10 +214,13 @@ func TestEscOneInADialogOpensHelp(t *testing.T) {
 	t.Parallel()
 	mm := NewModalManager(nil)
 	modal := NewModal("Filter", newHelpWindow(help.Index))
-	modal.SetCloseOnSingleEsc(false) // as a dialog with a text field
+	modal.SetEsc(tuimodal.EscTwice) // as a dialog with a text field
 	mm.Register(rowFilterModal, modal)
 	var opened help.ID
-	mm.SetHelp(modalHelpPage, func(id help.ID) tea.Cmd { opened = id; return nil })
+	mm.SetHelp(
+		func(name string) bool { return modalHelpPage(name) != "" },
+		func(name string) tea.Cmd { opened = modalHelpPage(name); return nil },
+	)
 	mm.Show(rowFilterModal)
 	mm.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}))
 	mm.Update(tea.KeyPressMsg(tea.Key{Code: '1', Text: "1"}))

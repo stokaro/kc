@@ -14,6 +14,7 @@ import (
 	"github.com/stokaro/kc/internal/manifestdiff"
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 const (
@@ -91,8 +92,7 @@ func (a *App) compareSelectedObjects() tea.Cmd {
 	modal := NewModal(fmt.Sprintf("compare %s / %s", left.Name(), right.Name()), view)
 	modal.SetMode(ModalModeFullscreen)
 	modal.SetDimensions(a.width, a.height)
-	modal.SetCloseOnSingleEsc(false)
-	modal.SetCloseOnEscTimeout(true)
+	modal.SetEsc(tuimodal.EscTimeout)
 	a.modalManager.Register("compare_viewer", modal)
 	a.showModal("compare_viewer")
 	return view.Start()

@@ -21,6 +21,16 @@ version's heading.
   function keys (`MetaDigit`, `DigitFunctionKey`), key names in mc notation
   (`Name`, `Parse`) and a key map that derives the Esc and Meta forms of
   each binding (`Map`).
+- `modal`, formerly part of kc: the dialog window (`Window`) with its frame,
+  title, shadow (`Pad`, `CastShadow`) and key bar (`Hint`), drawn over the
+  whole screen or as a window; the stack of open dialogs (`Manager`); the
+  Esc policies `EscOnce`, `EscTwice` and `EscTimeout`, with Esc digit as
+  the function key and Esc letter as the Meta key, and an `EscTimeoutMsg`
+  numbered per window; F1 that calls the program's help callback with the
+  dialog's name (`Manager.SetHelp`); the fit of a window over its panel
+  (`Window.Fit`, `Area`, `Manager.Resize`, `Manager.RefitActive`); and the
+  optional content interfaces `Sizer`, `Refitter`, `FooterHints`,
+  `FooterStatus`, `FooterCursor`, `Rules` and `EscapeHandler`.
 
 ## v0.2.0 - 2026-11-29
 

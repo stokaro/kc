@@ -9,6 +9,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
+
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // markGroupModal is the dialog of mc's Select group ("+") and Unselect
@@ -70,9 +72,9 @@ func (a *App) showMarkGroupDialog(mark bool) tea.Cmd {
 		},
 	})}
 	modal := NewModal(title, model)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(markGroupModal, modal)
-	a.configureModalWindow(modal, model, idx, "", 50, 7)
+	a.configureModalWindow(modal, idx, "", 50, 7)
 	a.showModal(markGroupModal)
 	return nil
 }

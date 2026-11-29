@@ -119,13 +119,13 @@ func logsPanelApp(t *testing.T) (*App, *logswidget.Widget) {
 
 func viewOptionsContent(t *testing.T, app *App) *ViewOptionsModel {
 	t.Helper()
-	modal := app.modalManager.modals["view_options"]
-	if modal == nil || !modal.visible {
+	modal := app.modalManager.Window("view_options")
+	if modal == nil || !modal.IsVisible() {
 		t.Fatal("the View Options dialog is not open")
 	}
-	content, ok := modal.content.(*ViewOptionsModel)
+	content, ok := modal.Content().(*ViewOptionsModel)
 	if !ok {
-		t.Fatalf("dialog content is %T", modal.content)
+		t.Fatalf("dialog content is %T", modal.Content())
 	}
 	return content
 }
@@ -166,7 +166,7 @@ func TestF2InLogsModeChangesStreamOptions(t *testing.T) {
 	if app.rightPanel.Mode() != PanelModeLogs {
 		t.Fatalf("panel mode = %v, want Logs", app.rightPanel.Mode())
 	}
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatal("the dialog stays open after Enter")
 	}
 	if app.viewerOptionsTarget != nil {

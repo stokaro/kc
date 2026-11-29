@@ -14,6 +14,7 @@ import (
 	models "github.com/stokaro/kc/internal/models"
 	logswidget "github.com/stokaro/kc/internal/ui/panelcontent/logs"
 	"github.com/stokaro/kc/tui/menubar"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // Keys after C-x (docs/adr/0187-pin-freeze-window.md).
@@ -355,15 +356,15 @@ func (a *App) showWindowDialog() tea.Cmd {
 			return windowResultMsg(res)
 		},
 	})
-	m := a.modalManager.modals[windowModalKey]
+	m := a.modalManager.Window(windowModalKey)
 	if m == nil {
 		m = NewModal("Investigation window", modal)
-		m.SetCloseOnSingleEsc(true)
+		m.SetEsc(tuimodal.EscOnce)
 		a.modalManager.Register(windowModalKey, m)
 	} else {
 		m.SetContent(modal)
 	}
-	a.configureModalWindow(m, modal, a.activePanel, "", 60, 8)
+	a.configureModalWindow(m, a.activePanel, "", 60, 8)
 	a.showModal(windowModalKey)
 	return nil
 }

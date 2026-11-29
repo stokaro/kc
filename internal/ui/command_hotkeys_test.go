@@ -56,7 +56,7 @@ func newHotkeyApp(t *testing.T, cmds ...appconfig.CommandConfig) *App {
 
 func pressHotkeyApp(t *testing.T, app *App, k tea.Key) tea.Cmd {
 	t.Helper()
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		_, cmd := app.Update(tea.KeyPressMsg(k))
 		return cmd
 	}
@@ -66,11 +66,11 @@ func pressHotkeyApp(t *testing.T, app *App, k tea.Key) tea.Cmd {
 
 func modalText(t *testing.T, app *App, name string) string {
 	t.Helper()
-	m := app.modalManager.GetActiveModal()
-	if m == nil || app.modalManager.modals[name] != m {
+	m := app.modalManager.Active()
+	if m == nil || app.modalManager.Window(name) != m {
 		t.Fatalf("modal %q is not on top", name)
 	}
-	return ansi.Strip(viewString(m.content.(interface{ View() tea.View }).View()))
+	return ansi.Strip(viewString(m.Content().(interface{ View() tea.View }).View()))
 }
 
 func TestCommandHotkeyConfirmsWithRenderedCommand(t *testing.T) {
@@ -86,19 +86,19 @@ func TestCommandHotkeyConfirmsWithRenderedCommand(t *testing.T) {
 			t.Errorf("confirmation lacks %q:\n%s", want, view)
 		}
 	}
-	if !app.modalManager.modals[commandConfirmModal].danger {
+	if !app.modalManager.Window(commandConfirmModal).Danger() {
 		t.Errorf("the confirmation must be the red dialog")
 	}
 	// Enter on the default button cancels; nothing runs.
 	pressHotkeyApp(t, app, tea.Key{Code: tea.KeyEnter})
-	if app.modalManager.IsModalVisible() || app.leftPanel.Mode() == PanelModeCommand {
+	if app.modalManager.IsVisible() || app.leftPanel.Mode() == PanelModeCommand {
 		t.Fatalf("cancel must close the dialog without running the command")
 	}
 	// Tab to Run, Enter: the command starts in the panel.
 	pressHotkeyApp(t, app, tea.Key{Code: '1', Mod: tea.ModAlt})
 	pressHotkeyApp(t, app, tea.Key{Code: tea.KeyTab})
 	pressHotkeyApp(t, app, tea.Key{Code: tea.KeyEnter})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("the dialog must close after Run")
 	}
 	if app.leftPanel.Mode() != PanelModeCommand {
@@ -117,7 +117,7 @@ func TestCommandPromptsBindIntoConfirmationAndRun(t *testing.T) {
 		},
 	})
 	pressHotkeyApp(t, app, tea.Key{Code: 'x', Mod: tea.ModCtrl})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("C-x alone must only arm the chord")
 	}
 	pressHotkeyApp(t, app, tea.Key{Code: '1', Text: "1"})
@@ -157,7 +157,7 @@ func TestCommandPromptCancel(t *testing.T) {
 	_ = modalText(t, app, commandPromptModal)
 	_, cmd := app.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 	_ = cmd
-	if app.modalManager.IsModalVisible() || app.leftPanel.Mode() == PanelModeCommand {
+	if app.modalManager.IsVisible() || app.leftPanel.Mode() == PanelModeCommand {
 		t.Fatalf("Esc must drop the command")
 	}
 }
@@ -173,7 +173,7 @@ func TestCommandHotkeyDispatch(t *testing.T) {
 		t.Fatalf("a hotkey that shadows a built-in key must not be bound")
 	}
 	// No object under the cursor: the selector command does not apply.
-	if cmd := pressHotkeyApp(t, app, tea.Key{Code: '2', Mod: tea.ModAlt}); cmd == nil || app.modalManager.IsModalVisible() {
+	if cmd := pressHotkeyApp(t, app, tea.Key{Code: '2', Mod: tea.ModAlt}); cmd == nil || app.modalManager.IsVisible() {
 		t.Fatalf("an inapplicable hotkey must leave no dialog and report it")
 	}
 	// An unbound key after C-x is dropped, the chord ends.
@@ -181,7 +181,7 @@ func TestCommandHotkeyDispatch(t *testing.T) {
 	if !ctrlXPending(app) {
 		t.Fatalf("C-x must arm the prefix")
 	}
-	if cmd := pressHotkeyApp(t, app, tea.Key{Code: '9', Text: "9"}); cmd != nil || app.modalManager.IsModalVisible() {
+	if cmd := pressHotkeyApp(t, app, tea.Key{Code: '9', Text: "9"}); cmd != nil || app.modalManager.IsVisible() {
 		t.Fatalf("the key after C-x must be used up")
 	}
 	if ctrlXPending(app) {

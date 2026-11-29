@@ -10,6 +10,7 @@ import (
 
 	"github.com/stokaro/kc/internal/hotlist"
 	"github.com/stokaro/kc/internal/models"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // Saved views (#185) are named hotlist entries that also restore the list
@@ -84,16 +85,16 @@ func (a *App) promptViewName(idx, entry int) tea.Cmd {
 			return viewNameMsg{Panel: idx, Entry: entry, Name: strings.TrimSpace(res.Value), Confirm: res.Confirm, Close: res.Close}
 		},
 	})
-	m := a.modalManager.modals[viewNameModalKey]
+	m := a.modalManager.Window(viewNameModalKey)
 	if m == nil {
 		m = NewModal(label, modal)
-		m.SetCloseOnSingleEsc(true)
+		m.SetEsc(tuimodal.EscOnce)
 		a.modalManager.Register(viewNameModalKey, m)
 	} else {
 		m.SetContent(modal)
-		m.title = label
+		m.SetTitle(label)
 	}
-	a.configureModalWindow(m, modal, idx, "", 50, 7)
+	a.configureModalWindow(m, idx, "", 50, 7)
 	a.showModal(viewNameModalKey)
 	return nil
 }

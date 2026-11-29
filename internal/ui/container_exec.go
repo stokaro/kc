@@ -117,7 +117,7 @@ func (a *App) launchContainerSession(target models.ExecTarget, mode models.ExecM
 	// Return to the panels first, as kubectl edit does, so the screen kc
 	// comes back to is the one the session started from.
 	if a.modalManager != nil {
-		for a.modalManager.IsModalVisible() {
+		for a.modalManager.IsVisible() {
 			a.hideModal()
 		}
 	}

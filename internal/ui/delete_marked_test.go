@@ -263,7 +263,7 @@ func TestDeleteMarkedRefusesTheWholeSet(t *testing.T) {
 			if !slices.Equal(toasts, []string{tc.want}) {
 				t.Fatalf("F8 said %q, want %q", toasts, tc.want)
 			}
-			if app.modalManager.IsModalVisible() || app.pendingDeleteSet != nil || app.pendingDelete != nil {
+			if app.modalManager.IsVisible() || app.pendingDeleteSet != nil || app.pendingDelete != nil {
 				t.Fatalf("a refused set opened %q with %v pending", app.modalManager.TopName(), pendingNames(app))
 			}
 		})

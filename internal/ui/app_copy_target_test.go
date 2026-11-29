@@ -47,7 +47,7 @@ func TestCopyDialogDefaultDirectory(t *testing.T) {
 			if got := a.copyInput.input.Value(); got != want {
 				t.Fatalf("default target = %q, want %q", got, want)
 			}
-			if !a.modalManager.IsModalVisible() {
+			if !a.modalManager.IsVisible() {
 				t.Fatal("the copy dialog is not open")
 			}
 		})

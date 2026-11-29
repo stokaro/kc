@@ -197,11 +197,11 @@ func (a *App) layoutTransferModal() {
 	if job == nil {
 		return
 	}
-	modal := a.modalManager.modals[transferModalKey]
+	modal := a.modalManager.Window(transferModalKey)
 	if modal == nil {
 		return
 	}
-	a.configureModalWindowFunc(modal, job.model, a.activePanel, "", a.contentWindow(job.model.size()))
+	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(job.model.size()))
 }
 
 func transferTick(gen int) tea.Cmd {

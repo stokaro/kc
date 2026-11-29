@@ -215,10 +215,10 @@ func TestRereadF3ViewerKeepsScroll(t *testing.T) {
 	}
 	a := newLocalPanelApp(t, dir, "notes.txt")
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if !a.modalManager.IsModalVisible() {
+	if !a.modalManager.IsVisible() {
 		t.Fatal("F3 opened no viewer")
 	}
-	view, ok := a.modalManager.modals["yaml_viewer"].content.(*TextViewer)
+	view, ok := a.modalManager.Window("yaml_viewer").Content().(*TextViewer)
 	if !ok {
 		t.Fatal("the F3 modal holds no text viewer")
 	}
@@ -248,7 +248,7 @@ func TestRereadF3ViewerKeepsScroll(t *testing.T) {
 	if got, _ := view.inner.Position(); got != offset {
 		t.Fatalf("position = %d after the reread, want %d", got, offset)
 	}
-	if !a.modalManager.IsModalVisible() {
+	if !a.modalManager.IsVisible() {
 		t.Fatal("the reread closed the viewer")
 	}
 }

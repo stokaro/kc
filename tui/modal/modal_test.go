@@ -1,11 +1,9 @@
-package ui
+package modal
 
 import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-
-	"github.com/stokaro/kc/pkg/appconfig"
 )
 
 // mockModel is a simple mock model for testing
@@ -46,7 +44,7 @@ func (m *capturingModel) SetDimensions(width, height int) {}
 
 func TestNewModal(t *testing.T) {
 	content := &mockModel{content: "test content"}
-	modal := NewModal("Test Modal", content)
+	modal := NewWindow("Test Modal", content, EscOnce)
 
 	if modal == nil {
 		t.Fatal("NewModal returned nil")
@@ -67,7 +65,7 @@ func TestNewModal(t *testing.T) {
 
 func TestModalShowHide(t *testing.T) {
 	content := &mockModel{content: "test content"}
-	modal := NewModal("Test Modal", content)
+	modal := NewWindow("Test Modal", content, EscOnce)
 
 	// Initially not visible
 	if modal.IsVisible() {
@@ -89,7 +87,7 @@ func TestModalShowHide(t *testing.T) {
 
 func TestModalSetDimensions(t *testing.T) {
 	content := &mockModel{content: "test content"}
-	modal := NewModal("Test Modal", content)
+	modal := NewWindow("Test Modal", content, EscOnce)
 
 	modal.SetDimensions(100, 50)
 
@@ -104,7 +102,7 @@ func TestModalSetDimensions(t *testing.T) {
 
 func TestModalSetOnClose(t *testing.T) {
 	content := &mockModel{content: "test content"}
-	modal := NewModal("Test Modal", content)
+	modal := NewWindow("Test Modal", content, EscOnce)
 
 	called := false
 	modal.SetOnClose(func() tea.Cmd {
@@ -122,13 +120,13 @@ func TestModalSetOnClose(t *testing.T) {
 }
 
 func TestNewModalManager(t *testing.T) {
-	manager := NewModalManager(appconfig.Default())
+	manager := NewManager(0)
 
 	if manager == nil {
 		t.Fatal("NewModalManager returned nil")
 	}
 
-	if manager.modals == nil {
+	if manager.windows == nil {
 		t.Error("Expected modals map to be initialized")
 	}
 
@@ -138,26 +136,26 @@ func TestNewModalManager(t *testing.T) {
 }
 
 func TestModalManagerRegister(t *testing.T) {
-	manager := NewModalManager(appconfig.Default())
+	manager := NewManager(0)
 	content := &mockModel{content: "test content"}
-	modal := NewModal("Test Modal", content)
+	modal := NewWindow("Test Modal", content, EscOnce)
 
 	manager.Register("test", modal)
 
-	if manager.modals["test"] != modal {
+	if manager.windows["test"] != modal {
 		t.Error("Expected modal to be registered")
 	}
 }
 
 func TestModalManagerShow(t *testing.T) {
-	manager := NewModalManager(appconfig.Default())
+	manager := NewManager(0)
 	content := &mockModel{content: "test content"}
-	modal := NewModal("Test Modal", content)
+	modal := NewWindow("Test Modal", content, EscOnce)
 
 	manager.Register("test", modal)
 	manager.Show("test")
 
-	if !manager.IsModalVisible() {
+	if !manager.IsVisible() {
 		t.Error("Expected modal to be visible")
 	}
 
@@ -171,15 +169,15 @@ func TestModalManagerShow(t *testing.T) {
 }
 
 func TestModalManagerHide(t *testing.T) {
-	manager := NewModalManager(appconfig.Default())
+	manager := NewManager(0)
 	content := &mockModel{content: "test content"}
-	modal := NewModal("Test Modal", content)
+	modal := NewWindow("Test Modal", content, EscOnce)
 
 	manager.Register("test", modal)
 	manager.Show("test")
 	manager.Hide()
 
-	if manager.IsModalVisible() {
+	if manager.IsVisible() {
 		t.Error("Expected modal to not be visible after Hide()")
 	}
 
@@ -193,19 +191,19 @@ func TestModalManagerHide(t *testing.T) {
 }
 
 func TestModalManagerGetActiveModal(t *testing.T) {
-	manager := NewModalManager(appconfig.Default())
+	manager := NewManager(0)
 	content := &mockModel{content: "test content"}
-	modal := NewModal("Test Modal", content)
+	modal := NewWindow("Test Modal", content, EscOnce)
 
 	// No active modal initially
-	if manager.GetActiveModal() != nil {
+	if manager.Active() != nil {
 		t.Error("Expected no active modal initially")
 	}
 
 	manager.Register("test", modal)
 	manager.Show("test")
 
-	activeModal := manager.GetActiveModal()
+	activeModal := manager.Active()
 	if activeModal != modal {
 		t.Error("Expected active modal to be returned")
 	}
@@ -213,8 +211,8 @@ func TestModalManagerGetActiveModal(t *testing.T) {
 
 func TestModalEscDigitMapsToFunctionKey(t *testing.T) {
 	content := &capturingModel{}
-	modal := NewModal("Fullscreen", content)
-	modal.SetCloseOnSingleEsc(false)
+	modal := NewWindow("Fullscreen", content, EscOnce)
+	modal.SetEsc(EscTwice)
 	modal.Show()
 
 	// The returned command schedules the Esc timeout; the test does not run it.
@@ -232,8 +230,8 @@ func TestModalEscDigitMapsToFunctionKey(t *testing.T) {
 
 func TestModalDoubleEscClose(t *testing.T) {
 	content := &capturingModel{}
-	modal := NewModal("Fullscreen", content)
-	modal.SetCloseOnSingleEsc(false)
+	modal := NewWindow("Fullscreen", content, EscOnce)
+	modal.SetEsc(EscTwice)
 	modal.Show()
 
 	modal.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
@@ -244,26 +242,5 @@ func TestModalDoubleEscClose(t *testing.T) {
 	modal.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
 	if modal.IsVisible() {
 		t.Fatalf("modal should close on second ESC")
-	}
-}
-
-func TestModalEscDelegatedToContent(t *testing.T) {
-	viewer := NewTextViewer("title", "body", "yaml", "application/yaml", "title", "dracula", nil, nil, nil)
-	modal := NewModal("Viewer", viewer)
-	modal.SetMode(ModalModeFullscreen)
-	modal.SetCloseOnSingleEsc(false)
-	modal.Show()
-
-	modal.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyF7}))
-	if !viewer.inner.SearchMode() {
-		t.Fatalf("viewer should enter search mode after F7")
-	}
-
-	modal.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEsc}))
-	if !modal.IsVisible() {
-		t.Fatalf("modal should remain visible when content handles ESC")
-	}
-	if viewer.inner.SearchMode() {
-		t.Fatalf("viewer search mode should be cleared after ESC")
 	}
 }

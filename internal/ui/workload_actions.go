@@ -141,7 +141,7 @@ func (a *App) showWorkloadInput(asker workloadaction.Asker, kubeContext string) 
 	})}
 	modal := NewModal(q.Title, model)
 	a.modalManager.Register(workloadInputModal, modal)
-	a.configureModalWindow(modal, model, a.activePanel, "", 40, 7)
+	a.configureModalWindow(modal, a.activePanel, "", 40, 7)
 	a.modalManager.Show(workloadInputModal)
 	a.invalidateView("workload input")
 	return nil
@@ -165,7 +165,7 @@ func (a *App) showWorkloadPicker(chooser workloadaction.Chooser, kubeContext str
 	})
 	modal := NewModal(title, picker)
 	a.modalManager.Register(workloadPickModal, modal)
-	a.configureModalWindow(modal, picker, a.activePanel, "", min(width, 80), min(len(choices)+3, 20))
+	a.configureModalWindow(modal, a.activePanel, "", min(width, 80), min(len(choices)+3, 20))
 	a.modalManager.Show(workloadPickModal)
 	a.invalidateView("workload picker")
 	return nil
@@ -208,7 +208,7 @@ func (a *App) showWorkloadConfirm(change workloadaction.Change, kubeContext stri
 	modal := NewModal("Confirm", model)
 	modal.SetDanger(true)
 	a.modalManager.Register(workloadConfirmModal, modal)
-	a.configureModalWindowFunc(modal, model, a.activePanel, "", a.contentWindow(model.size()))
+	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(model.size()))
 	a.modalManager.Show(workloadConfirmModal)
 	a.invalidateView("workload confirm")
 	return nil

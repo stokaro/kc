@@ -310,3 +310,48 @@ func runWithInput(text string, argv ...string) error {
 	cmd.Stdin = strings.NewReader(text)
 	return cmd.Run()
 }
+
+// sliceANSIColsRaw returns a raw ANSI slice by visible columns, ignoring
+// ANSI escape sequences for counting, without appending a reset; useful
+// for composing segments.
+func sliceANSIColsRaw(s string, start, width int) string {
+	if start < 0 {
+		start = 0
+	}
+	if width <= 0 {
+		return ""
+	}
+	var b strings.Builder
+	col := 0
+	collecting := false
+	for i := 0; i < len(s); {
+		if i < len(s) && s[i] == 0x1b { // ESC
+			// CSI ... 'm'
+			j := i + 1
+			if j < len(s) && s[j] == '[' {
+				j++
+				for j < len(s) && s[j] != 'm' {
+					j++
+				}
+				if j < len(s) {
+					j++
+				}
+			}
+			if collecting {
+				b.WriteString(s[i:j])
+			}
+			i = j
+			continue
+		}
+		if col >= start && col < start+width {
+			b.WriteByte(s[i])
+			collecting = true
+		}
+		col++
+		if col >= start+width {
+			break
+		}
+		i++
+	}
+	return b.String()
+}

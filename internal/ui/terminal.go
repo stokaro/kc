@@ -486,3 +486,13 @@ func (t *Terminal) shellJob(msg shellJobMsg) (next tea.Cmd, done shellDone, ok b
 	t.job = msg.view
 	return t.watch.wait(), done, true
 }
+
+func clampInt(v, minVal, maxVal int) int {
+	if v < minVal {
+		return minVal
+	}
+	if v > maxVal {
+		return maxVal
+	}
+	return v
+}

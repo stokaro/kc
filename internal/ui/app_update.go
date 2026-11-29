@@ -257,7 +257,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			}
 			// The dialogs last: the help window draws the panels at the
 			// new size behind it.
-			a.resizeModals()
+			a.modalManager.Resize(a.width, a.height)
 			return a, tea.Batch(cmds...)
 		}
 
@@ -267,7 +267,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 	}
 
 	// Handle modals first
-	if a.modalManager.IsModalVisible() && !pastModal {
+	if a.modalManager.IsVisible() && !pastModal {
 		switch {
 		case passesModal(msg):
 			// Fall through to the main switch.
@@ -555,9 +555,8 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 				}
 				return a, tea.Batch(cmds...)
 			}
-			model, cmd := a.modalManager.Update(msg)
-			a.modalManager = updatedModel(a.modalManager, model)
-			a.refitActiveModal()
+			cmd := a.modalManager.Update(msg)
+			a.modalManager.RefitActive()
 			cmds = append(cmds, cmd)
 			// The dialog may have changed (a key moved the selection); the
 			// cached screen must not outlive that, or the change shows only

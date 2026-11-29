@@ -16,6 +16,7 @@ import (
 
 	"github.com/stokaro/kc/internal/models"
 	navui "github.com/stokaro/kc/internal/navigation"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
@@ -241,9 +242,9 @@ func (a *App) showNamespacePicker(msg namespacesLoadedMsg) tea.Cmd {
 		title = "Namespace (type a name)"
 	}
 	modal := NewModal(title, picker)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register("namespace_picker", modal)
-	a.configureModalWindow(modal, picker, idx, "", 40, min(len(names)+4, 20))
+	a.configureModalWindow(modal, idx, "", 40, min(len(names)+4, 20))
 	a.showModal("namespace_picker")
 	return toast
 }
@@ -397,7 +398,7 @@ func (a *App) syncActivity() {
 	if a.activity == nil || a.modalManager == nil {
 		return
 	}
-	open := a.modalManager.IsModalVisible()
+	open := a.modalManager.IsVisible()
 	if open == a.activity.Paused() {
 		return
 	}

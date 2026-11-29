@@ -44,6 +44,7 @@ for Windows, but nothing tests them there.
 | --- | --- |
 | [`table`](https://pkg.go.dev/github.com/stokaro/kc/tui/table) | A table over a long list that reads only the rows on screen, with the cursor and marks kept by row ID. |
 | [`dialog`](https://pkg.go.dev/github.com/stokaro/kc/tui/dialog) | The widgets and keys of mc's dialogs: input lines, check boxes, rules and buttons in a form. |
+| [`modal`](https://pkg.go.dev/github.com/stokaro/kc/tui/modal) | The dialog window with its frame, shadow and key bar, the stack of open dialogs, mc's Esc handling, and the fit of a window over its panel. |
 | [`menubar`](https://pkg.go.dev/github.com/stokaro/kc/tui/menubar) | The F9 pull-down menu bar, with menus described as data. |
 | [`keys`](https://pkg.go.dev/github.com/stokaro/kc/tui/keys) | The function key bar, the Esc and C-x prefixes, Meta digits as function keys, key names in mc notation and a key map. |
 | [`viewer`](https://pkg.go.dev/github.com/stokaro/kc/tui/viewer) | The F3 text viewer with syntax highlighting and search, for text in memory and for files too large for it. |
@@ -140,10 +141,9 @@ go get github.com/stokaro/kc/tui@v0.1.0
 
 More of kc's interface moves into this module, as
 [ADR 0431](https://github.com/stokaro/kc/blob/main/docs/adr/0431-tui-module.md)
-plans it: the panels and the list widget, the two-panel screen, the stack of
-open dialogs with mc's Esc handling, the function key bar with its key
-prefixes, and the embedded shell behind `C-o`. An example program, a
-two-panel file browser, comes last. Until then,
+plans it: the panels and the list widget, the two-panel screen, the toast
+line with the message log, and the embedded shell behind `C-o`. An example
+program, a two-panel file browser, comes last. Until then,
 [kc](https://github.com/stokaro/kc) is the program that shows how the
 packages fit together.
 

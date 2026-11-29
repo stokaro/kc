@@ -38,11 +38,11 @@ func drawnFrame(a *App) string {
 // topContent is the content of the dialog on top.
 func topContent(t *testing.T, a *App) tea.Model {
 	t.Helper()
-	m := a.modalManager.GetActiveModal()
+	m := a.modalManager.Active()
 	if m == nil {
 		t.Fatal("no dialog open")
 	}
-	return m.content
+	return m.Content()
 }
 
 // openScaleConfirmation opens the Scale confirmation of shop/web and
@@ -155,7 +155,7 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 				a.showHelp(help.Keys)
 			},
 			kept: func(t *testing.T, a *App) {
-				c := a.modalManager.modals[workloadConfirmModal].content.(*workloadConfirmModel)
+				c := a.modalManager.Window(workloadConfirmModal).Content().(*workloadConfirmModel)
 				if c.focus != 0 {
 					t.Errorf("focus on button %d, want 0 (Scale)", c.focus)
 				}
@@ -282,7 +282,7 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 				if a.modalManager.TopName() != top {
 					t.Fatalf("after the resize to %dx%d the dialog on top is %q, want %q", size.Width, size.Height, a.modalManager.TopName(), top)
 				}
-				gotWin, wantWin := a.modalManager.GetActiveModal().drawn, fresh.modalManager.GetActiveModal().drawn
+				gotWin, wantWin := a.modalManager.Active().Drawn(), fresh.modalManager.Active().Drawn()
 				if gotWin != wantWin {
 					t.Errorf("after the resize to %dx%d the window is %+v, opened at that size %+v", size.Width, size.Height, gotWin, wantWin)
 				}

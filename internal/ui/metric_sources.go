@@ -19,6 +19,7 @@ import (
 	"github.com/stokaro/kc/pkg/appconfig"
 	"github.com/stokaro/kc/tui/dialog"
 	"github.com/stokaro/kc/tui/menubar"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
@@ -517,9 +518,9 @@ func (a *App) showMetricSources() tea.Cmd {
 	d := newMetricSourcesDialog(a, key.ContextName, ns, b, configured)
 	d.conn = conn
 	modal := NewModal("Metric sources", d)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(metricSourcesModalName, modal)
-	a.configureModalWindow(modal, d, -1, "", 96, 26)
+	a.configureModalWindow(modal, -1, "", 96, 26)
 	a.showModal(metricSourcesModalName)
 	return tea.Batch(d.Init(), d.test())
 }
@@ -536,11 +537,11 @@ func (a *App) routeMetricSources(msg tea.Msg) (tea.Cmd, bool) {
 	default:
 		return nil, false
 	}
-	m := a.modalManager.modals[metricSourcesModalName]
+	m := a.modalManager.Window(metricSourcesModalName)
 	if m == nil {
 		return nil, true
 	}
-	if d, ok := m.content.(*metricSourcesDialog); ok {
+	if d, ok := m.Content().(*metricSourcesDialog); ok {
 		_, cmd := d.Update(msg)
 		a.invalidateView("metric sources report")
 		return cmd, true

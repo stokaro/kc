@@ -96,7 +96,7 @@ func TestFollowerPanelsLeaveTheRowKeysAlone(t *testing.T) {
 					if toast := findToast(cmd); toast != nil {
 						t.Fatalf("%s showed %q", k.name, toast.text)
 					}
-					if app.modalManager.IsModalVisible() {
+					if app.modalManager.IsVisible() {
 						t.Fatalf("%s opened %q", k.name, app.modalManager.TopName())
 					}
 					if app.pendingDelete != nil {
@@ -138,7 +138,7 @@ func TestF7IsLabeledAndRefusedOnlyInNamespaces(t *testing.T) {
 				if toast := findToast(cmd); toast != nil {
 					t.Fatalf("%s in /deployments showed %q", name, toast.text)
 				}
-				if app.modalManager.IsModalVisible() {
+				if app.modalManager.IsVisible() {
 					t.Fatalf("%s in /deployments opened %q", name, app.modalManager.TopName())
 				}
 			})
@@ -179,7 +179,7 @@ func TestF2SaysWhyTheUserMenuIsEmpty(t *testing.T) {
 		if toast == nil || !toast.info || toast.text != "No user menu entries; see Custom commands in help (F1)" {
 			t.Fatalf("F2 with no custom commands: toast %+v", toast)
 		}
-		if app.modalManager.IsModalVisible() {
+		if app.modalManager.IsVisible() {
 			t.Fatalf("F2 opened %q", app.modalManager.TopName())
 		}
 	})

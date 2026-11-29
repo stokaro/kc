@@ -4,8 +4,9 @@
 //
 // kc's panels, function key bar, menu bar, dialogs, viewer and embedded
 // shell move into this module one package at a time. It holds the table,
-// the dialog widgets, the menu bar, the viewer and the parts they build on
-// so far; the panels, the screen and the shell follow. The module imports
+// the dialog widgets and the dialog stack, the menu bar, the function key
+// bar, the viewer and the parts they build on so far; the panels, the
+// screen and the shell follow. The module imports
 // nothing from kc, Kubernetes or controller-runtime, and a test in this
 // package fails when it does.
 //
@@ -13,6 +14,8 @@
 //
 //   - table: a table over a long list that reads only the rows on screen.
 //   - dialog: the widgets and the key handling of mc's dialogs.
+//   - modal: the dialog window, the stack of open dialogs and mc's Esc
+//     handling.
 //   - menubar: the F9 pull-down menu bar.
 //   - keys: the function key bar, the Esc and C-x prefixes, key names in
 //     mc notation and a key map.

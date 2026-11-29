@@ -8,7 +8,7 @@ import tea "charm.land/bubbletea/v2"
 // selected entry.
 //
 // The pointer position is not checked here: a windowed Modal only passes
-// wheel events that are over its window (see Modal.wheelOutsideWindow).
+// wheel events that are over its window (see tui/modal).
 func wheelStep(msg tea.Msg) int {
 	wheel, ok := msg.(tea.MouseWheelMsg)
 	if !ok {

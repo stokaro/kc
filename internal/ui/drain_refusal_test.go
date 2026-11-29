@@ -112,9 +112,9 @@ func TestDrainPreparedKeepsOptionsOnRefusal(t *testing.T) {
 	app, _ := readOnlyTestApp(t, true)
 	target := nodeTarget{nodes: []string{"a"}}
 	app.showDrainOptions(target)
-	form, ok := app.modalManager.modals[nodeOptionsModal].content.(*drainOptionsModel)
+	form, ok := app.modalManager.Window(nodeOptionsModal).Content().(*drainOptionsModel)
 	if !ok {
-		t.Fatalf("options content = %T", app.modalManager.modals[nodeOptionsModal].content)
+		t.Fatalf("options content = %T", app.modalManager.Window(nodeOptionsModal).Content())
 	}
 	before := form.height
 	msg, ok := pressNode(t, form, "enter").(nodeDrainOptionsMsg)
@@ -131,12 +131,12 @@ func TestDrainPreparedKeepsOptionsOnRefusal(t *testing.T) {
 
 	app.hideModalName(nodeOptionsModal)
 	_ = app.handleNodeActionMsg(nodeDrainPreparedMsg{action: &nodeaction.DrainAction{}, form: form})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("a drain prepared after the options closed opened %q", app.modalManager.TopName())
 	}
 
 	app.showDrainOptions(target)
-	form = app.modalManager.modals[nodeOptionsModal].content.(*drainOptionsModel)
+	form = app.modalManager.Window(nodeOptionsModal).Content().(*drainOptionsModel)
 	_ = app.handleNodeActionMsg(nodeDrainPreparedMsg{action: &nodeaction.DrainAction{}, form: form})
 	if app.modalManager.TopName() != nodeConfirmModal {
 		t.Fatalf("top dialog = %q for a prepared drain, want the red confirmation", app.modalManager.TopName())

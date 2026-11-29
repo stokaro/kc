@@ -200,7 +200,7 @@ func (a *App) showEditFailure(resource string, lines []string) {
 	}
 	modal := NewModal("Edit", m)
 	a.modalManager.Register(editResultModal, modal)
-	a.configureModalWindow(modal, m, -1, "", 0, 0)
+	a.configureModalWindow(modal, -1, "", 0, 0)
 	a.showModal(editResultModal)
 }
 

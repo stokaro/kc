@@ -294,21 +294,21 @@ func TestAppLogsFieldsDialogOverViewer(t *testing.T) {
 	app.showModal("logs_viewer")
 
 	app.Update(altKey('d', false))
-	if top := mm.GetActiveModal(); top == nil || top != mm.modals[logsFieldsModalName] {
+	if top := mm.Active(); top == nil || top != mm.Window(logsFieldsModalName) {
 		t.Fatal("M-d must open the fields dialog")
 	}
 	if got := viewString(mm.View()); !strings.Contains(got, ".trace_id = t-1") {
 		t.Fatalf("the dialog is not drawn:\n%s", got)
 	}
 	app.Update(tea.KeyPressMsg{Code: 't', Text: "t"})
-	if top := mm.GetActiveModal(); top != mm.modals[logsFieldsModalName] {
+	if top := mm.Active(); top != mm.Window(logsFieldsModalName) {
 		t.Fatal("t without a template must keep the dialog open")
 	}
 	if got := viewString(mm.View()); !strings.Contains(got, "set viewer.logs.traceURL") {
 		t.Fatalf("no unavailable note:\n%s", got)
 	}
 	_, cmd := app.Update(tea.KeyPressMsg{Code: 'c', Text: "c"})
-	if top := mm.GetActiveModal(); top != logs {
+	if top := mm.Active(); top != logs {
 		t.Fatal("c must copy and return to the viewer")
 	}
 	if cmd == nil {

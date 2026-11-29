@@ -1,4 +1,4 @@
-package ui
+package modal
 
 import (
 	"image/color"
@@ -13,10 +13,10 @@ import (
 
 // Padding between a dialog's window edge and its frame, as in mc.
 const (
-	dialogPadX = 1
-	dialogPadY = 1
-	// dialogShadowW is the width of the shadow on the right.
-	dialogShadowW = 2
+	PadX = 1
+	PadY = 1
+	// shadowW is the width of the shadow on the right.
+	shadowW = 2
 )
 
 // shadowStyle draws what lies under a dialog's shadow: the text stays
@@ -25,9 +25,9 @@ var shadowStyle = lipgloss.NewStyle().
 	Background(lipgloss.Black).
 	Foreground(lipgloss.Color(uistyles.ColorDarkGrey))
 
-// padDialog surrounds a framed box of width w with padX columns and padY
-// rows of the dialog background.
-func padDialog(box string, w, padX, padY int, bg color.Color) string {
+// Pad surrounds a framed box of width w with padX columns and padY rows
+// of the dialog background bg, as a windowed Window pads its frame.
+func Pad(box string, w, padX, padY int, bg color.Color) string {
 	if padX == 0 && padY == 0 {
 		return box
 	}
@@ -48,11 +48,11 @@ func padDialog(box string, w, padX, padY int, bg color.Color) string {
 	return strings.Join(out, "\n")
 }
 
-// castShadow darkens the cells of screen that lie under the shadow of a
+// CastShadow darkens the cells of screen that lie under the shadow of a
 // window at (x, y) of size w x h: two columns on the right and one row below,
 // shifted by the same amount. The shadowed text comes from base, the screen
-// under the dialog.
-func castShadow(screen, base string, x, y, w, h int) string {
+// under the dialog; kitty image placeholders in it are blanked.
+func CastShadow(screen, base string, x, y, w, h int) string {
 	lines := strings.Split(screen, "\n")
 	baseLines := strings.Split(base, "\n")
 	shade := func(row, from, to int) {
@@ -74,8 +74,8 @@ func castShadow(screen, base string, x, y, w, h int) string {
 		lines[row] = ansi.Cut(lines[row], 0, from) + shadowStyle.Render(under) + ansi.Cut(lines[row], to, width)
 	}
 	for row := y + 1; row < y+h; row++ {
-		shade(row, x+w, x+w+dialogShadowW)
+		shade(row, x+w, x+w+shadowW)
 	}
-	shade(y+h, x+dialogShadowW, x+w+dialogShadowW)
+	shade(y+h, x+shadowW, x+w+shadowW)
 	return strings.Join(lines, "\n")
 }

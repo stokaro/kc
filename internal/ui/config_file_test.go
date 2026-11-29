@@ -58,7 +58,7 @@ func openConfigFile(t *testing.T, app *App) string {
 		t.Fatal("Options > Configuration file... is gray")
 	}
 	item.Run()
-	if !app.modalManager.IsModalVisible() || app.modalManager.TopName() != configFileModal {
+	if !app.modalManager.IsVisible() || app.modalManager.TopName() != configFileModal {
 		t.Fatalf("the entry opened %q, want the configuration file dialog", app.modalManager.TopName())
 	}
 	return ansi.Strip(viewString(app.View()))
@@ -132,7 +132,7 @@ func TestConfigFileEditRunsTheEditorAndChecksTheFile(t *testing.T) {
 
 			openConfigFile(t, app)
 			_, cmd := app.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-			if app.modalManager.IsModalVisible() {
+			if app.modalManager.IsVisible() {
 				t.Fatal("Edit left the dialog open")
 			}
 			msgs := runCmd(cmd)

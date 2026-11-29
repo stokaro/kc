@@ -9,6 +9,7 @@ import (
 
 	"github.com/stokaro/kc/internal/logmux"
 	"github.com/stokaro/kc/internal/logview"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
@@ -352,16 +353,16 @@ func (a *App) showLogsFilterModal(v *LogsViewer) tea.Cmd {
 	if a.modalManager == nil || v == nil {
 		return nil
 	}
-	behind := a.modalManager.GetActiveModal()
+	behind := a.modalManager.Active()
 	dialog := newLogsFilterDialog(v, func() { a.hideModalName(logsFilterModalName) })
 	modal := NewModal("Log filter", dialog)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(logsFilterModalName, modal)
 	background := ""
 	if behind != nil {
 		background = viewString(behind.View())
 	}
-	a.configureModalWindow(modal, dialog, -1, background, 60, 7)
+	a.configureModalWindow(modal, -1, background, 60, 7)
 	if behind != nil {
 		modal.SetWindowedBackgroundProvider(func() string { return viewString(behind.View()) })
 	}

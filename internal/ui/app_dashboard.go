@@ -230,7 +230,7 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 		cmd, _ := d.model.Update(dashboardSize(ws.Width, ws.Height))
 		return cmd, false
 	}
-	if a.modalManager != nil && a.modalManager.IsModalVisible() {
+	if a.modalManager != nil && a.modalManager.IsVisible() {
 		return nil, false
 	}
 	if a.menuBar.IsOpen() {
@@ -293,7 +293,7 @@ func (a *App) dashboardPress(press tea.KeyPressMsg) tea.Cmd {
 		return a.dashboardKey(fk)
 	}
 	back := a.dashboardKey("esc")
-	if a.menuBar.IsOpen() || (a.modalManager != nil && a.modalManager.IsModalVisible()) {
+	if a.menuBar.IsOpen() || (a.modalManager != nil && a.modalManager.IsVisible()) {
 		return back
 	}
 	if !a.dashboardOpen() {
@@ -309,7 +309,7 @@ func (a *App) dashboardEscTimeout(msg tuikeys.EscTimeoutMsg) tea.Cmd {
 	if !a.prefixes.Expire(msg) {
 		return nil
 	}
-	if a.menuBar.IsOpen() || (a.modalManager != nil && a.modalManager.IsModalVisible()) {
+	if a.menuBar.IsOpen() || (a.modalManager != nil && a.modalManager.IsVisible()) {
 		a.invalidateView("dashboard esc timeout")
 		return nil
 	}
@@ -477,7 +477,7 @@ func (a *App) dashboardScreen() string {
 
 func (a *App) renderDashboard() tea.View {
 	content := a.dashboardScreen()
-	if a.modalManager != nil && a.modalManager.IsModalVisible() {
+	if a.modalManager != nil && a.modalManager.IsVisible() {
 		content = viewString(a.modalManager.View())
 	}
 	v := viewWithCursor(content, nil)

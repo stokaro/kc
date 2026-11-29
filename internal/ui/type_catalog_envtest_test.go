@@ -19,11 +19,11 @@ var leasesGVR = schema.GroupVersionResource{Group: "coordination.k8s.io", Versio
 
 func typeCatalogPicker(t *testing.T, a *App) (*Modal, *ScopePickerModel) {
 	t.Helper()
-	modal := a.modalManager.modals[typeCatalogModalKey]
+	modal := a.modalManager.Window(typeCatalogModalKey)
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("the type dialog is not open")
 	}
-	return modal, modal.content.(*ScopePickerModel)
+	return modal, modal.Content().(*ScopePickerModel)
 }
 
 func TestOtherTypesDialogOpensTypeOutsideWork(t *testing.T) {
@@ -44,8 +44,8 @@ func TestOtherTypesDialogOpensTypeOutsideWork(t *testing.T) {
 		t.Fatalf("opening the dialog reported %v", cmd())
 	}
 	modal, picker := typeCatalogPicker(t, app)
-	if !strings.HasPrefix(modal.title, "Other types (") {
-		t.Fatalf("dialog title = %q", modal.title)
+	if !strings.HasPrefix(modal.Title(), "Other types (") {
+		t.Fatalf("dialog title = %q", modal.Title())
 	}
 	var values []string
 	for _, c := range picker.choices {

@@ -75,7 +75,7 @@ func TestPortForwardRowStopsWithF8(t *testing.T) {
 			if cmd := p.invokeActionIfAllowed(ctx, PanelActionDelete); cmd != nil {
 				t.Fatalf("F8 returned %T, want the dialog", cmd())
 			}
-			if !app.modalManager.IsModalVisible() || app.pendingConfirm == nil || app.pendingConfirm.row == nil {
+			if !app.modalManager.IsVisible() || app.pendingConfirm == nil || app.pendingConfirm.row == nil {
 				t.Fatal("F8 did not ask for confirmation")
 			}
 			if c := app.pendingConfirm.row.Confirmation(); c.Title != "Stop port forward?" || !c.Local {

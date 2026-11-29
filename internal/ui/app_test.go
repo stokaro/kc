@@ -123,7 +123,7 @@ func TestDeleteConfirmEnterTriggersMessage(t *testing.T) {
 	app.width = 80
 	app.height = 24
 
-	modal := app.modalManager.modals["delete_confirm"]
+	modal := app.modalManager.Window("delete_confirm")
 	if modal == nil {
 		t.Fatalf("delete_confirm modal not registered")
 	}

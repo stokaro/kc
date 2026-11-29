@@ -18,6 +18,7 @@ import (
 	nav "github.com/stokaro/kc/internal/navigation"
 	"github.com/stokaro/kc/pkg/appconfig"
 	tuikeys "github.com/stokaro/kc/tui/keys"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // viewerMetaKeys are the M- keys that act only inside a viewer. The F9 menu
@@ -166,7 +167,7 @@ func TestAltDigitIsTheFunctionKey(t *testing.T) {
 func TestModalAltDigitIsTheFunctionKey(t *testing.T) {
 	rec := &keyRecorder{}
 	m := NewModal("viewer", rec)
-	m.SetCloseOnSingleEsc(false)
+	m.SetEsc(tuimodal.EscTwice)
 	m.Show()
 	m.Update(tea.KeyPressMsg{Code: '3', Mod: tea.ModAlt})
 	m.Update(tea.KeyPressMsg{Code: '0', Mod: tea.ModAlt})
@@ -190,11 +191,11 @@ func TestEscFunctionKeyOpensPanelOptions(t *testing.T) {
 		for _, m := range collect(cmd) {
 			app.Update(m)
 		}
-		modal := app.modalManager.modals["view_options"]
+		modal := app.modalManager.Window("view_options")
 		if modal == nil || !modal.IsVisible() {
 			t.Fatalf("Esc F%d: no panel options open (top %q)", idx+1, app.modalManager.TopName())
 		}
-		if vm, ok := modal.content.(*ViewOptionsModel); !ok || vm.PanelIndex() != idx {
+		if vm, ok := modal.Content().(*ViewOptionsModel); !ok || vm.PanelIndex() != idx {
 			t.Fatalf("Esc F%d: options of the wrong panel", idx+1)
 		}
 	}
@@ -283,7 +284,7 @@ func TestDigitFunctionKeyViewsTheRow(t *testing.T) {
 			for _, k := range tc.keys {
 				app.Update(k)
 			}
-			if !app.modalManager.IsModalVisible() || !strings.Contains(app.View().Content, "hello local") {
+			if !app.modalManager.IsVisible() || !strings.Contains(app.View().Content, "hello local") {
 				t.Fatalf("%s opened no viewer of the file", tc.name)
 			}
 		})

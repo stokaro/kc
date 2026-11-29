@@ -14,6 +14,7 @@ import (
 
 	"github.com/stokaro/kc/internal/logmux"
 	"github.com/stokaro/kc/tui/dialog"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // logsSourcesKey opens the sources dialog of a merged logs viewer (see
@@ -431,16 +432,16 @@ func (a *App) showLogsSourcesModal(v *LogsViewer, sel *logSelection) tea.Cmd {
 	if a.modalManager == nil || v == nil || sel == nil {
 		return nil
 	}
-	behind := a.modalManager.GetActiveModal()
+	behind := a.modalManager.Active()
 	d := newLogsSourcesDialog(v, sel, func() { a.hideModalName(logsSourcesModalName) })
 	modal := NewModal("Log sources", d)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(logsSourcesModalName, modal)
 	background := ""
 	if behind != nil {
 		background = viewString(behind.View())
 	}
-	a.configureModalWindow(modal, d, -1, background, 78, 24)
+	a.configureModalWindow(modal, -1, background, 78, 24)
 	if behind != nil {
 		modal.SetWindowedBackgroundProvider(func() string { return viewString(behind.View()) })
 	}

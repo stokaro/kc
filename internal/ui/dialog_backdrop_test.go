@@ -20,7 +20,7 @@ func TestDialogDrawsThePanelsLive(t *testing.T) {
 	modal := NewModal("Drain", view)
 	a.modalManager.Register(nodeDrainModal, modal)
 	w, h := view.PreferredSize(a.width, a.height)
-	a.configureModalWindow(modal, view, a.activePanel, "", w+2, h+2)
+	a.configureModalWindow(modal, a.activePanel, "", w+2, h+2)
 	a.showModal(nodeDrainModal)
 	const news = "node kind-worker drained"
 	if before := dialogScreen(t, a); strings.Contains(before, news) {

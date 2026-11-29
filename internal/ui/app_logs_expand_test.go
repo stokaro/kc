@@ -99,13 +99,13 @@ func (f *expandFixture) streamState() (opens int, canceled bool) {
 // expandedViewer returns the full-screen viewer F3 opened.
 func expandedViewer(t *testing.T, app *App) *LogsViewer {
 	t.Helper()
-	m := app.modalManager.GetActiveModal()
+	m := app.modalManager.Active()
 	if m == nil {
 		t.Fatal("no full-screen viewer open")
 	}
-	v, ok := m.content.(*LogsViewer)
+	v, ok := m.Content().(*LogsViewer)
 	if !ok {
-		t.Fatalf("top modal shows %T, want the logs viewer", m.content)
+		t.Fatalf("top modal shows %T, want the logs viewer", m.Content())
 	}
 	return v
 }
@@ -167,7 +167,7 @@ func TestExpandLogsAdoptsThePanelSession(t *testing.T) {
 	}
 
 	// Closing the viewer closes only the follower.
-	app.modalManager.GetActiveModal().onClose()
+	app.modalManager.Active().Close()
 	app.hideModal()
 	if msg := runWithin(t, readCmd); msg != nil {
 		v.Update(msg)

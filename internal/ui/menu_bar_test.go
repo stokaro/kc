@@ -250,7 +250,7 @@ func TestShowModalClosesMenuBar(t *testing.T) {
 	if app.menuBar.IsOpen() {
 		t.Fatal("menu bar still open")
 	}
-	if !app.modalManager.IsModalVisible() {
+	if !app.modalManager.IsVisible() {
 		t.Fatal("Left panel options did not open a dialog")
 	}
 }
@@ -258,8 +258,8 @@ func TestShowModalClosesMenuBar(t *testing.T) {
 func TestF2OpensUserMenuNotOptions(t *testing.T) {
 	app := newMenuTestApp(t)
 	app = feedMenu(app, tea.KeyPressMsg{Code: tea.KeyF2})
-	if app.modalManager.IsModalVisible() {
-		if _, ok := app.modalManager.GetActiveModal().content.(*ViewOptionsModel); ok {
+	if app.modalManager.IsVisible() {
+		if _, ok := app.modalManager.Active().Content().(*ViewOptionsModel); ok {
 			t.Fatal("F2 opened panel options; it is the user menu now")
 		}
 	}

@@ -211,11 +211,11 @@ func TestJumpStopsWhenUserMoves(t *testing.T) {
 
 func hotlistPicker(t *testing.T, a *App) *ScopePickerModel {
 	t.Helper()
-	modal := a.modalManager.modals[hotlistModalKey]
+	modal := a.modalManager.Window(hotlistModalKey)
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("hotlist is not open")
 	}
-	return modal.content.(*ScopePickerModel)
+	return modal.Content().(*ScopePickerModel)
 }
 
 func TestHotlistAddRemovePersist(t *testing.T) {
@@ -288,11 +288,11 @@ func TestHistoryKeys(t *testing.T) {
 	}
 
 	a.Update(tea.KeyPressMsg{Code: 'H', Mod: tea.ModAlt})
-	modal := a.modalManager.modals[historyModalKey]
+	modal := a.modalManager.Window(historyModalKey)
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("M-H did not open the history list")
 	}
-	picker := modal.content.(*ScopePickerModel)
+	picker := modal.Content().(*ScopePickerModel)
 	if len(picker.choices) != 2 || picker.choices[0].Label != "/a" {
 		t.Fatalf("history list = %+v, want /a first, then /", picker.choices)
 	}

@@ -201,7 +201,7 @@ func TestShowTypeCatalogOutsideTypeList(t *testing.T) {
 	if cmd == nil {
 		t.Fatalf("no message for a panel without a type list")
 	}
-	if m := a.modalManager.modals[typeCatalogModalKey]; m != nil && m.IsVisible() {
+	if m := a.modalManager.Window(typeCatalogModalKey); m != nil && m.IsVisible() {
 		t.Fatalf("the dialog opened without a type list")
 	}
 }

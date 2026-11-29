@@ -157,6 +157,6 @@ func newQuestionModal(frameTitle string, m *questionModel) *Modal {
 // showQuestion opens the registered question name over the panel
 // panelIdx, or over the middle of the screen when panelIdx is negative.
 func (a *App) showQuestion(name string, modal *Modal, m *questionModel, panelIdx int) {
-	a.configureModalWindow(modal, m, panelIdx, "", 0, 0)
+	a.configureModalWindow(modal, panelIdx, "", 0, 0)
 	a.showModal(name)
 }

@@ -179,7 +179,7 @@ func TestKubectlEditFailureShowsErrorAndSavedCopy(t *testing.T) {
 	}
 	app.Update(finished)
 
-	if !app.modalManager.IsModalVisible() {
+	if !app.modalManager.IsVisible() {
 		t.Fatalf("no dialog after a failed edit (output %q, err %v)", finished.output, finished.err)
 	}
 	screen := ansi.Strip(app.View().Content)
@@ -198,11 +198,11 @@ func TestKubectlEditFailureShowsErrorAndSavedCopy(t *testing.T) {
 	}
 	// The dialog stays until it is closed.
 	app.Update(toastTickMsg{})
-	if !app.modalManager.IsModalVisible() {
+	if !app.modalManager.IsVisible() {
 		t.Fatal("the dialog closed by itself")
 	}
 	app.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatal("Enter did not close the dialog")
 	}
 }
@@ -215,7 +215,7 @@ func TestEditFailureCopyPath(t *testing.T) {
 		`A copy of your changes has been stored to "/tmp/kubectl-edit-42.yaml"`,
 		"error: Edit cancelled, no valid changes were saved.",
 	})
-	m, ok := app.modalManager.modals[editResultModal].content.(*editResultModel)
+	m, ok := app.modalManager.Window(editResultModal).Content().(*editResultModel)
 	if !ok || m.path != "/tmp/kubectl-edit-42.yaml" {
 		t.Fatalf("dialog model %T, path %q", m, m.path)
 	}
@@ -223,7 +223,7 @@ func TestEditFailureCopyPath(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("Copy path returned no command")
 	}
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatal("Copy path left the dialog open")
 	}
 }
@@ -251,7 +251,7 @@ func TestKubectlEditSuccessShowsResultLine(t *testing.T) {
 			if toast == nil || toast.text != tc.want || !toast.info {
 				t.Fatalf("toast = %+v, want the info line %q", toast, tc.want)
 			}
-			if app.modalManager.IsModalVisible() {
+			if app.modalManager.IsVisible() {
 				t.Fatal("a successful edit opened a dialog")
 			}
 		})

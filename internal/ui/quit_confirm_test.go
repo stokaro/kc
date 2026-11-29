@@ -75,7 +75,7 @@ func TestQuitWithNothingRunningQuitsAtOnce(t *testing.T) {
 			if cmd := path.run(app); !quits(cmd) {
 				t.Fatalf("%s with nothing running did not quit", path.name)
 			}
-			if app.modalManager.IsModalVisible() {
+			if app.modalManager.IsVisible() {
 				t.Fatalf("%s with nothing running opened %q", path.name, app.modalManager.TopName())
 			}
 		})
@@ -137,7 +137,7 @@ func TestQuitQuestionAnswersNo(t *testing.T) {
 			if quits(cmd) {
 				t.Fatalf("%s quit kc", tc.name)
 			}
-			if app.modalManager.IsModalVisible() {
+			if app.modalManager.IsVisible() {
 				t.Fatalf("%s left %q open", tc.name, app.modalManager.TopName())
 			}
 			if app.portForwards.Len() != 1 {

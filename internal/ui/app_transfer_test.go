@@ -125,7 +125,7 @@ func TestTransferDialogRunsCopyAndShowsResults(t *testing.T) {
 	}
 
 	a.Update(transferCloseMsg{})
-	if a.transfer != nil || a.modalManager.IsModalVisible() {
+	if a.transfer != nil || a.modalManager.IsVisible() {
 		t.Fatalf("dialog still open after close")
 	}
 }
@@ -203,7 +203,7 @@ func TestTransferDialogCancel(t *testing.T) {
 	if len(entries) != 1 || entries[0].Name() != "a.txt" {
 		t.Fatalf("destination after cancel = %v", entries)
 	}
-	if !a.modalManager.IsModalVisible() {
+	if !a.modalManager.IsVisible() {
 		t.Fatalf("the dialog must stay open to show the result")
 	}
 }
@@ -217,7 +217,7 @@ func TestTransferDialogEscBeforeStartCloses(t *testing.T) {
 	}
 	_, esc := model.HandleModalEscape(tea.KeyPressMsg{Code: tea.KeyEscape})
 	a.Update(esc())
-	if a.transfer != nil || a.modalManager.IsModalVisible() {
+	if a.transfer != nil || a.modalManager.IsVisible() {
 		t.Fatalf("Esc before the start must close the dialog")
 	}
 }

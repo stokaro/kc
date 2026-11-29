@@ -91,7 +91,7 @@ func TestHelpSearchEscEndsTheSearchOnly(t *testing.T) {
 		t.Fatalf("Esc closed the help or changed the page: top %q, page %q", a.modalManager.TopName(), a.helpViewer.Page())
 	}
 	helpPress(a, tea.KeyEscape)
-	if a.modalManager.IsModalVisible() {
+	if a.modalManager.IsVisible() {
 		t.Fatal("Esc after the search did not close the help")
 	}
 }

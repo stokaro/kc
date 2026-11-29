@@ -13,6 +13,7 @@ import (
 	kccluster "github.com/stokaro/kc/internal/cluster"
 	"github.com/stokaro/kc/pkg/kubeconfig"
 	"github.com/stokaro/kc/tui/dialog"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
@@ -181,7 +182,7 @@ const (
 	startupBoxMaxWidth = 76
 	// startupBoxChrome is the width the box adds to its text: the border,
 	// a column of padding on each side and the dialog margin.
-	startupBoxChrome = 2 + 2 + 2*dialogPadX
+	startupBoxChrome = 2 + 2 + 2*tuimodal.PadX
 )
 
 // renderStartup draws the connecting screen: the context, its server and
@@ -210,7 +211,7 @@ func (a *App) renderStartup() tea.View {
 	}
 	avail := min(width-startupBoxChrome, startupBoxMaxWidth)
 	// The margin goes before the hint does.
-	padY := dialogPadY
+	padY := tuimodal.PadY
 	if height-2-2*padY < 2 {
 		padY = 0
 	}
@@ -233,7 +234,7 @@ func (a *App) renderStartup() tea.View {
 		Padding(0, 1).
 		Width(inner + 4).
 		Render(strings.Join(lines, "\n"))
-	box = padDialog(box, lipgloss.Width(box), dialogPadX, padY, bg)
+	box = tuimodal.Pad(box, lipgloss.Width(box), tuimodal.PadX, padY, bg)
 	screen := lipgloss.Place(width, height, lipgloss.Center, lipgloss.Center, box,
 		lipgloss.WithWhitespaceStyle(lipgloss.NewStyle().Background(uistyles.Current().Background)))
 	v := tea.NewView(screen)

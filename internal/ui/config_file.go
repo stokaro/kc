@@ -88,7 +88,7 @@ func (a *App) showConfigFile() tea.Cmd {
 	}
 	modal := NewModal("Configuration file", m)
 	a.modalManager.Register(configFileModal, modal)
-	a.configureModalWindow(modal, m, -1, "", 0, 0)
+	a.configureModalWindow(modal, -1, "", 0, 0)
 	a.showModal(configFileModal)
 	return nil
 }

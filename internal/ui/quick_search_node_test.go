@@ -79,7 +79,7 @@ func TestNodeActionsAfterQuickSearch(t *testing.T) {
 				t.Errorf("the panel's selection is %q after the search, want demo-worker", sel.ID)
 			}
 			_, cmd := a.Update(tea.KeyPressMsg{Code: 'n', Mod: tea.ModAlt})
-			if m := a.modalManager.GetActiveModal(); m == nil || !m.IsVisible() {
+			if m := a.modalManager.Active(); m == nil || !m.IsVisible() {
 				var toast any
 				if cmd != nil {
 					toast = cmd()

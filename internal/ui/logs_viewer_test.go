@@ -233,7 +233,7 @@ func TestAppRoutesLogStreamPastTheOptionsDialog(t *testing.T) {
 	app.modalManager.Register("logs_viewer", logs)
 	app.showModal("logs_viewer")
 	app.showViewerOptionsModal(v)
-	if top := app.modalManager.GetActiveModal(); top == logs {
+	if top := app.modalManager.Active(); top == logs {
 		t.Fatal("the options dialog is not on top")
 	}
 

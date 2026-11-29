@@ -1,11 +1,10 @@
-package ui
+package modal
 
 import (
 	"fmt"
 	"slices"
 	"strconv"
 	"strings"
-	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -13,34 +12,32 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stokaro/kc/internal/help"
-	"github.com/stokaro/kc/pkg/appconfig"
 	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/overlay"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
-// modalEscSeq numbers the Esc sequences of all modals, so a timeout ends
-// only the Esc it was started for, also when another modal took the place
-// of the one that started it.
-var modalEscSeq atomic.Uint64
-
-// Modal represents a modal dialog
-type Modal struct {
-	title            string
-	content          tea.Model
-	width            int
-	height           int
-	visible          bool
-	onClose          func() tea.Cmd
-	escPressed       bool
-	closeOnSingleEsc bool
-	// closeOnEscTimeout closes the modal when a lone Esc is not followed by a
-	// digit (Esc+digit emulates F-keys) before the Esc timeout expires.
-	closeOnEscTimeout bool
+// Window is one dialog: its content in a frame with the title on the top
+// border, and a key bar on the last row of the screen. A Window is drawn
+// over the whole screen (Stacked, Fullscreen) or, after SetWindowed, as a
+// window with a shadow over the screen behind it.
+//
+// The methods run on the UI goroutine. A Window holds its Esc prefix, so
+// it must not be copied once it is in use.
+type Window struct {
+	title   string
+	content tea.Model
+	width   int
+	height  int
+	visible bool
+	onClose func() tea.Cmd
+	esc     EscPolicy
+	// prefix holds a lone Esc that waits for the key after it, with the
+	// number its timeout carries (see EscTimeoutMsg).
+	prefix tuikeys.Prefixes
 	// Windowed overlay support
 	windowed       bool
-	danger         bool // red: the dialog confirms a change to the cluster
+	danger         bool // red: the dialog confirms a change that cannot be undone
 	winWidth       int
 	winHeight      int
 	background     string        // full-screen base to overlay on when windowed
@@ -49,63 +46,75 @@ type Modal struct {
 	windowOffsetY  int
 	windowHasPos   bool
 	// refit sizes and places the window again for its content and the
-	// current screen, as opening the dialog would. App.configureModalWindow
-	// sets it, and so do the F8 dialog and the help window, which size
-	// their windows themselves. A content change and a terminal resize run
-	// it; nil for a modal drawn over the whole screen.
+	// current screen, as opening the dialog would. The program sets it
+	// with SetRefit; a content change (Manager.RefitActive) and a
+	// terminal resize (Manager.Resize) run it; nil for a window drawn
+	// over the whole screen.
 	refit          func()
 	contentOffsetX int
 	contentOffsetY int
 	// drawn is where the last View put the window, frame included; zero
-	// when the modal is not windowed.
-	drawn          ModalWindow
+	// when the window is not windowed.
+	drawn          Rect
 	footerHotspots []footerHotspot
 	footerCursor   *tea.Cursor
-	mode           ModalMode
+	mode           Mode
 	escTimeout     time.Duration
-	// escSeq is the number of the Esc that escPressed waits for; see
-	// EscTimeoutMsg.
-	escSeq uint64
-	// name and manager are set by ModalManager.Register; F1 asks the
-	// manager for the help page of this dialog.
+	// name and manager are set by Manager.Register; F1 asks the manager
+	// for the help of this dialog.
 	name    string
-	manager *ModalManager
+	manager *Manager
 }
 
-type modalEscapeHandler interface {
-	HandleModalEscape(tea.KeyMsg) (bool, tea.Cmd)
+// EscTimeoutMsg ends the lone Esc of a window when no key followed it
+// within the Esc timeout. It carries the window and the number of the Esc
+// that armed it, so the timeout of an earlier Esc, or of another window,
+// leaves a newer Esc alone. The program hands it to the dialogs with
+// Manager.Update. It is a type of its own, apart from keys.EscTimeoutMsg,
+// so that the program can route the timeout of its panels' Esc prefix past
+// the dialogs and this one to them.
+type EscTimeoutMsg struct{ esc tuikeys.EscTimeoutMsg }
+
+// EscapeHandler is content that sees each Esc before the window does, as
+// a viewer that ends its search on Esc. When it reports the key handled,
+// the window leaves its Esc state alone.
+type EscapeHandler interface {
+	HandleModalEscape(tea.KeyMsg) (handled bool, cmd tea.Cmd)
 }
 
-// ModalMode selects the rendering style for a modal.
-type ModalMode int
+// Mode selects how a window that is not windowed is drawn.
+type Mode int
 
 const (
-	// ModalModeStacked renders the grey stacked modal overlay.
-	ModalModeStacked ModalMode = iota
-	// ModalModeFullscreen renders the blue fullscreen modal used by the viewer.
-	ModalModeFullscreen
+	// Stacked draws the gray dialog frame over the whole screen.
+	Stacked Mode = iota
+	// Fullscreen draws the blue frame of mc's viewer over the whole
+	// screen, without side and bottom borders.
+	Fullscreen
 )
 
-// ModalFooterHints allows content to contribute footer key hints
-// rendered next to the default "Esc Close".
-type ModalFooterHints interface {
-	// FooterHints returns a list of key,label pairs to render in the footer.
-	FooterHints() []FooterHint
+// FooterHints is content that puts keys in the window's key bar, next to
+// "Esc Close".
+type FooterHints interface {
+	// FooterHints returns the keys and their labels for the key bar.
+	FooterHints() []Hint
 }
 
-// ModalFooterStatus allows content to append a free-form status string to the footer.
-type ModalFooterStatus interface {
+// FooterStatus is content that appends a status, such as a search input,
+// to the key bar.
+type FooterStatus interface {
 	FooterStatus(width int) string
 }
 
-// ModalFooterCursor allows content to expose a real cursor within the footer status area.
-type ModalFooterCursor interface {
+// FooterCursor is content that shows the terminal cursor in its footer
+// status.
+type FooterCursor interface {
 	FooterCursor(width int) *tea.Cursor
 }
 
-// ModalRules is content with separator rules across its whole width. A
-// windowed Modal joins them to the frame with tees (├───┤), as mc does.
-type ModalRules interface {
+// Rules is content with separator rules across its whole width. A
+// windowed Window joins them to the frame with tees (├───┤), as mc does.
+type Rules interface {
 	// RuleRows are the content rows of the rules in the last View.
 	RuleRows() []int
 }
@@ -113,7 +122,7 @@ type ModalRules interface {
 // joinContentRules joins the rules of content, when it reports any, to
 // the frame box.
 func joinContentRules(content tea.Model, box string) string {
-	if rules, ok := content.(ModalRules); ok {
+	if rules, ok := content.(Rules); ok {
 		return joinRules(box, rules.RuleRows())
 	}
 	return box
@@ -141,80 +150,102 @@ func joinRules(box string, rows []int) string {
 	return strings.Join(lines, "\n")
 }
 
-// FooterHint describes a function key footer entry.
-type FooterHint struct {
+// Hint is one key in a window's key bar: the key ("F2", "Enter", "M-c"),
+// its label, and whether it does something now. Keys F1 to F10 put the
+// bar in mc's layout of ten numbered slots.
+type Hint struct {
 	Key     string
 	Label   string
 	Enabled bool
 }
 
-// Init initializes the modal
-func (m *Modal) Init() tea.Cmd {
+// Init initializes the content.
+func (m *Window) Init() tea.Cmd {
 	return m.content.Init()
 }
 
-// NewModal creates a new modal dialog
-func NewModal(title string, content tea.Model) *Modal {
-	return &Modal{
-		title:            title,
-		content:          content,
-		visible:          false,
-		closeOnSingleEsc: true,
-		mode:             ModalModeStacked,
-		escTimeout:       defaultEscTimeout,
+// NewWindow returns a hidden window with content under title, drawn
+// Stacked, with the Esc policy esc and DefaultEscTimeout.
+func NewWindow(title string, content tea.Model, esc EscPolicy) *Window {
+	return &Window{
+		title:      title,
+		content:    content,
+		visible:    false,
+		esc:        esc,
+		mode:       Stacked,
+		escTimeout: DefaultEscTimeout,
 	}
 }
 
-// SetContent replaces the content model inside the modal.
-func (m *Modal) SetContent(content tea.Model) { m.content = content }
+// SetContent replaces the content model inside the window.
+func (m *Window) SetContent(content tea.Model) { m.content = content }
 
-// Show shows the modal
-func (m *Modal) Show() {
+// Content returns the content model.
+func (m *Window) Content() tea.Model { return m.content }
+
+// Title returns the title on the frame.
+func (m *Window) Title() string { return m.title }
+
+// SetTitle changes the title on the frame.
+func (m *Window) SetTitle(title string) { m.title = title }
+
+// Name returns the name the window is registered under, "" before
+// Manager.Register.
+func (m *Window) Name() string { return m.name }
+
+// Show shows the window.
+func (m *Window) Show() {
 	m.visible = true
 }
 
-// Hide hides the modal
-func (m *Modal) Hide() {
+// Hide hides the window. It does not run the OnClose callback.
+func (m *Window) Hide() {
 	m.visible = false
 }
 
-// IsVisible returns true if the modal is visible
-func (m *Modal) IsVisible() bool {
+// Close hides the window and returns the command of its OnClose callback,
+// as Esc does: nil when it has none.
+func (m *Window) Close() tea.Cmd {
+	m.Hide()
+	if m.onClose == nil {
+		return nil
+	}
+	return m.onClose()
+}
+
+// IsVisible returns true if the window is visible.
+func (m *Window) IsVisible() bool {
 	return m.visible
 }
 
-// SetDimensions sets the modal dimensions
-func (m *Modal) SetDimensions(width, height int) {
+// SetDimensions sets the size of the screen the window is drawn on.
+func (m *Window) SetDimensions(width, height int) {
 	m.width = width
 	m.height = height
 }
 
-// SetOnClose sets the callback for when the modal is closed
-func (m *Modal) SetOnClose(callback func() tea.Cmd) {
+// SetOnClose sets the callback that runs when the window closes itself
+// (Esc) or Close closes it.
+func (m *Window) SetOnClose(callback func() tea.Cmd) {
 	m.onClose = callback
 }
 
-// SetCloseOnSingleEsc controls whether a lone Esc closes the modal. Esc+digit
-// handling remains active regardless.
-func (m *Modal) SetCloseOnSingleEsc(v bool) { m.closeOnSingleEsc = v }
+// SetEsc sets what a lone Esc does.
+func (m *Window) SetEsc(esc EscPolicy) { m.esc = esc }
 
-// SetCloseOnEscTimeout makes a lone Esc close the modal once the Esc timeout
-// expires, keeping Esc+digit available as F-key emulation. It only matters
-// when closeOnSingleEsc is false.
-func (m *Modal) SetCloseOnEscTimeout(v bool) { m.closeOnEscTimeout = v }
-
-// SetEscTimeout configures the double-ESC timeout window.
-func (m *Modal) SetEscTimeout(timeout time.Duration) {
+// SetEscTimeout sets how long a lone Esc waits for the key after it; zero
+// or less is DefaultEscTimeout.
+func (m *Window) SetEscTimeout(timeout time.Duration) {
 	if timeout <= 0 {
-		timeout = defaultEscTimeout
+		timeout = DefaultEscTimeout
 	}
 	m.escTimeout = timeout
 }
 
-// SetWindowed configures the modal to render as a centered window of the given
-// size over the provided background (full-screen base). If bg is empty, the
-// window is centered over a blank backdrop.
-func (m *Modal) SetWindowed(winW, winH int, bg string) {
+// SetWindowed configures the window to render as a centered window of the
+// given size over the provided background (full-screen base). If bg is
+// empty, the window is centered over a blank backdrop.
+func (m *Window) SetWindowed(winW, winH int, bg string) {
 	m.windowed = true
 	m.winWidth, m.winHeight = winW, winH
 	m.background = bg
@@ -225,35 +256,56 @@ func (m *Modal) SetWindowed(winW, winH int, bg string) {
 
 // SetWindowedBackgroundProvider sets a function to produce the background
 // view dynamically each render (e.g., for live preview under dialogs).
-func (m *Modal) SetWindowedBackgroundProvider(f func() string) { m.backgroundFunc = f }
+func (m *Window) SetWindowedBackgroundProvider(f func() string) { m.backgroundFunc = f }
 
 // SetWindowOffset positions the window relative to the main view's origin.
 // Only applies when windowed=true.
-func (m *Modal) SetWindowOffset(offsetX, offsetY int) {
+func (m *Window) SetWindowOffset(offsetX, offsetY int) {
 	m.windowOffsetX = offsetX
 	m.windowOffsetY = offsetY
 	m.windowHasPos = true
 }
 
-// ModalWindow is the position and size of a windowed modal.
-type ModalWindow struct {
+// Rect is the position and size of a window on the screen.
+type Rect struct {
 	X, Y          int
 	Width, Height int
 }
 
 // WindowPosition returns the configured window offset and size when windowed.
-func (m *Modal) WindowPosition() (ModalWindow, bool) {
+func (m *Window) WindowPosition() (Rect, bool) {
 	if !m.windowed {
-		return ModalWindow{}, false
+		return Rect{}, false
 	}
-	return ModalWindow{X: m.windowOffsetX, Y: m.windowOffsetY, Width: m.winWidth, Height: m.winHeight}, true
+	return Rect{X: m.windowOffsetX, Y: m.windowOffsetY, Width: m.winWidth, Height: m.winHeight}, true
 }
 
-// SetDanger draws the dialog in red, for confirming changes to the cluster.
-func (m *Modal) SetDanger(on bool) { m.danger = on }
+// Drawn returns where the last View put the window, frame included; zero
+// when the window is not windowed.
+func (m *Window) Drawn() Rect { return m.drawn }
 
-// SetMode configures the modal presentation style.
-func (m *Modal) SetMode(mode ModalMode) { m.mode = mode }
+// SetDanger draws the dialog in red, for confirming a change that cannot
+// be undone.
+func (m *Window) SetDanger(on bool) { m.danger = on }
+
+// Danger reports whether the dialog is drawn in red.
+func (m *Window) Danger() bool { return m.danger }
+
+// SetMode configures the presentation style.
+func (m *Window) SetMode(mode Mode) { m.mode = mode }
+
+// SetRefit sets what sizes and places the window again for its content
+// and the current screen, as opening the dialog would; Fit is the usual
+// body. Manager.RefitActive runs it when the content asks (Refitter), and
+// Manager.Resize on a terminal resize.
+func (m *Window) SetRefit(refit func()) { m.refit = refit }
+
+// Refit runs the function SetRefit set, if any.
+func (m *Window) Refit() {
+	if m.refit != nil {
+		m.refit()
+	}
+}
 
 // escAltKey turns a plain character typed after Esc into the matching Meta
 // key: "a" becomes "alt+a". Keys with modifiers other than Shift, and keys
@@ -274,24 +326,38 @@ func escAltKey(msg tea.KeyMsg) (tea.KeyPressMsg, bool) {
 	return tea.KeyPressMsg(tea.Key{Code: runes[0], Mod: tea.ModAlt}), true
 }
 
-// Update handles messages and updates the modal state
+// escPending reports whether a lone Esc waits for the key after it.
+func (m *Window) escPending() bool {
+	return m.prefix.Pending() == tuikeys.Esc
+}
+
+// armEsc starts waiting for the key after a lone Esc and returns the
+// command that delivers its EscTimeoutMsg.
+func (m *Window) armEsc() tea.Cmd {
+	tick := m.prefix.ArmEsc(m.escTimeout)
+	return func() tea.Msg {
+		msg, _ := tick().(tuikeys.EscTimeoutMsg)
+		return EscTimeoutMsg{esc: msg}
+	}
+}
+
+// Update handles messages and updates the window state
 //
-//nolint:gocognit,gocyclo // the modal key and mouse switch, one case per message type; splitting it is a larger refactor than the lint baseline (#128)
-func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+//nolint:gocognit,gocyclo // the window key and mouse switch, one case per message type; splitting it is a larger refactor than the lint baseline (#128)
+func (m *Window) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if !m.visible {
 		return m, nil
 	}
 
-	var cmd tea.Cmd
 	var cmds []tea.Cmd
 	var rerouted tea.Msg
 
-	// Handle modal-specific keys
+	// Handle window-specific keys
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
 		case "esc":
-			if handler, ok := m.content.(modalEscapeHandler); ok {
+			if handler, ok := m.content.(EscapeHandler); ok {
 				if handled, hcmd := handler.HandleModalEscape(msg); handled {
 					if hcmd != nil {
 						cmds = append(cmds, hcmd)
@@ -299,39 +365,27 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, tea.Batch(cmds...)
 				}
 			}
-			// Double-ESC always closes, regardless of closeOnSingleEsc.
-			if m.escPressed {
-				m.escPressed = false
-				m.Hide()
-				if m.onClose != nil {
-					cmd = m.onClose()
-					cmds = append(cmds, cmd)
-				}
+			// Double-ESC always closes, whatever the policy.
+			if m.escPending() {
+				m.prefix.Next()
+				cmds = append(cmds, m.Close())
 				return m, tea.Batch(cmds...)
 			}
 			// Single ESC: close immediately only when enabled
-			if m.closeOnSingleEsc {
-				m.Hide()
-				if m.onClose != nil {
-					cmd = m.onClose()
-					cmds = append(cmds, cmd)
-				}
+			if m.esc == EscOnce {
+				cmds = append(cmds, m.Close())
 				return m, tea.Batch(cmds...)
 			}
 			// Otherwise arm ESC sequence to allow ESC ESC close
-			m.escPressed = true
-			m.escSeq = modalEscSeq.Add(1)
-			seq := m.escSeq
-			return m, tea.Tick(m.escTimeout, func(time.Time) tea.Msg { return EscTimeoutMsg{seq: seq} })
+			return m, m.armEsc()
 		case "1", "2", "3", "4", "5", "6", "7", "8", "9", "0":
-			if m.escPressed {
+			if m.escPending() {
+				m.prefix.Next()
 				if fk, ok := tuikeys.DigitFunctionKey(msg.String()); ok {
-					m.escPressed = false
 					rerouted = tea.KeyPressMsg(tea.Key{Code: fk})
 					break
 				}
 				// Unhandled number: cancel esc sequence
-				m.escPressed = false
 				return m, nil
 			}
 		default:
@@ -340,15 +394,15 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if press, ok := msg.(tea.KeyPressMsg); ok {
 				if d, ok := tuikeys.MetaDigit(press); ok {
 					fk, _ := tuikeys.DigitFunctionKey(d)
-					m.escPressed = false
+					m.prefix.Next()
 					rerouted = tea.KeyPressMsg(tea.Key{Code: fk})
 					break
 				}
 			}
 			// Esc <char> is the fallback for M-<char> (Esc c copies the
 			// command, Esc a the output), as on the panels.
-			if m.escPressed {
-				m.escPressed = false
+			if m.escPending() {
+				m.prefix.Next()
 				if alt, ok := escAltKey(msg); ok {
 					rerouted = alt
 				}
@@ -365,18 +419,13 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Only the timeout of the Esc that waits now ends it: after Esc,
 		// a key and Esc again, the first timeout comes a moment after the
 		// second Esc and used to close the viewer at once.
-		if m.escPressed && msg.seq == m.escSeq {
-			// Timeout expired without second ESC; cancel sequence.
-			m.escPressed = false
-			if m.closeOnEscTimeout {
-				m.Hide()
-				if m.onClose != nil {
-					return m, m.onClose()
-				}
-				return m, nil
+		if m.prefix.Expire(msg.esc) {
+			// Timeout expired without second ESC.
+			if m.esc == EscTimeout {
+				return m, m.Close()
 			}
-			// For closeOnSingleEsc=false, do nothing (wait for explicit action)
-			// For true, single ESC already closed immediately above.
+			// EscTwice waits for an explicit action; EscOnce closed on
+			// the Esc already.
 			return m, nil
 		}
 	}
@@ -390,8 +439,8 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		updateMsg = shiftMouseMsg(mm, m.contentOffsetX, m.contentOffsetY)
 	}
 	if key, ok := updateMsg.(tea.KeyMsg); ok && key.String() == "f1" {
-		if page := m.helpPage(); page != "" && m.manager.openHelp != nil {
-			return m, tea.Batch(append(cmds, m.manager.openHelp(page))...)
+		if m.hasHelp() && m.manager.openHelp != nil {
+			return m, tea.Batch(append(cmds, m.manager.openHelp(m.name))...)
 		}
 	}
 	model, cmd := m.content.Update(updateMsg)
@@ -401,13 +450,10 @@ func (m *Modal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-// helpPage returns the help page F1 opens over this dialog, or "" when the
-// dialog has none (the help window itself).
-func (m *Modal) helpPage() help.ID {
-	if m.manager == nil || m.manager.helpPage == nil {
-		return ""
-	}
-	return m.manager.helpPage(m.name)
+// hasHelp reports whether F1 opens help over this dialog: the manager's
+// help knows its name. The help window itself has none.
+func (m *Window) hasHelp() bool {
+	return m.manager != nil && m.manager.hasHelp != nil && m.manager.hasHelp(m.name)
 }
 
 // titleGrowth returns how much wider a window of width winW gets so that
@@ -419,7 +465,7 @@ func titleGrowth(title string, winW, screenW int) int {
 	if need <= winW {
 		return 0
 	}
-	return max(0, min(need, screenW-2*dialogPadX)-winW)
+	return max(0, min(need, screenW-2*PadX)-winW)
 }
 
 // fitFrameTitle cuts title with "…" so that, with its padding and a line
@@ -432,11 +478,11 @@ func fitFrameTitle(title string, available int) string {
 	return ansi.Truncate(title, room, "…")
 }
 
-// View renders the modal and optionally returns a cursor when the content
-// exposes one (e.g., viewer search input).
+// View renders the window and optionally returns a cursor when the
+// content exposes one (e.g., viewer search input).
 //
-//nolint:gocognit,gocyclo,nestif // renders the modal modes (windowed, fullscreen, danger) in one pass; splitting it is a larger refactor than the lint baseline (#128)
-func (m *Modal) View() tea.View {
+//nolint:gocognit,gocyclo,nestif // renders the window modes (windowed, fullscreen, danger) in one pass; splitting it is a larger refactor than the lint baseline (#128)
+func (m *Window) View() tea.View {
 	if !m.visible {
 		return tea.NewView("")
 	}
@@ -444,12 +490,12 @@ func (m *Modal) View() tea.View {
 	m.footerCursor = nil
 	var contentCur *tea.Cursor
 	var inner string
-	// Fullscreen modal styled like panel
+	// Fullscreen window styled like panel
 	// Reserve 1 line for overlay header and 1 terminal line for the function key bar outside the frame.
 	// The framed box below has total height (m.height-2); its interior height is (m.height-2) - bottom border (1) = m.height-3.
 	contentW := max(1, m.width-2)
 	contentH := max(1, m.height-3)
-	fullscreen := m.mode == ModalModeFullscreen
+	fullscreen := m.mode == Fullscreen
 	if fullscreen {
 		contentW = m.width
 		// Viewers do not draw a bottom border; give them one extra row of
@@ -458,7 +504,7 @@ func (m *Modal) View() tea.View {
 	}
 	m.contentOffsetX = 0
 	m.contentOffsetY = 0
-	m.drawn = ModalWindow{}
+	m.drawn = Rect{}
 
 	if m.windowed {
 		// Render background (use provided base or blank)
@@ -505,7 +551,7 @@ func (m *Modal) View() tea.View {
 		}
 		// Like mc, the frame sits inside a padded window that casts a
 		// shadow; drop the padding when the screen is too small for it.
-		padX, padY := dialogPadX, dialogPadY
+		padX, padY := PadX, PadY
 		if winW+2*padX > bgWidth {
 			padX = 0
 		}
@@ -516,7 +562,7 @@ func (m *Modal) View() tea.View {
 		windowOffsetY = clampInt(windowOffsetY, padY, max(padY, availableHeight-winH-padY))
 		m.contentOffsetX = windowOffsetX + 1
 		m.contentOffsetY = windowOffsetY + 1
-		m.drawn = ModalWindow{X: windowOffsetX, Y: windowOffsetY, Width: winW, Height: winH}
+		m.drawn = Rect{X: windowOffsetX, Y: windowOffsetY, Width: winW, Height: winH}
 		if setter, ok := m.content.(interface{ SetDimensions(int, int) }); ok {
 			setter.SetDimensions(innerW, innerH)
 		}
@@ -564,7 +610,7 @@ func (m *Modal) View() tea.View {
 			right := total - left
 			top = topLeft + topBorderStyler(strings.Repeat(border.Top, left)) + label + topBorderStyler(strings.Repeat(border.Top, right)) + topRight
 		}
-		// Render inner content using modal palette.
+		// Render inner content using the dialog palette.
 		inner = lipgloss.NewStyle().
 			Background(frameBg).
 			Foreground(frameFg).
@@ -578,7 +624,7 @@ func (m *Modal) View() tea.View {
 			Height(winH - 1).
 			Render(inner)
 		winBottom = joinContentRules(m.content, winBottom)
-		winFrame := padDialog(top+"\n"+winBottom, winW, padX, padY, frameBg)
+		winFrame := Pad(top+"\n"+winBottom, winW, padX, padY, frameBg)
 
 		// Compose window over background (centered)
 		composed := overlay.Composite(
@@ -588,7 +634,7 @@ func (m *Modal) View() tea.View {
 			windowOffsetX-padX, windowOffsetY-padY,
 		)
 		if padX > 0 || padY > 0 {
-			composed = castShadow(composed, base, windowOffsetX-padX, windowOffsetY-padY, winW+2*padX, winH+2*padY)
+			composed = CastShadow(composed, base, windowOffsetX-padX, windowOffsetY-padY, winW+2*padX, winH+2*padY)
 		}
 		bgLines := strings.Split(composed, "\n")
 		// Footer line
@@ -704,7 +750,7 @@ func renderModelView(model tea.Model) (string, *tea.Cursor) {
 		return "", nil
 	}
 	view := model.View()
-	return viewString(view), view.Cursor
+	return view.Content, view.Cursor
 }
 
 func viewWithCursor(content string, cursor *tea.Cursor) tea.View {
@@ -713,16 +759,12 @@ func viewWithCursor(content string, cursor *tea.Cursor) tea.View {
 	return view
 }
 
-func viewString(view tea.View) string {
-	return view.Content
-}
-
 // wheelOutsideWindow reports whether msg is a wheel event away from the
-// window of a windowed modal. Such events are dropped, so a list dialog
+// window of a windowed Window. Such events are dropped, so a list dialog
 // scrolls only while the pointer is over it, as in mc, and the wheel never
-// reaches the panels under the dialog. Fullscreen modals take every wheel
-// event.
-func (m *Modal) wheelOutsideWindow(msg tea.MouseMsg) bool {
+// reaches the panels under the dialog. Windows over the whole screen take
+// every wheel event.
+func (m *Window) wheelOutsideWindow(msg tea.MouseMsg) bool {
 	if _, ok := msg.(tea.MouseWheelMsg); !ok || !m.windowed {
 		return false
 	}
@@ -758,7 +800,7 @@ type footerHotspot struct {
 	enabled bool
 }
 
-func (m *Modal) handleFooterMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd, bool) {
+func (m *Window) handleFooterMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd, bool) {
 	mouse := msg.Mouse()
 	if mouse.Button != tea.MouseLeft {
 		return nil, nil, false
@@ -779,12 +821,12 @@ func (m *Modal) handleFooterMouse(msg tea.MouseMsg) (tea.Model, tea.Cmd, bool) {
 	}
 	if km, ok := keyMsgForLabel(key); ok {
 		model, cmd := m.Update(km)
-		return updatedModel(m, model), cmd, true
+		return updated(m, model), cmd, true
 	}
 	return m, nil, true
 }
 
-func (m *Modal) keyAtFooterColumn(x int) (string, bool) {
+func (m *Window) keyAtFooterColumn(x int) (string, bool) {
 	for _, hs := range m.footerHotspots {
 		if x >= hs.start && x < hs.end {
 			return hs.key, hs.enabled
@@ -793,14 +835,14 @@ func (m *Modal) keyAtFooterColumn(x int) (string, bool) {
 	return "", false
 }
 
-// buildFooter renders the modal's key bar in the layout of the panel function
+// buildFooter renders the window's key bar in the layout of the panel function
 // bar. Footers with function keys (F1..F10) get ten numbered slots like Midnight
 // Commander; other footers get one slot per hint. Slots are spread over the full
 // width unless a footer status (e.g. the search input) needs the space.
-func (m *Modal) buildFooter(includeEsc bool) string {
+func (m *Window) buildFooter(includeEsc bool) string {
 	m.footerCursor = nil
-	var hints []FooterHint
-	if provider, ok := m.content.(ModalFooterHints); ok {
+	var hints []Hint
+	if provider, ok := m.content.(FooterHints); ok {
 		for _, hint := range provider.FooterHints() {
 			if hint.Key != "" && hint.Label != "" {
 				hints = append(hints, hint)
@@ -818,9 +860,9 @@ func (m *Modal) buildFooter(includeEsc bool) string {
 		}
 	}
 
-	// "F1 Help" in the key bar of every dialog that has a help page, where
-	// mc shows it. A content hint for F1 wins.
-	withHelp := m.helpPage() != ""
+	// "F1 Help" in the key bar of every dialog that has help, where mc
+	// shows it. A content hint for F1 wins.
+	withHelp := m.hasHelp()
 	for _, hint := range hints {
 		if functionKeyNumber(hint.Key) == 1 {
 			withHelp = false
@@ -844,7 +886,7 @@ func (m *Modal) buildFooter(includeEsc bool) string {
 			keys = append(keys, tuikeys.Slot{Key: " F1", Label: "Help", Enabled: true})
 			hotkeys = append(hotkeys, "F1")
 		}
-		if includeEsc && m.closeOnSingleEsc && !hasEsc {
+		if includeEsc && m.esc == EscOnce && !hasEsc {
 			keys = append(keys, tuikeys.Slot{Key: " Esc", Label: "Close", Enabled: true})
 			hotkeys = append(hotkeys, "Esc")
 		}
@@ -863,11 +905,11 @@ func (m *Modal) buildFooter(includeEsc bool) string {
 
 // footerStatus returns the content's footer status and the width it
 // takes, or "" and 0 when the content has none. lineWidth is the width of
-// the key bar, naturalTotal the width the keys need. A fullscreen modal
+// the key bar, naturalTotal the width the keys need. A fullscreen window
 // shows the status on its title line instead (see titleStatus), so its
 // key bar keeps the whole width.
-func (m *Modal) footerStatus(lineWidth, naturalTotal int, numbered bool) (status string, width int) {
-	if m.mode == ModalModeFullscreen {
+func (m *Window) footerStatus(lineWidth, naturalTotal int, numbered bool) (status string, width int) {
+	if m.mode == Fullscreen {
 		return "", 0
 	}
 	if numbered {
@@ -878,12 +920,12 @@ func (m *Modal) footerStatus(lineWidth, naturalTotal int, numbered bool) (status
 	return m.contentStatus(lineWidth-naturalTotal-1, false)
 }
 
-// escMarker is "Esc-" while a lone Esc waits in a modal that closes when
+// escMarker is "Esc-" while a lone Esc waits in a window that closes when
 // the Esc timeout passes: a viewer. The key bar shows it, as the panels
 // show theirs, so the second it takes to close is not a mystery and
 // Esc Esc reads as the way to close at once.
-func (m *Modal) escMarker() string {
-	if m.escPressed && m.closeOnEscTimeout {
+func (m *Window) escMarker() string {
+	if m.escPending() && m.esc == EscTimeout {
 		return tuikeys.Esc.Marker()
 	}
 	return ""
@@ -892,8 +934,8 @@ func (m *Modal) escMarker() string {
 // contentStatus asks the content for its status in at most width cells,
 // and returns it with the width it takes. With fit, the status gets only
 // the room its text needs.
-func (m *Modal) contentStatus(width int, fit bool) (status string, w int) {
-	statusProvider, ok := m.content.(ModalFooterStatus)
+func (m *Window) contentStatus(width int, fit bool) (status string, w int) {
+	statusProvider, ok := m.content.(FooterStatus)
 	if !ok || width <= 0 {
 		return "", 0
 	}
@@ -910,14 +952,14 @@ func (m *Modal) contentStatus(width int, fit bool) (status string, w int) {
 }
 
 // titleStatus is the content's status as plain text of at most width
-// cells, for the title line of a fullscreen modal. mc's viewer shows the
+// cells, for the title line of a fullscreen window. mc's viewer shows the
 // position on its top line too; the key bar has no room left for it.
-func (m *Modal) titleStatus(width int) string {
+func (m *Window) titleStatus(width int) string {
 	status, _ := m.contentStatus(width, true)
 	return strings.TrimRight(ansi.Strip(status), " ")
 }
 
-func (m *Modal) renderFooterSlots(keys []tuikeys.Slot, hotkeys []string, numbered bool) string {
+func (m *Window) renderFooterSlots(keys []tuikeys.Slot, hotkeys []string, numbered bool) string {
 	natural := make([]int, len(keys))
 	naturalTotal := 0
 	for i, k := range keys {
@@ -972,7 +1014,7 @@ func (m *Modal) renderFooterSlots(keys []tuikeys.Slot, hotkeys []string, numbere
 		start: start,
 		end:   start + lipgloss.Width(status),
 	})
-	if cursorProvider, ok := m.content.(ModalFooterCursor); ok {
+	if cursorProvider, ok := m.content.(FooterCursor); ok {
 		if cur := cursorProvider.FooterCursor(statusWidth); cur != nil {
 			clone := tea.NewCursor(start+cur.X, cur.Y)
 			clone.Blink = cur.Blink
@@ -995,13 +1037,13 @@ func centeredOnRule(label string, width int, rule func(...string) string, r stri
 	return rule(strings.Repeat(r, left)) + label + rule(strings.Repeat(r, width-lw-left))
 }
 
-// fullscreenTitle is the title line of a fullscreen modal between its ends,
+// fullscreenTitle is the title line of a fullscreen window between its ends,
 // width cells: the title in style centered on a rule of r, and the
 // content's status at the right end, as mc's viewer shows the position
 // there. The title moves left of the center when the status needs the
 // room. A long title gives the status at least half the line and loses
 // its start ("…/path/file"): the end names the file.
-func (m *Modal) fullscreenTitle(style lipgloss.Style, width int, rule func(...string) string, r string) string {
+func (m *Window) fullscreenTitle(style lipgloss.Style, width int, rule func(...string) string, r string) string {
 	pad := style.GetHorizontalPadding()
 	title := m.title
 	tw := lipgloss.Width(title) + pad
@@ -1175,7 +1217,7 @@ func keyMsgForLabel(label string) (tea.KeyMsg, bool) {
 	return nil, false
 }
 
-func (m *Modal) footerCursorForView() *tea.Cursor {
+func (m *Window) footerCursorForView() *tea.Cursor {
 	if m.footerCursor == nil || m.height <= 0 {
 		return nil
 	}
@@ -1186,7 +1228,7 @@ func (m *Modal) footerCursorForView() *tea.Cursor {
 	return cur
 }
 
-func (m *Modal) contentCursorForView(cur *tea.Cursor) *tea.Cursor {
+func (m *Window) contentCursorForView(cur *tea.Cursor) *tea.Cursor {
 	if cur == nil || m.height <= 0 {
 		return nil
 	}
@@ -1220,26 +1262,47 @@ func functionKeyConstant(n int) (rune, bool) {
 	return functionKeyCodes[n-1], true
 }
 
-// ModalManager manages multiple modals
-type ModalManager struct {
-	modals map[string]*Modal
-	stack  []string // modal name stack; top-most is last
-	cfg    *appconfig.Config
-	// helpPage names the help page of a dialog, "" for none; openHelp
-	// shows a page over the open dialogs. See SetHelp.
-	helpPage func(name string) help.ID
-	openHelp func(help.ID) tea.Cmd
+// Manager is the stack of open dialogs. Each Window is registered under a
+// name; Show puts it on top of the stack, and only the window on top gets
+// messages. A window that closed itself (Esc Esc, the Esc timeout) leaves
+// the stack before the next message.
+//
+// The methods run on the UI goroutine.
+type Manager struct {
+	windows map[string]*Window
+	stack   []string // window name stack; top-most is last
+	// escTimeout is the Esc timeout of every registered window.
+	escTimeout time.Duration
+	// hasHelp tells whether a dialog has help; openHelp shows it over the
+	// open dialogs. See SetHelp.
+	hasHelp  func(name string) bool
+	openHelp func(name string) tea.Cmd
 }
 
-// SetHelp makes F1 in a dialog open its help page: page names the page of
-// a registered dialog ("" for none) and open shows it.
-func (mm *ModalManager) SetHelp(page func(name string) help.ID, open func(help.ID) tea.Cmd) {
-	mm.helpPage = page
+// NewManager returns an empty Manager whose windows wait escTimeout for
+// the key after a lone Esc; zero or less is DefaultEscTimeout.
+func NewManager(escTimeout time.Duration) *Manager {
+	if escTimeout <= 0 {
+		escTimeout = DefaultEscTimeout
+	}
+	return &Manager{
+		windows:    make(map[string]*Window),
+		stack:      make([]string, 0),
+		escTimeout: escTimeout,
+	}
+}
+
+// SetHelp makes F1 in a dialog open its help. has reports whether the
+// dialog registered as name has help, which also puts "F1 Help" in its
+// key bar; open shows that help over the open dialogs. Both get the name
+// the window is registered under and run on the UI goroutine.
+func (mm *Manager) SetHelp(has func(name string) bool, open func(name string) tea.Cmd) {
+	mm.hasHelp = has
 	mm.openHelp = open
 }
 
 // TopName returns the name of the dialog on top, or "".
-func (mm *ModalManager) TopName() string {
+func (mm *Manager) TopName() string {
 	mm.dropHidden()
 	if len(mm.stack) == 0 {
 		return ""
@@ -1247,70 +1310,63 @@ func (mm *ModalManager) TopName() string {
 	return mm.stack[len(mm.stack)-1]
 }
 
-// Init initializes the modal manager
-func (mm *ModalManager) Init() tea.Cmd {
-	return nil
+// Register registers w under name, replacing a window registered under
+// that name before, and gives it the manager's Esc timeout.
+func (mm *Manager) Register(name string, w *Window) {
+	w.SetEscTimeout(mm.escTimeout)
+	w.name = name
+	w.manager = mm
+	mm.windows[name] = w
 }
 
-// NewModalManager creates a new modal manager
-func NewModalManager(cfg *appconfig.Config) *ModalManager {
-	if cfg == nil {
-		cfg = appconfig.Default()
-	}
-	return &ModalManager{
-		modals: make(map[string]*Modal),
-		stack:  make([]string, 0),
-		cfg:    cfg,
-	}
+// Window returns the window registered under name, or nil.
+func (mm *Manager) Window(name string) *Window {
+	return mm.windows[name]
 }
 
-// Register registers a modal
-func (mm *ModalManager) Register(name string, modal *Modal) {
-	modal.SetEscTimeout(mm.cfg.Input.EscTimeout.Duration)
-	modal.name = name
-	modal.manager = mm
-	mm.modals[name] = modal
-}
-
-// SyncEscTimeout reapplies the configured ESC timeout to all managed modals.
-func (mm *ModalManager) SyncEscTimeout() {
-	timeout := mm.cfg.Input.EscTimeout.Duration
+// SetEscTimeout sets the Esc timeout of every registered window and of
+// those registered later; zero or less is DefaultEscTimeout.
+func (mm *Manager) SetEscTimeout(timeout time.Duration) {
 	if timeout <= 0 {
-		timeout = defaultEscTimeout
+		timeout = DefaultEscTimeout
 	}
-	for _, modal := range mm.modals {
-		modal.SetEscTimeout(timeout)
+	mm.escTimeout = timeout
+	for _, w := range mm.windows {
+		w.SetEscTimeout(timeout)
 	}
 }
 
-// Show shows a modal by name
-func (mm *ModalManager) Show(name string) {
-	if modal, exists := mm.modals[name]; exists {
+// Show shows the window registered under name and puts it on top of the
+// stack. A window already on top stays there once; a window lower in the
+// stack is put on top again.
+func (mm *Manager) Show(name string) {
+	if w, exists := mm.windows[name]; exists {
 		// If already on top, just ensure visible
 		if len(mm.stack) > 0 && mm.stack[len(mm.stack)-1] == name {
-			modal.Show()
+			w.Show()
 			return
 		}
-		modal.Show()
+		w.Show()
 		mm.stack = append(mm.stack, name)
 	}
 }
 
-// Hide hides the active modal
-func (mm *ModalManager) Hide() {
+// Hide hides the window on top and takes it off the stack. It does not
+// run its OnClose callback.
+func (mm *Manager) Hide() {
 	if len(mm.stack) > 0 {
 		top := mm.stack[len(mm.stack)-1]
-		if modal, exists := mm.modals[top]; exists {
-			modal.Hide()
+		if w, exists := mm.windows[top]; exists {
+			w.Hide()
 		}
 		mm.stack = mm.stack[:len(mm.stack)-1]
 	}
 }
 
-// HideName hides a specific modal by name regardless of position.
-func (mm *ModalManager) HideName(name string) {
-	if modal, exists := mm.modals[name]; exists {
-		modal.Hide()
+// HideName hides a specific window by name regardless of position.
+func (mm *Manager) HideName(name string) {
+	if w, exists := mm.windows[name]; exists {
+		w.Hide()
 	}
 	for i := len(mm.stack) - 1; i >= 0; i-- {
 		if mm.stack[i] == name {
@@ -1320,8 +1376,8 @@ func (mm *ModalManager) HideName(name string) {
 	}
 }
 
-// IsModalVisible returns true if any modal is visible
-func (mm *ModalManager) IsModalVisible() bool {
+// IsVisible reports whether a dialog is shown.
+func (mm *Manager) IsVisible() bool {
 	mm.dropHidden()
 	return len(mm.stack) > 0
 }
@@ -1329,9 +1385,9 @@ func (mm *ModalManager) IsModalVisible() bool {
 // dropHidden removes dialogs that closed themselves (Esc Esc, the Esc
 // timeout) from the top of the stack. Left there, they would keep taking
 // every key and click while nothing is shown.
-func (mm *ModalManager) dropHidden() {
+func (mm *Manager) dropHidden() {
 	for len(mm.stack) > 0 {
-		top, ok := mm.modals[mm.stack[len(mm.stack)-1]]
+		top, ok := mm.windows[mm.stack[len(mm.stack)-1]]
 		if ok && top.visible {
 			return
 		}
@@ -1340,98 +1396,62 @@ func (mm *ModalManager) dropHidden() {
 }
 
 // Shown returns the dialogs on the stack that are shown, bottom first.
-func (mm *ModalManager) Shown() []*Modal {
+func (mm *Manager) Shown() []*Window {
 	mm.dropHidden()
-	var out []*Modal
+	var out []*Window
 	for _, name := range mm.stack {
-		if m, ok := mm.modals[name]; ok && m.visible && !slices.Contains(out, m) {
-			out = append(out, m)
+		if w, ok := mm.windows[name]; ok && w.visible && !slices.Contains(out, w) {
+			out = append(out, w)
 		}
 	}
 	return out
 }
 
-// GetActiveModal returns the active modal
-func (mm *ModalManager) GetActiveModal() *Modal {
+// Active returns the window on top, or nil.
+func (mm *Manager) Active() *Window {
 	mm.dropHidden()
 	if len(mm.stack) > 0 {
 		name := mm.stack[len(mm.stack)-1]
-		return mm.modals[name]
+		return mm.windows[name]
 	}
 	return nil
 }
 
-// Update handles messages and updates the modal manager
-func (mm *ModalManager) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+// Update hands msg to the window on top. A window that closed on it
+// leaves the stack.
+func (mm *Manager) Update(msg tea.Msg) tea.Cmd {
 	if len(mm.stack) > 0 {
 		name := mm.stack[len(mm.stack)-1]
-		if modal, exists := mm.modals[name]; exists {
-			model, cmd := modal.Update(msg)
-			mm.modals[name] = updatedModel(mm.modals[name], model)
-			// If the modal was closed externally, pop it safely
-			if !modal.IsVisible() && len(mm.stack) > 0 && mm.stack[len(mm.stack)-1] == name {
+		if w, exists := mm.windows[name]; exists {
+			model, cmd := w.Update(msg)
+			mm.windows[name] = updated(mm.windows[name], model)
+			// If the window was closed externally, pop it safely
+			if !w.IsVisible() && len(mm.stack) > 0 && mm.stack[len(mm.stack)-1] == name {
 				mm.stack = mm.stack[:len(mm.stack)-1]
 			}
-			return mm, cmd
+			return cmd
 		}
 	}
-	return mm, nil
+	return nil
 }
 
-// View renders the active modal (if any) and returns its view.
-func (mm *ModalManager) View() tea.View {
+// View renders the window on top (if any) and returns its view.
+func (mm *Manager) View() tea.View {
 	if len(mm.stack) > 0 {
 		name := mm.stack[len(mm.stack)-1]
-		if modal, exists := mm.modals[name]; exists {
-			return modal.View()
+		if w, exists := mm.windows[name]; exists {
+			return w.View()
 		}
 	}
 	return tea.NewView("")
 }
 
-// sliceANSIByColumns returns a substring by visible columns, ignoring ANSI
-// escape sequences for counting. It preserves escape sequences in the slice
-// and terminates with a reset to avoid leaking attributes.
-// sliceANSIColsRaw returns a raw ANSI slice by visible columns without
-// appending a reset; useful for composing segments.
-func sliceANSIColsRaw(s string, start, width int) string {
-	if start < 0 {
-		start = 0
+// updated returns the model that an Update call returned, as the type of
+// the current one. The models in this package return themselves from
+// Update, so a model of another type keeps the current one.
+func updated[T any](current T, next any) T {
+	if m, ok := next.(T); ok {
+		return m
 	}
-	if width <= 0 {
-		return ""
-	}
-	var b strings.Builder
-	col := 0
-	collecting := false
-	for i := 0; i < len(s); {
-		if i < len(s) && s[i] == 0x1b { // ESC
-			// CSI ... 'm'
-			j := i + 1
-			if j < len(s) && s[j] == '[' {
-				j++
-				for j < len(s) && s[j] != 'm' {
-					j++
-				}
-				if j < len(s) {
-					j++
-				}
-			}
-			if collecting {
-				b.WriteString(s[i:j])
-			}
-			i = j
-			continue
-		}
-		if col >= start && col < start+width {
-			b.WriteByte(s[i])
-			collecting = true
-		}
-		col++
-		if col >= start+width {
-			break
-		}
-		i++
-	}
-	return b.String()
+	return current
 }

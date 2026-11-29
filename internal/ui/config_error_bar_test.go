@@ -113,7 +113,7 @@ func TestConfigThatDoesNotLoadKeepsReadOnly(t *testing.T) {
 			cmd := app.deleteResourceForPanel(panel)
 			if tc.readOnly {
 				wantRefusal(t, cmd, "Delete")
-				if app.pendingDelete != nil || app.modalManager.IsModalVisible() {
+				if app.pendingDelete != nil || app.modalManager.IsVisible() {
 					t.Fatal("F8 went past the read-only gate")
 				}
 				return
@@ -121,7 +121,7 @@ func TestConfigThatDoesNotLoadKeepsReadOnly(t *testing.T) {
 			if isRefusal(cmd) {
 				t.Fatal("F8 refused in a writable context")
 			}
-			if app.pendingDelete == nil && !app.modalManager.IsModalVisible() {
+			if app.pendingDelete == nil && !app.modalManager.IsVisible() {
 				t.Fatal("F8 did not ask to delete in a writable context")
 			}
 		})

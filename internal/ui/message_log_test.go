@@ -41,7 +41,7 @@ func TestMessageLogListsTheRecentMessages(t *testing.T) {
 	a.Update(showToastMsg{text: long, ttl: time.Second})
 
 	commandMenuEntry(t, a, "Messa&ge log")()
-	if _, ok := a.modalManager.modals["yaml_viewer"].content.(*TextViewer); !ok || !a.modalManager.IsModalVisible() {
+	if _, ok := a.modalManager.Window("yaml_viewer").Content().(*TextViewer); !ok || !a.modalManager.IsVisible() {
 		t.Fatal("Command > Message log opened no viewer")
 	}
 	screen := ansi.Strip(a.View().Content)

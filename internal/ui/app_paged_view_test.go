@@ -65,12 +65,12 @@ func TestLocalF3PagesALargeFile(t *testing.T) {
 	a := newLocalPanelApp(t, dir, "large.log")
 
 	_, cmd := a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if !a.modalManager.IsModalVisible() {
+	if !a.modalManager.IsVisible() {
 		t.Fatal("F3 on a large local file opened no viewer")
 	}
-	pv, ok := a.modalManager.GetActiveModal().content.(*PagedViewer)
+	pv, ok := a.modalManager.Active().Content().(*PagedViewer)
 	if !ok {
-		t.Fatalf("the viewer is %T, want *PagedViewer", a.modalManager.GetActiveModal().content)
+		t.Fatalf("the viewer is %T, want *PagedViewer", a.modalManager.Active().Content())
 	}
 	runPagedCmds(t, a, cmd)
 
@@ -96,7 +96,7 @@ func TestLocalF3PagesALargeFile(t *testing.T) {
 
 	// F3 closes the viewer and the file.
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if a.modalManager.IsModalVisible() {
+	if a.modalManager.IsVisible() {
 		t.Fatal("F3 did not close the viewer")
 	}
 	if next, _ := pv.Widget().Update(tea.KeyPressMsg{Code: tea.KeyHome}); next != nil {
@@ -111,7 +111,7 @@ func TestLocalF3ShowsASmallFileWhole(t *testing.T) {
 	}
 	a := newLocalPanelApp(t, dir, "small.yaml")
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if _, ok := a.modalManager.GetActiveModal().content.(*TextViewer); !ok {
-		t.Fatalf("a small file opened in %T, want the highlighting *TextViewer", a.modalManager.GetActiveModal().content)
+	if _, ok := a.modalManager.Active().Content().(*TextViewer); !ok {
+		t.Fatalf("a small file opened in %T, want the highlighting *TextViewer", a.modalManager.Active().Content())
 	}
 }

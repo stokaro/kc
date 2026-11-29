@@ -116,7 +116,7 @@ func (a *App) openContextPicker(idx int, both bool) tea.Cmd {
 	}
 	modal := NewModal(title, picker)
 	a.modalManager.Register("context_picker", modal)
-	a.configureModalWindow(modal, picker, idx, "", min(width, 70), min(len(choices)+3, 20))
+	a.configureModalWindow(modal, idx, "", min(width, 70), min(len(choices)+3, 20))
 	a.modalManager.Show("context_picker")
 	a.invalidateView("context picker")
 	return nil

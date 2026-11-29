@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/tui/kittygfx"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 	"github.com/stokaro/kc/tui/overlay"
 )
 
@@ -22,7 +23,7 @@ func TestDialogOverAPicture(t *testing.T) {
 	}
 	base := strings.Join([]string{row(0), row(1), row(2), row(3)}, "\n")
 	win := strings.Join([]string{"WWWW", "WWWW"}, "\n")
-	screen := castShadow(overlay.Composite(win, base, overlay.Left, overlay.Top, 4, 0), base, 4, 0, 4, 2)
+	screen := tuimodal.CastShadow(overlay.Composite(win, base, overlay.Left, overlay.Top, 4, 0), base, 4, 0, 4, 2)
 	for y, l := range strings.Split(screen, "\n") {
 		buf := uv.NewScreenBuffer(14, 1)
 		uv.NewStyledString(l).Draw(buf, buf.Bounds())

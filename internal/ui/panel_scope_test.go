@@ -84,7 +84,7 @@ func TestModalManagerDropsSelfClosedDialogs(t *testing.T) {
 	mm.Register("x", modal)
 	mm.Show("x")
 	modal.Hide() // as the Esc timeout does
-	if mm.IsModalVisible() {
+	if mm.IsVisible() {
 		t.Fatalf("a dialog that hid itself still takes input")
 	}
 }

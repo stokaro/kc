@@ -1,4 +1,4 @@
-package ui
+package modal
 
 import (
 	"strings"
@@ -14,11 +14,11 @@ import (
 
 type hintedModel struct {
 	mockModel
-	hints  []FooterHint
+	hints  []Hint
 	status string
 }
 
-func (h *hintedModel) FooterHints() []FooterHint { return h.hints }
+func (h *hintedModel) FooterHints() []Hint { return h.hints }
 
 func (h *hintedModel) FooterStatus(width int) string {
 	if h.status == "" {
@@ -27,8 +27,8 @@ func (h *hintedModel) FooterStatus(width int) string {
 	return lipgloss.NewStyle().Width(width).Render(h.status)
 }
 
-func viewerHints() []FooterHint {
-	return []FooterHint{
+func viewerHints() []Hint {
+	return []Hint{
 		{Key: "F2", Label: "Options", Enabled: true},
 		{Key: "F3", Label: "Next", Enabled: false},
 		{Key: "F7", Label: "Search", Enabled: true},
@@ -37,7 +37,7 @@ func viewerHints() []FooterHint {
 }
 
 func TestModalFunctionKeyFooterUsesSlots(t *testing.T) {
-	m := NewModal("viewer", &hintedModel{hints: viewerHints()})
+	m := NewWindow("viewer", &hintedModel{hints: viewerHints()}, EscOnce)
 	m.SetDimensions(100, 20)
 
 	footer := m.buildFooter(true)
@@ -67,8 +67,8 @@ func TestModalFunctionKeyFooterUsesSlots(t *testing.T) {
 }
 
 func TestModalFunctionKeyFooterKeepsStatusAndExtraKeys(t *testing.T) {
-	hints := append(viewerHints(), FooterHint{Key: "End", Label: "Follow", Enabled: true})
-	m := NewModal("logs", &hintedModel{hints: hints, status: "3 matches"})
+	hints := append(viewerHints(), Hint{Key: "End", Label: "Follow", Enabled: true})
+	m := NewWindow("logs", &hintedModel{hints: hints, status: "3 matches"}, EscOnce)
 	m.SetDimensions(120, 20)
 
 	plain := ansi.Strip(m.buildFooter(true))
@@ -85,10 +85,10 @@ func TestModalFunctionKeyFooterKeepsStatusAndExtraKeys(t *testing.T) {
 }
 
 func TestModalDialogFooterUsesSlots(t *testing.T) {
-	m := NewModal("options", &hintedModel{hints: []FooterHint{
+	m := NewWindow("options", &hintedModel{hints: []Hint{
 		{Key: "Enter", Label: "Apply", Enabled: true},
 		{Key: "Esc", Label: "Cancel", Enabled: true},
-	}})
+	}}, EscOnce)
 	m.SetDimensions(100, 20)
 	plain := ansi.Strip(m.buildFooter(false))
 	if got := lipgloss.Width(m.buildFooter(false)); got != 100 {
@@ -103,11 +103,10 @@ func TestModalDialogFooterUsesSlots(t *testing.T) {
 var _ tea.Model = (*hintedModel)(nil)
 
 func TestModalCloseOnEscTimeout(t *testing.T) {
-	newModal := func() (*Modal, *bool) {
+	newModal := func() (*Window, *bool) {
 		closed := false
-		m := NewModal("viewer", &mockModel{})
-		m.SetCloseOnSingleEsc(false)
-		m.SetCloseOnEscTimeout(true)
+		m := NewWindow("viewer", &mockModel{}, EscOnce)
+		m.SetEsc(EscTimeout)
 		m.SetEscTimeout(time.Millisecond)
 		m.SetOnClose(func() tea.Cmd { closed = true; return nil })
 		m.Show()

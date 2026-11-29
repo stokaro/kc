@@ -87,12 +87,12 @@ func TestDiagnosisF3ShowsTheWholeFindingEnvtest(t *testing.T) {
 			t.Fatalf("selection = %q, want %q", got, id)
 		}
 		_, _ = app.Update(key)
-		if !app.modalManager.IsModalVisible() {
+		if !app.modalManager.IsVisible() {
 			t.Fatalf("%s on %q opened no viewer", key.String(), id)
 		}
-		view, ok := app.modalManager.GetActiveModal().content.(*TextViewer)
+		view, ok := app.modalManager.Active().Content().(*TextViewer)
 		if !ok {
-			t.Fatalf("the viewer is %T, want *TextViewer", app.modalManager.GetActiveModal().content)
+			t.Fatalf("the viewer is %T, want *TextViewer", app.modalManager.Active().Content())
 		}
 		text, wrapped = strings.Join(view.inner.RawLines(), "\n"), view.inner.WrapMode()
 		app.hideModal()

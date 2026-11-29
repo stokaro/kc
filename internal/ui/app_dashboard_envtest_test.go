@@ -163,11 +163,11 @@ func TestDashboardOpensOverUnchangedPanelsEnvtest(t *testing.T) {
 
 	// F1 shows the dashboard's help over it; Esc closes the help only.
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyF1})
-	if !strings.Contains(dashboardScreen(app), "Dashboard") || !app.modalManager.IsModalVisible() {
+	if !strings.Contains(dashboardScreen(app), "Dashboard") || !app.modalManager.IsVisible() {
 		t.Fatal("F1 did not show the help over the dashboard")
 	}
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if !app.dashboardOpen() || app.modalManager.IsModalVisible() {
+	if !app.dashboardOpen() || app.modalManager.IsVisible() {
 		t.Fatal("Esc in the help must close the help and keep the dashboard")
 	}
 

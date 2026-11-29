@@ -80,7 +80,7 @@ func TestLocalFileF3OpensViewer(t *testing.T) {
 		t.Fatal("F3 is disabled on a local file")
 	}
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if !a.modalManager.IsModalVisible() {
+	if !a.modalManager.IsVisible() {
 		t.Fatal("F3 on a local file opened no viewer")
 	}
 	if !strings.Contains(a.View().Content, "hello local") {
@@ -103,7 +103,7 @@ func TestLocalF3RefusesWithMessage(t *testing.T) {
 		t.Run(tc.entry, func(t *testing.T) {
 			a := newLocalPanelApp(t, dir, tc.entry)
 			a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-			if a.modalManager.IsModalVisible() {
+			if a.modalManager.IsVisible() {
 				t.Fatal("F3 opened a viewer")
 			}
 			// The viewer queues its error; the next message delivers it.

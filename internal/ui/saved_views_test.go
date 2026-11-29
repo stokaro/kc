@@ -73,7 +73,7 @@ func TestSavedViewRoundTrip(t *testing.T) {
 
 	a.Update(tea.KeyPressMsg{Code: '\\', Mod: tea.ModCtrl})
 	hotlistPicker(t, a).Update(tea.KeyPressMsg{Code: tea.KeyF2})
-	if m := a.modalManager.modals[viewNameModalKey]; m == nil || !m.IsVisible() {
+	if m := a.modalManager.Window(viewNameModalKey); m == nil || !m.IsVisible() {
 		t.Fatalf("F2 did not ask for a name")
 	}
 	a.Update(viewNameMsg{Panel: 0, Entry: -1, Name: "payments failures", Confirm: true, Close: true})

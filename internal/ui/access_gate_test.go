@@ -236,13 +236,13 @@ func TestAccessViewShowsResultsAndCommand(t *testing.T) {
 	app.kubectlCtx = ""
 
 	_, cmd := app.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModAlt})
-	modal := app.modalManager.GetActiveModal()
+	modal := app.modalManager.Active()
 	if modal == nil {
 		t.Fatal("access view did not open")
 	}
-	view, ok := modal.content.(*accessViewModel)
+	view, ok := modal.Content().(*accessViewModel)
 	if !ok {
-		t.Fatalf("modal content = %T", modal.content)
+		t.Fatalf("modal content = %T", modal.Content())
 	}
 	if got := view.View().Content; !strings.Contains(got, "checking") {
 		t.Fatalf("view before results lacks pending state:\n%s", got)

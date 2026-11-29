@@ -121,10 +121,10 @@ func TestNodeActionsEnvtest(t *testing.T) {
 	if _, cmd := app.Update(tea.KeyPressMsg(tea.Key{Code: 'n', Mod: tea.ModAlt})); cmd != nil {
 		_ = cmd
 	}
-	if m := app.modalManager.GetActiveModal(); m == nil || !app.modalManager.IsModalVisible() {
+	if m := app.modalManager.Active(); m == nil || !app.modalManager.IsVisible() {
 		t.Fatalf("M-n did not open the node actions menu")
-	} else if _, isMenu := m.content.(*nodeActionMenuModel); !isMenu {
-		t.Fatalf("active modal content = %T, want the node actions menu", m.content)
+	} else if _, isMenu := m.Content().(*nodeActionMenuModel); !isMenu {
+		t.Fatalf("active modal content = %T, want the node actions menu", m.Content())
 	}
 	app.hideModalName(nodeMenuModal)
 

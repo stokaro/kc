@@ -165,13 +165,13 @@ func TestReadOnlyHandlersRefuse(t *testing.T) {
 		{
 			name: "F8 handler", action: "Delete",
 			run:        func(a *App, p *Panel) tea.Cmd { return a.deleteResourceForPanel(p) },
-			sideEffect: func(a *App) bool { return a.pendingDelete != nil || a.modalManager.IsModalVisible() },
+			sideEffect: func(a *App) bool { return a.pendingDelete != nil || a.modalManager.IsVisible() },
 		},
 		{name: "delete request", action: "Delete", run: func(a *App, p *Panel) tea.Cmd { return a.performDelete(target) }},
 		{
 			name: "F7 handler", action: "Create namespace",
 			run:        func(a *App, p *Panel) tea.Cmd { return a.createNamespaceForPanel(p) },
-			sideEffect: func(a *App) bool { return a.modalManager.IsModalVisible() },
+			sideEffect: func(a *App) bool { return a.modalManager.IsVisible() },
 		},
 		{name: "namespace create request", action: "Create namespace", run: func(a *App, p *Panel) tea.Cmd { return a.createNamespaceWithName("new-ns") }},
 		{name: "F4 key on a grayed key", action: "Edit", run: func(a *App, p *Panel) tea.Cmd { return p.invokeActionIfAllowed(t.Context(), PanelActionEdit) }},
@@ -245,7 +245,7 @@ func TestReadOnlyRefusesConfirmedActions(t *testing.T) {
 		app, _ := readOnlyTestApp(t, false)
 		confirmed := false
 		wantRefusal(t, app.showConfirm(app.ownConn(0), stubConfirmed{confirmed: &confirmed}), "Start a debug helper")
-		if app.pendingConfirm != nil || app.modalManager.IsModalVisible() {
+		if app.pendingConfirm != nil || app.modalManager.IsVisible() {
 			t.Fatal("read-only mode opened the confirmation dialog")
 		}
 	})

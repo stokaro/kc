@@ -1,4 +1,4 @@
-package ui
+package modal
 
 import (
 	"strings"
@@ -8,8 +8,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-func TestPadDialog(t *testing.T) {
-	out := padDialog("┌┐\n└┘", 2, 2, 1, lipgloss.Color("7"))
+func TestPad(t *testing.T) {
+	out := Pad("┌┐\n└┘", 2, 2, 1, lipgloss.Color("7"))
 	lines := strings.Split(ansi.Strip(out), "\n")
 	want := []string{"      ", "  ┌┐  ", "  └┘  ", "      "}
 	if strings.Join(lines, "|") != strings.Join(want, "|") {
@@ -21,7 +21,7 @@ func TestPadDialog(t *testing.T) {
 func TestCastShadowKeepsUnderlyingText(t *testing.T) {
 	base := strings.Join([]string{"abcdefgh", "ijklmnop", "qrstuvwx", "yz012345"}, "\n")
 	screen := strings.Join([]string{"abcdefgh", "iWWWWnop", "qWWWWvwx", "yz012345"}, "\n")
-	out := castShadow(screen, base, 1, 1, 4, 2)
+	out := CastShadow(screen, base, 1, 1, 4, 2)
 	if got := ansi.Strip(out); got != screen {
 		t.Fatalf("text changed:\n%s", got)
 	}

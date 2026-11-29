@@ -13,6 +13,16 @@ import (
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
+func viewWithCursor(content string, cursor *tea.Cursor) tea.View {
+	view := tea.NewView(content)
+	view.Cursor = cursor
+	return view
+}
+
+func viewString(view tea.View) string {
+	return view.Content
+}
+
 // View renders the application
 func (a *App) View() tea.View {
 	if a.startup != nil {
@@ -45,14 +55,14 @@ func (a *App) View() tea.View {
 
 	// Overlay modal if visible
 	//nolint:nestif // draws the command menu arrow over the modal; the cases depend on each other
-	if a.modalManager.IsModalVisible() {
+	if a.modalManager.IsVisible() {
 		modalView := a.modalManager.View()
 		modalCursor := modalView.Cursor
 		modalContent := viewString(modalView)
 
 		// If command menu is active, draw an external arrow toward the target panel namespace.
-		if a.activeCommandSelector != nil && a.modalManager.GetActiveModal() != nil {
-			if win, ok := a.modalManager.GetActiveModal().WindowPosition(); ok {
+		if a.activeCommandSelector != nil && a.modalManager.Active() != nil {
+			if win, ok := a.modalManager.Active().WindowPosition(); ok {
 				winX, winY, winW := win.X, win.Y, win.Width
 				if a.activeCommandSelector.SelectedIsNamespaced() {
 					row := a.activeCommandSelector.SelectedRow()

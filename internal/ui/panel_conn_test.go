@@ -275,7 +275,7 @@ func TestNamespaceCreateKeepsTheDialogsConnection(t *testing.T) {
 	if cmd := app.createNamespaceForPanel(panel); isRefusal(cmd) {
 		t.Fatal("F7 refused in a writable context")
 	}
-	if !app.modalManager.IsModalVisible() {
+	if !app.modalManager.IsVisible() {
 		t.Fatal("F7 opened no dialog")
 	}
 	useTestCluster(app, testContext("dev"), nil, 0)

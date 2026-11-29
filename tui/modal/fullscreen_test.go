@@ -1,4 +1,4 @@
-package ui
+package modal
 
 import (
 	"slices"
@@ -49,18 +49,18 @@ func TestLayoutFooterSlots(t *testing.T) {
 
 // viewerBarHints are the keys of the YAML viewer, which used to cut
 // "M-a Copy all" to "Copy al".
-func viewerBarHints() []FooterHint {
+func viewerBarHints() []Hint {
 	return append(viewerHints(),
-		FooterHint{Key: "n", Label: "Next", Enabled: false},
-		FooterHint{Key: "C-r", Label: "Reread", Enabled: true},
-		FooterHint{Key: "M-a", Label: "Copy all", Enabled: true},
-		FooterHint{Key: "M-c", Label: "Copy cmd", Enabled: true},
+		Hint{Key: "n", Label: "Next", Enabled: false},
+		Hint{Key: "C-r", Label: "Reread", Enabled: true},
+		Hint{Key: "M-a", Label: "Copy all", Enabled: true},
+		Hint{Key: "M-c", Label: "Copy cmd", Enabled: true},
 	)
 }
 
-func fullscreenModal(title string, content *hintedModel, width int) *Modal {
-	m := NewModal(title, content)
-	m.SetMode(ModalModeFullscreen)
+func fullscreenModal(title string, content *hintedModel, width int) *Window {
+	m := NewWindow(title, content, EscOnce)
+	m.SetMode(Fullscreen)
 	m.SetDimensions(width, 20)
 	m.Show()
 	return m
@@ -108,7 +108,7 @@ func TestFullscreenModalCutsLongTitleFromTheStart(t *testing.T) {
 func TestFullscreenModalLeavesOutKeysThatDoNotFit(t *testing.T) {
 	t.Parallel()
 	hints := viewerHints()
-	for _, h := range []FooterHint{
+	for _, h := range []Hint{
 		{Key: "End", Label: "Follow"}, {Key: "M-g", Label: "Filter"}, {Key: "M-v", Label: "Raw"},
 		{Key: "e", Label: "Next issue"}, {Key: "m", Label: "Mark"}, {Key: "u", Label: "Next mark"},
 		{Key: "M-a", Label: "Copy shown"}, {Key: "M-A", Label: "Copy orig"},

@@ -36,7 +36,7 @@ func TestDialogTitleFitsItsFrame(t *testing.T) {
 			m.SetWindowed(40, 8, bg)
 			m.Show()
 			lines := strings.Split(ansi.Strip(viewString(m.View())), "\n")
-			win := m.drawn
+			win := m.Drawn()
 			top := ansi.Cut(lines[win.Y], win.X, win.X+win.Width)
 			if !strings.HasPrefix(top, "┌") || !strings.HasSuffix(top, "┐") {
 				t.Fatalf("top border %q does not end in its corners", top)
@@ -65,7 +65,7 @@ func TestHelpOverADialogHidesTheDialog(t *testing.T) {
 		t.Fatal("the investigation window dialog does not show")
 	}
 	// The dialog's top-left corner lies outside the help window.
-	win := a.modalManager.modals[windowModalKey].drawn
+	win := a.modalManager.Window(windowModalKey).Drawn()
 	corner := func() string {
 		return ansi.Cut(helpScreen(a)[win.Y], win.X, win.X+1)
 	}

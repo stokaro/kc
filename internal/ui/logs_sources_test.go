@@ -269,14 +269,14 @@ func TestAppLogsSourcesDialogOverViewer(t *testing.T) {
 	app.showModal("logs_viewer")
 
 	app.Update(altKey('s', false))
-	if top := mm.GetActiveModal(); top == nil || top != mm.modals[logsSourcesModalName] {
+	if top := mm.Active(); top == nil || top != mm.Window(logsSourcesModalName) {
 		t.Fatal("M-s must open the sources dialog on top of the viewer")
 	}
 	if got := viewString(mm.View()); !strings.Contains(got, "Streams at once") || !strings.Contains(got, "a/app") {
 		t.Fatalf("the dialog is not drawn:\n%s", got)
 	}
 	app.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if top := mm.GetActiveModal(); top != logs {
+	if top := mm.Active(); top != logs {
 		t.Fatal("Esc must return to the viewer")
 	}
 }
