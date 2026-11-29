@@ -318,3 +318,19 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 		})
 	}
 }
+
+// The help window keeps a picture of the screen behind it, shell line
+// included, and draws it again on a resize. A narrower terminal must not
+// leave the shell line of the old width in that picture: padded to the
+// old width, it made every row of the help window wrap.
+func TestHelpWithAShellFollowsANarrowerTerminal(t *testing.T) {
+	t.Parallel()
+	a := resizeTestApp(t, 120, 40)
+	attachShell(t, a)
+	dialogScreen(t, a)
+	a.showHelp(help.Keys)
+	dialogScreen(t, a)
+	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	// dialogScreen fails on a frame of more rows or columns than the screen.
+	dialogScreen(t, a)
+}
