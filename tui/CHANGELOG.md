@@ -12,6 +12,11 @@ version's heading.
 
 ## Unreleased
 
+## v0.2.0 - 2026-11-29
+
+The seams of the packages that were almost generic: skins, the help viewer,
+the row source and navigation. Nothing breaks callers of v0.1.0.
+
 ### Added
 
 - `skin`, formerly part of kc: skin files that set the panel palette
