@@ -11,15 +11,14 @@ import (
 
 	kccluster "github.com/stokaro/kc/internal/cluster"
 	"github.com/stokaro/kc/pkg/appconfig"
-	table "github.com/stokaro/kc/tui/table"
+	"github.com/stokaro/kc/tui/panel"
 )
 
-// Item matches the navigation item contract. Navigation will alias to this type.
-type Item interface {
-	table.Row
-	Details() string
-	Path() []string
-}
+// The row source contract lives in tui/panel. These aliases keep the
+// names the folders and the UI use; new code may name panel's types.
+
+// Item is a row of a folder; see panel.Item.
+type Item = panel.Item
 
 // Confirmation describes a change to the cluster for the user to approve.
 type Confirmation struct {
@@ -148,45 +147,30 @@ type InstanceItem interface {
 	Origin() ObjectOrigin
 }
 
-// Folder describes a navigable collection of rows.
-type Folder interface {
-	table.List
-	Columns() []table.Column
-	Path() []string
-	ItemByID(context.Context, string) (Item, bool)
-}
+// Folder is a list of rows a panel browses; see panel.Folder.
+type Folder = panel.Folder
 
-// ExplicitFinder is a folder that knows rows it does not list, such as the
-// resource types a root hides as empty or not yet counted. ItemByID finds
-// only listed rows, which is right for browsing; a jump that names a row on
-// purpose (a hotlist entry, a history entry, a namespace change that keeps
-// the open type) looks it up here when ItemByID misses. The ID must match
-// exactly: a hidden row is never replaced by a row of another group or
-// version.
-type ExplicitFinder interface {
-	ExplicitItemByID(ctx context.Context, id string) (Item, bool)
-}
+// ExplicitFinder is a folder that knows rows it does not list; see
+// panel.ExplicitFinder. In kc these are the resource types a root hides
+// as empty or not yet counted. A hotlist entry, a history entry or a
+// namespace change that keeps the open type looks them up; a hidden row
+// is never replaced by a row of another group or version.
+type ExplicitFinder = panel.ExplicitFinder
 
-// Rereader is a folder the user can ask to read again (C-r, mc's Reread).
-// Refresh only marks the rows dirty; Reread also drops what the folder keeps
-// between reads and events do not keep current: the API discovery of a list
-// of resource types, a list or watch given up after a forbidden answer, the
-// spacing between two list loads, the overview's last report. A folder fed
-// by the shared cache reads the cache again and starts no new watch.
-type Rereader interface {
-	Reread(ctx context.Context)
-}
+// Rereader is a folder the user can ask to read again (C-r, mc's Reread);
+// see panel.FolderRereader. Refresh only marks the rows dirty; Reread also
+// drops what the folder keeps between reads and events do not keep
+// current: the API discovery of a list of resource types, a list or watch
+// given up after a forbidden answer, the spacing between two list loads,
+// the overview's last report. A folder fed by the shared cache reads the
+// cache again and starts no new watch.
+type Rereader = panel.FolderRereader
 
-// Enterable identifies rows that can return a child folder when Enter is pressed.
-type Enterable interface {
-	Item
-	Enter() (Folder, error)
-}
+// Enterable is a row that opens a folder on Enter; see panel.Enterable.
+type Enterable = panel.Enterable
 
-// Viewable exposes focused content for viewer panes (F3).
-type Viewable interface {
-	ViewContent() (title, body, lang, mime, filename string, err error)
-}
+// Viewable is a row with content for the F3 viewer; see panel.Viewable.
+type Viewable = panel.Viewable
 
 // WrappedViewable is a Viewable whose content is prose, such as a
 // diagnosis finding: the viewer opens it wrapped, whatever viewer.mode
@@ -225,11 +209,8 @@ type KeyFolder interface {
 	Parent() (gvr schema.GroupVersionResource, namespace, name string)
 }
 
-// Back identifies the synthetic ".." entry.
-type Back interface {
-	Item
-	IsBack() bool
-}
+// Back is the synthetic ".." row; see panel.Back.
+type Back = panel.Back
 
 // ResourceViewConfigurable allows folders to customize resource view toggles at runtime.
 type ResourceViewConfigurable interface {
@@ -257,10 +238,9 @@ type NamespaceGroupingConfigurable interface {
 	NamespaceGrouping() (on, applies bool)
 }
 
-// DirtyObservable folders notify listeners when their data changes.
-type DirtyObservable interface {
-	RegisterDirtyListener(func()) func()
-}
+// DirtyObservable is a folder that reports changed rows; see
+// panel.DirtyObservable.
+type DirtyObservable = panel.DirtyObservable
 
 // BackItem renders the synthetic ".." row. It is shown as "/.." like the
 // parent directory entry in Midnight Commander.
@@ -272,7 +252,7 @@ var _ Back = BackItem{}
 //revive:disable-next-line:function-result-limit the table.Row interface in tui/table fixes these four results
 func (BackItem) Columns() (string, []string, []*lipgloss.Style, bool) {
 	style := GreenStyle()
-	return "__back__", []string{"/.."}, []*lipgloss.Style{style}, true
+	return panel.BackID, []string{"/.."}, []*lipgloss.Style{style}, true
 }
 
 func (BackItem) Details() string { return "Back" }

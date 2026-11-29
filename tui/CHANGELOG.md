@@ -27,6 +27,12 @@ version's heading.
   from an `fs.FS`, with `Search`, `SearchPage` and `Check`, and a `Viewer`
   that shows it with mc's keys (Tab, Enter, F1, F2, F3, F7 to search, F10)
   and link colors. The module now requires `charm.land/glamour/v2`.
+- `panel`, the row source that kc's folders implement, formerly in kc:
+  `Item`, `Folder`, `Enterable`, `Back` with `BackID`, `ExplicitFinder`,
+  `FolderRereader` (kc's `Rereader`, renamed to keep it apart from the
+  widget's reread), `DirtyObservable` and `Viewable`.
+- `viewer.File`, a file for F3 whole or as a paged source, formerly kc's
+  `FileView`.
 
 ## v0.1.0 - 2026-11-29
 

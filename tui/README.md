@@ -52,6 +52,7 @@ for Windows, but nothing tests them there.
 | [`styles`](https://pkg.go.dev/github.com/stokaro/kc/tui/styles) | The colors and lipgloss styles of the mc look, with a replaceable panel palette. |
 | [`skin`](https://pkg.go.dev/github.com/stokaro/kc/tui/skin) | Panel palettes from YAML skin files, built in or the user's own, and rules that give labels such as a cluster name a color. |
 | [`kittygfx`](https://pkg.go.dev/github.com/stokaro/kc/tui/kittygfx) | Images through the Unicode placeholders of the Kitty graphics protocol. |
+| [`panel`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel) | The row source a panel browses: folders of rows, rows that open folders, the ".." row, and what a folder or row can do besides. |
 | [`panel/reload`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel/reload) | Loading and refreshing panel content in the background, one load at a time. |
 | [`shell/hook`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell/hook) | Startup scripts that make bash, zsh, sh and fish report the exit status of each command. |
 | [`cmd/bubbleheadless`](https://pkg.go.dev/github.com/stokaro/kc/tui/cmd/bubbleheadless) | A headless terminal that runs a program and takes keys and screenshots, for tests. |

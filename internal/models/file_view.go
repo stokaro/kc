@@ -4,21 +4,11 @@ import (
 	"context"
 	"io"
 
-	"github.com/stokaro/kc/tui/pagedfile"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
-// FileView is what F3 shows of a file. A small file comes whole in Body
-// and keeps syntax highlighting; a larger one comes as a Source the viewer
-// reads in blocks.
-type FileView struct {
-	Title    string
-	Filename string
-	Body     string
-	// Source is nil when Body holds the whole file. The viewer closes it.
-	Source pagedfile.Source
-	// Size is the size of the file when it was opened.
-	Size int64
-}
+// FileView is what F3 shows of a file; see viewer.File.
+type FileView = viewer.File
 
 // PagedViewable is a file that F3 shows whole when it is small and in
 // pages when it is large.

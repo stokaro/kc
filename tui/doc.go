@@ -22,6 +22,8 @@
 //   - skin: panel palettes from YAML skin files, and label color rules.
 //   - kittygfx: images through the Unicode placeholders of the Kitty
 //     graphics protocol.
+//   - panel: the row source a program implements: folders of rows that
+//     a panel browses.
 //   - panel/reload: loading and refreshing panel content in the background.
 //   - shell/hook: the startup scripts that make a shell report the exit
 //     status of each command.

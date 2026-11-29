@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/stokaro/kc/internal/models"
+	"github.com/stokaro/kc/tui/panel"
 )
 
 // Navigator is a minimal, UI-agnostic helper to manage Folder navigation.
@@ -174,7 +175,7 @@ func (n *Navigator) CurrentSelectionID() string {
 
 // Path computes the breadcrumb path for the current stack based on the
 // selected row IDs in each parent frame and the first column text of those rows.
-// It ignores synthetic back rows ("__back__"). The returned string is an
+// It ignores the synthetic back row (panel.BackID). The returned string is an
 // absolute path starting with a leading "/". Root with no selections yields "/".
 func (n *Navigator) Path(ctx context.Context) string {
 	if len(n.stack) == 0 {
@@ -217,7 +218,7 @@ func (n *Navigator) Path(ctx context.Context) string {
 // first cell of its selected row without a leading slash, or "" when there
 // is none.
 func frameSegment(ctx context.Context, fr frame) string {
-	if fr.selID == "" || fr.selID == "__back__" || fr.f == nil {
+	if fr.selID == "" || fr.selID == panel.BackID || fr.f == nil {
 		return ""
 	}
 	_, row, ok := fr.f.Find(ctx, fr.selID)
