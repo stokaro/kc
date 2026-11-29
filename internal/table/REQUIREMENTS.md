@@ -8,7 +8,7 @@
 - Model interface (no SetCell): provide data via stable-ID rows/lists.
   - Row: `Columns() (id string, cells []string, styles []*lipgloss.Style, exists bool)`.
   - List: `Lines(top, num int) []Row`, `Above(rowID string, num int) []Row`, `Below(rowID string, num int) []Row`.
-- Selector line: visible when focused. If the selected row disappears, move selection to the next row; if none, move to previous.
+- Selector line: visible when focused. If the selected row disappears, move selection to the next row that remains; if none, move to the previous one.
 - Highly dynamic data: optimize for frequent updates; preserve scroll/cursor; minimal reflow.
 - Selection: toggle with C-t or Insert; selected rows use a configurable selection style.
 - Reusability: component should be reusable across views; avoid coupling to resource types.

@@ -70,6 +70,41 @@ func TestRepositionOnDataChange_NextThenPrev(t *testing.T) {
 	}
 }
 
+// When the cursor's row leaves together with rows above it, as when the
+// marked rows are deleted, the cursor goes to the next row that was shown
+// below it, not to the row that now has its old index. With no row left
+// below it, it goes to the nearest one shown above: the new last row
+// (#391).
+func TestRepositionSkipsRowsThatLeftWithTheCursor(t *testing.T) {
+	ctx := t.Context()
+	list := mkList(8, 1) // ids: id-00..id-07
+	bt := NewBigTable(mkCols(1, 6), list, 30, 12)
+	bt.Refresh(ctx)
+
+	steps := []struct {
+		cursor string
+		remove []string
+		want   string
+	}{
+		{cursor: "id-03", remove: []string{"id-01", "id-03"}, want: "id-04"},
+		{cursor: "id-07", remove: []string{"id-02", "id-06", "id-07"}, want: "id-05"},
+	}
+	for _, s := range steps {
+		if !bt.Select(ctx, s.cursor) {
+			t.Fatalf("cannot select %s", s.cursor)
+		}
+		list.RemoveIDs(s.remove...)
+		bt.SetList(ctx, list)
+		id, _ := bt.CurrentID(ctx)
+		if id != s.want {
+			t.Fatalf("after removing %v under the cursor on %s, the cursor is on %s, want %s", s.remove, s.cursor, id, s.want)
+		}
+		if idx, _, _ := list.Find(ctx, s.want); bt.Cursor() != idx {
+			t.Fatalf("Cursor() = %d, want %d, the index of %s", bt.Cursor(), idx, s.want)
+		}
+	}
+}
+
 func TestBigTableVirtualScrollUsesBelow(t *testing.T) {
 	ctx := t.Context()
 	cols := []Column{{Title: "Name", Width: 10}}

@@ -186,18 +186,29 @@ func (m *BigTable) ToggleMode(ctx context.Context) {
 }
 
 // SetList swaps the data provider and repositions the cursor based on the
-// previously focused row ID. If that row disappeared, the cursor moves to the
-// next row, or previous when no next exists.
+// previously focused row ID. If that row disappeared, the cursor moves to
+// the first row shown below it that remains, else to the nearest one shown
+// above it, so rows that left with it are skipped.
 func (m *BigTable) SetList(ctx context.Context, list List) {
+	// The window holds the rows as they were shown; a provider may change
+	// its rows in place, so the new list no longer knows the old order.
+	shown := m.window
 	m.list = list
 	m.window = nil
 	m.windowTop = m.top
-	m.repositionOnDataChange(ctx)
+	m.repositionOnDataChange(ctx, shown)
 	m.rebuildWindow(ctx)
 }
 
 // GetList returns the current data provider.
 func (m *BigTable) GetList() List { return m.list }
+
+// Cursor returns the index of the row under the cursor.
+func (m *BigTable) Cursor() int { return m.cursor }
+
+// Viewport returns the index of the first row shown and the number of rows
+// the body has room for.
+func (m *BigTable) Viewport() (top, rows int) { return m.top, m.bodyRowsHeight() }
 
 // CurrentID returns the focused row ID, if any.
 func (m *BigTable) CurrentID(ctx context.Context) (string, bool) {
@@ -1201,9 +1212,10 @@ func ensureTrailingSpace(s string) string {
 }
 
 // repositionOnDataChange keeps the cursor stable by ID. If the previous
-// focused row vanished, move to the next row; if none, to the previous; else
-// clamp to bounds.
-func (m *BigTable) repositionOnDataChange(ctx context.Context) {
+// focused row vanished, move to the row that takes its place among the rows
+// shown before the change (see SetList); else to the provider's next or
+// previous row; else clamp to bounds.
+func (m *BigTable) repositionOnDataChange(ctx context.Context, shown []Row) {
 	n := m.list.Len(ctx)
 	if n <= 0 {
 		m.cursor, m.top, m.focusedID = 0, 0, ""
@@ -1230,6 +1242,11 @@ func (m *BigTable) repositionOnDataChange(ctx context.Context) {
 		m.cursor = idx
 		return
 	}
+	if idx, id, ok := m.successorShown(ctx, shown); ok {
+		m.cursor = idx
+		m.focusedID = id
+		return
+	}
 	if below := m.list.Below(ctx, m.focusedID, 1); len(below) > 0 {
 		if id, _, _, ok := below[0].Columns(); ok {
 			if idx, _, ok := m.list.Find(ctx, id); ok {
@@ -1254,4 +1271,37 @@ func (m *BigTable) repositionOnDataChange(ctx context.Context) {
 	if m.cursor < 0 {
 		m.cursor = 0
 	}
+}
+
+// successorShown finds the row that takes the place of the focused row,
+// which the list no longer has: the first row shown below it that the list
+// still has, else the nearest such row shown above it. It returns the
+// row's index in the list and its ID.
+func (m *BigTable) successorShown(ctx context.Context, shown []Row) (int, string, bool) {
+	at := slices.IndexFunc(shown, func(r Row) bool {
+		id, _, _, ok := r.Columns()
+		return ok && id == m.focusedID
+	})
+	if at < 0 {
+		return -1, "", false
+	}
+	find := func(r Row) (int, string, bool) {
+		id, _, _, ok := r.Columns()
+		if !ok {
+			return -1, "", false
+		}
+		idx, _, found := m.list.Find(ctx, id)
+		return idx, id, found
+	}
+	for _, r := range shown[at+1:] {
+		if idx, id, ok := find(r); ok {
+			return idx, id, true
+		}
+	}
+	for i := at - 1; i >= 0; i-- {
+		if idx, id, ok := find(shown[i]); ok {
+			return idx, id, true
+		}
+	}
+	return -1, "", false
 }
