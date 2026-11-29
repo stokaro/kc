@@ -8,7 +8,7 @@ An importable, high-performance table component built on Bubble Tea v2. It suppo
 - Model-driven: The table consumes a `List` of `Row` items with stable IDs; no `SetCell` API.
 - Styling: Every cell renders through a `lipgloss.Style`; column headers and inner vertical separators are customizable. No outside frame or header underline.
 - Selection: Multi-select via stable row IDs; selection overlay style independent from focus.
-- Stability: Selector moves to next when the focused row disappears, else previous; selection prunes vanished IDs.
+- Stability: When the focused row disappears, the selector moves to the next shown row that remains, else the previous one; selection prunes vanished IDs. `Cursor` and `Viewport` report the position, so a host reads it from the table instead of keeping its own index.
 - Providers: Slice-backed (`SliceList`) and doubly linked (`LinkedList`), both storing `Row`. `SimpleRow` is a reusable `Row` implementation.
 
 ## Interfaces

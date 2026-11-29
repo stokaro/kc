@@ -72,7 +72,7 @@ func TestQuickSearch(t *testing.T) {
 		if got := w.QuickSearch(ctx, s.prefix, s.next); got != s.ok {
 			t.Fatalf("QuickSearch(%q, %v) = %v, want %v", s.prefix, s.next, got, s.ok)
 		}
-		if got := w.items[w.selected].Name; got != s.want {
+		if got := w.CurrentItem(ctx).Name; got != s.want {
 			t.Fatalf("after QuickSearch(%q, %v) selected %q, want %q", s.prefix, s.next, got, s.want)
 		}
 	}

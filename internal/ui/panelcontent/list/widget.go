@@ -25,7 +25,9 @@ type Widget struct {
 	width  int
 	height int
 
-	items    []Item
+	items []Item
+	// selected and scroll are the cursor and the first row shown of a plain
+	// item list. A folder list keeps both in its table (see folderTable).
 	selected int
 	scroll   int
 
@@ -197,11 +199,41 @@ func (w *Widget) ColumnTitles() []string {
 }
 
 func (w *Widget) CurrentItem(context.Context) *Item {
-	if w.selected < 0 || w.selected >= len(w.items) {
+	cur := w.cursor()
+	if cur < 0 || cur >= len(w.items) {
 		return nil
 	}
-	item := w.items[w.selected]
+	item := w.items[cur]
 	return &item
+}
+
+// folderTable returns the table of the shown folder, or nil. The table
+// owns the cursor of a folder list: it keeps it on the same row ID when the
+// rows change, and the status line, the frame and Enter read it from there
+// (ADR 0391).
+func (w *Widget) folderTable() *table.BigTable {
+	if !w.useFolder || w.folder == nil {
+		return nil
+	}
+	return w.bt
+}
+
+// cursor returns the index of the row under the cursor.
+func (w *Widget) cursor() int {
+	if bt := w.folderTable(); bt != nil {
+		return bt.Cursor()
+	}
+	return w.selected
+}
+
+// viewport returns the cursor, the index of the first row shown and the
+// number of rows shown.
+func (w *Widget) viewport() (cursor, top, rows int) {
+	if bt := w.folderTable(); bt != nil {
+		top, rows := bt.Viewport()
+		return bt.Cursor(), top, rows
+	}
+	return w.selected, w.scroll, w.visibleHeight()
 }
 
 func (w *Widget) Status() string {
@@ -316,14 +348,18 @@ func (w *Widget) folderRowDetails(ctx context.Context) string {
 	if !w.useFolder || w.folder == nil {
 		return ""
 	}
-	rows := w.folderLines(ctx, 0, w.folderLen(ctx))
-	if w.selected < 0 || w.selected >= len(rows) {
+	cur := w.cursor()
+	if cur < 0 {
 		return ""
 	}
-	if id, _, _, ok := rows[w.selected].Columns(); !ok || id == "__back__" {
+	rows := w.folderLines(ctx, cur, 1)
+	if len(rows) == 0 {
 		return ""
 	}
-	if detailer, ok := rows[w.selected].(interface{ Details() string }); ok {
+	if id, _, _, ok := rows[0].Columns(); !ok || id == "__back__" {
+		return ""
+	}
+	if detailer, ok := rows[0].(interface{ Details() string }); ok {
 		return detailer.Details()
 	}
 	return ""
@@ -354,12 +390,13 @@ func (w *Widget) FrameInfo(ctx context.Context, req panelcontent.FrameInfoReques
 	if totalReal == 0 {
 		return info
 	}
+	cur, top, rows := w.viewport()
 	current := 0
-	if w.selected >= 0 && w.selected < len(ordinals) {
-		current = ordinals[w.selected]
+	if cur >= 0 && cur < len(ordinals) {
+		current = ordinals[cur]
 	}
-	visibleStart := w.scroll
-	visibleEnd := min(w.scroll+w.visibleHeight(), len(ordinals))
+	visibleStart := min(max(top, 0), len(ordinals))
+	visibleEnd := min(visibleStart+rows, len(ordinals))
 	bottomOrdinal := current
 	for i := visibleStart; i < visibleEnd; i++ {
 		if ordinals[i] > bottomOrdinal {
@@ -649,28 +686,12 @@ func (w *Widget) SelectByRowID(ctx context.Context, id string) {
 		return
 	}
 	w.syncFromFolder(ctx)
-	rowCount := w.folderLen(ctx)
-	rows := w.folderLines(ctx, 0, rowCount)
-	idx := -1
-	for i := range rows {
-		rid, _, _, _ := rows[i].Columns()
-		if rid == id {
-			idx = i
-			break
-		}
+	if w.bt == nil {
+		w.ensureBigTable(ctx)
 	}
-	if idx < 0 {
+	if w.bt == nil || !w.bt.Select(ctx, id) {
 		w.ResetSelection(ctx)
 		return
-	}
-	sel := max(idx, 0)
-	if sel >= len(w.items) {
-		sel = len(w.items) - 1
-	}
-	w.selected = sel
-	w.adjustScroll()
-	if w.bt != nil {
-		w.bt.Select(ctx, id)
 	}
 	w.saveCurrentPosition()
 }
@@ -698,6 +719,9 @@ func (w *Widget) SelectRowIDs(ctx context.Context, ids []string) {
 		return
 	}
 	w.syncFromFolder(ctx)
+	if w.bt == nil {
+		w.ensureBigTable(ctx)
+	}
 	rowCount := w.folderLen(ctx)
 	rows := w.folderLines(ctx, 0, rowCount)
 	firstIdx := -1
@@ -733,9 +757,7 @@ func (w *Widget) SelectRowIDs(ctx context.Context, ids []string) {
 		w.ResetSelection(ctx)
 		return
 	}
-	w.selected = firstIdx
-	w.adjustScroll()
-	if w.bt != nil && firstID != "" {
+	if w.bt != nil {
 		w.bt.Select(ctx, firstID)
 	}
 	w.saveCurrentPosition()
@@ -875,27 +897,24 @@ func (w *Widget) handleTableKey(ctx context.Context, m tea.KeyMsg, key string) b
 		return false
 	}
 	_, _ = w.bt.UpdateWithContext(ctx, m)
-	id, ok := w.bt.CurrentID(ctx)
-	if !ok {
-		return true
-	}
-	item, ok := w.folderItemByID(ctx, id)
-	if !ok {
-		return true
-	}
-	if back, ok := item.(models.Back); ok && back.IsBack() {
-		w.selected = 0
-		w.scroll = 0
-	} else {
-		w.SelectByRowID(ctx, id)
-	}
+	// The table moved its cursor; CurrentItem reads it against the items.
+	w.syncFromFolder(ctx)
+	w.saveCurrentPosition()
 	return true
 }
 
 func (w *Widget) handleMouse(ctx context.Context, msg panelcontent.MouseMsg) (tea.Cmd, bool) {
 	switch msg.Intent {
 	case panelcontent.MouseIntentWheel:
-		if msg.DeltaY < 0 {
+		if bt := w.folderTable(); bt != nil {
+			// The wheel moves the cursor as the arrow keys do.
+			switch {
+			case msg.DeltaY < 0:
+				_, _ = bt.UpdateWithContext(ctx, tea.KeyPressMsg{Code: tea.KeyUp})
+			case msg.DeltaY > 0:
+				_, _ = bt.UpdateWithContext(ctx, tea.KeyPressMsg{Code: tea.KeyDown})
+			}
+		} else if msg.DeltaY < 0 {
 			w.moveUp()
 		} else if msg.DeltaY > 0 {
 			w.moveDown()
@@ -1083,17 +1102,11 @@ func (w *Widget) enterItem(ctx context.Context) tea.Cmd {
 	if len(w.items) == 0 {
 		return nil
 	}
-	if w.selected < 0 {
-		w.selected = 0
-	}
-	if w.selected >= len(w.items) {
-		w.selected = len(w.items) - 1
-	}
-	rows := w.folderLines(ctx, 0, w.folderLen(ctx))
-	if w.selected >= len(rows) {
+	rows := w.folderLines(ctx, min(max(w.cursor(), 0), len(w.items)-1), 1)
+	if len(rows) == 0 {
 		return nil
 	}
-	row := rows[w.selected]
+	row := rows[0]
 	id, _, _, _ := row.Columns()
 	if back, ok := row.(models.Back); ok && back.IsBack() {
 		w.folderHandler(true, id, nil)
@@ -1159,9 +1172,10 @@ func (w *Widget) saveCurrentPosition() {
 	if path == "" {
 		return
 	}
+	cur, top, _ := w.viewport()
 	w.positionMemory[path] = PositionInfo{
-		Selected:  w.selected,
-		ScrollTop: w.scroll,
+		Selected:  cur,
+		ScrollTop: top,
 	}
 }
 
@@ -1248,6 +1262,7 @@ func (w *Widget) selectedRowID(ctx context.Context) string {
 		if id, ok := w.bt.CurrentID(ctx); ok {
 			return id
 		}
+		return ""
 	}
 	limit := w.folderLen(ctx)
 	if w.selected < 0 || w.selected >= limit {
@@ -1374,7 +1389,7 @@ func (w *Widget) QuickSearch(ctx context.Context, prefix string, next bool) bool
 	if n == 0 {
 		return false
 	}
-	start := max(0, w.selected)
+	start := max(0, w.cursor())
 	if next {
 		start++
 	}

@@ -48,7 +48,7 @@ func (w *Widget) markableRows(ctx context.Context) []markableRow {
 
 // folderMarks reports whether marks live in the folder's table.
 func (w *Widget) folderMarks() bool {
-	return w.useFolder && w.folder != nil && w.bt != nil
+	return w.folderTable() != nil
 }
 
 // MarkedCount is the number of marked rows the list shows. It counts what
