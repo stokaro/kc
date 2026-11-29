@@ -9,21 +9,21 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stokaro/kc/internal/ui/skin"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/skin"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
-func contextColors(t *testing.T, rules ...appconfig.ContextColorConfig) skin.ContextColors {
+func contextColors(t *testing.T, rules ...appconfig.ContextColorConfig) skin.Rules {
 	t.Helper()
-	cc, err := skin.CompileContextColors(rules)
+	cc, err := compileContextColors(rules)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return cc
 }
 
-func renderPanelFor(t *testing.T, context string, cc skin.ContextColors) []string {
+func renderPanelFor(t *testing.T, context string, cc skin.Rules) []string {
 	t.Helper()
 	p := NewPanel("test")
 	p.SetContextColors(cc)
@@ -60,7 +60,7 @@ func TestPanelFrameUsesContextColor(t *testing.T) {
 
 	t.Run("other context keeps the mc look", func(t *testing.T) {
 		got := renderPanelFor(t, "kind-dev", cc)
-		want := renderPanelFor(t, "kind-dev", skin.ContextColors{})
+		want := renderPanelFor(t, "kind-dev", skin.Rules{})
 		if strings.Join(got, "\n") != strings.Join(want, "\n") {
 			t.Fatalf("a context without a rule must render as with no rules\n got: %q\nwant: %q", got, want)
 		}
@@ -114,5 +114,45 @@ func TestApplyLookReportsProblems(t *testing.T) {
 	}
 	if uistyles.Current() != uistyles.DefaultPalette() {
 		t.Fatalf("default config must keep the mc palette")
+	}
+}
+
+// The contexts config maps to frame color rules on the context name. Each
+// bad entry is reported with its index, and the good ones still apply.
+func TestCompileContextColorsReportsEveryBadEntry(t *testing.T) {
+	t.Parallel()
+	cc, err := compileContextColors([]appconfig.ContextColorConfig{
+		{Match: "*prod*", Regex: "prod", Color: "red"},
+		{Color: "red"},
+		{Regex: "(", Color: "red"},
+		{Match: "*dev*", Color: "pink"},
+		{Match: "*stage*", Color: "yellow"},
+		{Regex: `^gke_[a-z-]+_europe-`, Color: "#ff8800"},
+	})
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	for _, want := range []string{
+		"contexts[0]: set match or regex, not both",
+		"contexts[1]: set match or regex",
+		"contexts[2]: regex",
+		`contexts[3]: color "pink"`,
+	} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not mention %q", err, want)
+		}
+	}
+	if strings.Contains(err.Error(), "contexts[4]") || strings.Contains(err.Error(), "contexts[5]") {
+		t.Errorf("error %q names a good entry", err)
+	}
+	// The valid entries still work.
+	if got, ok := cc.For("eu-stage"); !ok || got != lipgloss.Yellow {
+		t.Fatalf("For(eu-stage) = %v, %v; the good rule should survive", got, ok)
+	}
+	if got, ok := cc.For("gke_acme-dev_europe-west1_c1"); !ok || got != lipgloss.Color("#ff8800") {
+		t.Fatalf("For(gke_...) = %v, %v; the regex rule should survive", got, ok)
+	}
+	if _, ok := cc.For("dev"); ok {
+		t.Fatal("a rule with a bad color must not match")
 	}
 }

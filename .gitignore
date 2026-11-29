@@ -36,7 +36,7 @@ __pycache__/
 # YAML files
 *.yaml
 # Built-in skins are embedded into the binary.
-!internal/ui/skin/builtin/*.yaml
+!tui/skin/builtin/*.yaml
 # Demo objects for docs/demo/record.sh.
 !docs/demo/seed.yaml
 # Demo objects and the Helm chart for screenshots/capture.sh.

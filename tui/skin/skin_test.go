@@ -11,8 +11,8 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	"github.com/stokaro/kc/internal/ui/skin"
-	uistyles "github.com/stokaro/kc/tui/styles"
+	"github.com/stokaro/kc/tui/skin"
+	"github.com/stokaro/kc/tui/styles"
 )
 
 func sameColor(a, b color.Color) bool {
@@ -73,7 +73,7 @@ func TestParse(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := uistyles.DefaultPalette()
+		want := styles.DefaultPalette()
 		want.Background = lipgloss.Black
 		want.CursorBackground = lipgloss.Color("#00ff00")
 		if !reflect.DeepEqual(p, want) {
@@ -91,7 +91,7 @@ func TestParse(t *testing.T) {
 				t.Errorf("error %q does not mention %q", err, want)
 			}
 		}
-		if !reflect.DeepEqual(p, uistyles.DefaultPalette()) {
+		if !reflect.DeepEqual(p, styles.DefaultPalette()) {
 			t.Errorf("a bad skin should fall back to the default palette, got %+v", p)
 		}
 	})
@@ -100,6 +100,66 @@ func TestParse(t *testing.T) {
 		_, err := skin.Parse([]byte("panel:\n  backgroud: black\n"))
 		if err == nil || !strings.Contains(err.Error(), "backgroud") {
 			t.Fatalf("error = %v, want it to name the unknown key", err)
+		}
+	})
+	t.Run("every unknown key is reported", func(t *testing.T) {
+		t.Parallel()
+		p, err := skin.Parse([]byte("panle: {}\npanel:\n  backgroud: black\n  frame: red\n  cursor:\n    bg: cyan\n"))
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+		for _, want := range []string{"line 1: field panle", "line 3: field backgroud", "line 6: field bg"} {
+			if !strings.Contains(err.Error(), want) {
+				t.Errorf("error %q does not mention %q", err, want)
+			}
+		}
+		if !reflect.DeepEqual(p, styles.DefaultPalette()) {
+			t.Errorf("a bad skin should fall back to the default palette, got %+v", p)
+		}
+	})
+	// Keys are matched as written, as in the built-in skins.
+	t.Run("keys are lower case", func(t *testing.T) {
+		t.Parallel()
+		_, err := skin.Parse([]byte("panel:\n  Background: black\n"))
+		if err == nil || !strings.Contains(err.Error(), "Background") {
+			t.Fatalf("error = %v, want it to name the key", err)
+		}
+	})
+	t.Run("wrong type names the line", func(t *testing.T) {
+		t.Parallel()
+		_, err := skin.Parse([]byte("panel:\n  frame: white\n  cursor: red\n"))
+		if err == nil || !strings.Contains(err.Error(), "line 3") {
+			t.Fatalf("error = %v, want it to name line 3", err)
+		}
+	})
+	t.Run("bad YAML", func(t *testing.T) {
+		t.Parallel()
+		_, err := skin.Parse([]byte("panel:\n\tbackground: black\n"))
+		if err == nil || !strings.Contains(err.Error(), "line 2") {
+			t.Fatalf("error = %v, want it to name line 2", err)
+		}
+	})
+	// A number is read as written: 010 is ANSI color 10, not octal 8.
+	t.Run("numbers as written", func(t *testing.T) {
+		t.Parallel()
+		p, err := skin.Parse([]byte("panel:\n  background: 010\n  frame: 196\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !sameColor(p.Background, lipgloss.BrightGreen) || !sameColor(p.Frame, lipgloss.ANSIColor(196)) {
+			t.Fatalf("background %v, frame %v; want ANSI 10 and 196", p.Background, p.Frame)
+		}
+	})
+	t.Run("empty file is the default skin", func(t *testing.T) {
+		t.Parallel()
+		for _, data := range []string{"", "# only a comment\n", "panel:\n"} {
+			p, err := skin.Parse([]byte(data))
+			if err != nil {
+				t.Fatalf("Parse(%q): %v", data, err)
+			}
+			if !reflect.DeepEqual(p, styles.DefaultPalette()) {
+				t.Fatalf("Parse(%q) = %+v, want the default palette", data, p)
+			}
 		}
 	})
 }
@@ -115,13 +175,13 @@ func TestBuiltins(t *testing.T) {
 			t.Errorf("built-in skin %s: %v", name, err)
 		}
 	}
-	// The mc skin must be exactly the look kc has without any config.
+	// The mc skin must be exactly the default palette.
 	mc, err := skin.Load(skin.DefaultName, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(mc, uistyles.DefaultPalette()) {
-		t.Fatalf("mc skin = %+v, want the default palette %+v", mc, uistyles.DefaultPalette())
+	if !reflect.DeepEqual(mc, styles.DefaultPalette()) {
+		t.Fatalf("mc skin = %+v, want the default palette %+v", mc, styles.DefaultPalette())
 	}
 }
 
@@ -141,6 +201,7 @@ func TestLoad(t *testing.T) {
 	tests := []struct {
 		name    string
 		skin    string
+		noDir   bool
 		wantBg  color.Color
 		wantErr string
 	}{
@@ -149,12 +210,17 @@ func TestLoad(t *testing.T) {
 		{name: "user file overrides built-in", skin: "dark", wantBg: lipgloss.Magenta},
 		{name: "bad color names the file", skin: "broken", wantBg: lipgloss.Blue, wantErr: "broken.yaml"},
 		{name: "missing", skin: "nosuch", wantBg: lipgloss.Blue, wantErr: "built-in skins: dark, mc"},
+		{name: "missing without a dir", skin: "nosuch", noDir: true, wantBg: lipgloss.Blue, wantErr: `skin "nosuch" is not built in; built-in skins: dark, mc`},
 		{name: "path traversal", skin: "../config", wantBg: lipgloss.Blue, wantErr: "name may only use"},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			p, err := skin.Load(tc.skin, dir)
+			d := dir
+			if tc.noDir {
+				d = ""
+			}
+			p, err := skin.Load(tc.skin, d)
 			if tc.wantErr != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("Load(%q) error = %v, want it to mention %q", tc.skin, err, tc.wantErr)

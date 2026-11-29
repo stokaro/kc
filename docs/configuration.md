@@ -152,4 +152,4 @@ panel:
   namespace: bright-cyan  # namespace name; also the "outside Work" mark
 ```
 
-A skin covers the two panels only; dialogs, the function key bar and the viewer keep their colors (the viewer has `viewer.theme`). An unknown skin, an unknown key or a bad color is shown as an error at startup, and kc then uses `mc`; a bad `contexts` entry is reported and skipped.
+A skin covers the two panels only; dialogs, the function key bar and the viewer keep their colors (the viewer has `viewer.theme`). An unknown skin, an unknown key (keys are lower case, as above) or a bad color is shown as an error at startup, and kc then uses `mc`; a bad `contexts` entry is reported and skipped.
