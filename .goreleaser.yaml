@@ -44,9 +44,15 @@ archives:
     wrap_in_directory: false
     name_template: '{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}'
     formats: [tar.gz]
+    # NOTICE names the original project (ADR 0121) and the MIT-licensed code
+    # that tui/overlay is adapted from; Apache 2.0 section 4(d) and the MIT
+    # license ask binaries to carry both. The MIT text keeps its path, which
+    # NOTICE names.
     files:
       - LICENSE
+      - NOTICE
       - README.md
+      - tui/overlay/LICENSE-MIT
 
 checksum:
   name_template: '{{ .ProjectName }}_checksums.txt'
