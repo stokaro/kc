@@ -4,7 +4,6 @@ go 1.27.0
 
 require (
 	charm.land/bubbletea/v2 v2.1.2
-	charm.land/glamour/v2 v2.0.1
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/alecthomas/kong v1.17.0
 	github.com/charmbracelet/ultraviolet v0.0.0-20261119151026-8ecbcf0e188c
@@ -12,7 +11,7 @@ require (
 	github.com/creack/pty v1.1.24
 	github.com/go-logr/logr v1.4.4
 	github.com/google/gnostic-models v0.7.1
-	github.com/stokaro/kc/tui v0.1.0
+	github.com/stokaro/kc/tui v0.2.0
 	github.com/taigrr/bubbleterm v0.3.5
 	go.uber.org/zap v1.28.0
 	golang.org/x/image v0.48.0
@@ -37,6 +36,7 @@ require (
 	4d63.com/gocheckcompilerdirectives v1.4.0 // indirect
 	4d63.com/gochecknoglobals v0.2.2 // indirect
 	charm.land/bubbles/v2 v2.2.2 // indirect
+	charm.land/glamour/v2 v2.0.1 // indirect
 	codeberg.org/chavacava/garif v0.2.1 // indirect
 	codeberg.org/polyfloyd/go-errorlint v1.9.0 // indirect
 	dev.gaijin.team/go/exhaustruct/v4 v4.0.0 // indirect
