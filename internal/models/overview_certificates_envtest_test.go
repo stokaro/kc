@@ -10,6 +10,7 @@ import (
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
 	apiextclient "k8s.io/apiextensions-apiserver/pkg/client/clientset/clientset"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/discovery"
 	"k8s.io/client-go/rest"
 	crclient "sigs.k8s.io/controller-runtime/pkg/client"
 
@@ -125,4 +126,13 @@ func installCertificateCRD(t *testing.T, cfg *rest.Config) {
 		}
 		return false
 	})
+	// Established does not mean discovery serves the kind yet. A client
+	// made after this returns maps Certificate through discovery, and
+	// before the API server updates its documents the create fails with
+	// "no matches for kind Certificate".
+	disco, err := discovery.NewDiscoveryClientForConfig(cfg)
+	if err != nil {
+		t.Fatalf("discovery client: %v", err)
+	}
+	waitServed(t, disco, "cert-manager.io/v1", "certificates")
 }
