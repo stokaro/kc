@@ -12,6 +12,13 @@ version's heading.
 
 ## Unreleased
 
+### Fixed
+
+- The end of a command no longer reports the tail of its own command line
+  as its last output line, as `p 2` after `sleep 2`. It happened in a shell
+  without OSC 133 marks when the end of the terminal's echo was read only
+  after the command started.
+
 ## v0.4.1 - 2026-11-29
 
 ### Fixed

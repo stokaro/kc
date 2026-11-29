@@ -103,24 +103,34 @@ func TestShellWatchWithoutMarks(t *testing.T) {
 }
 
 // The terminal echoes the typed line before the command starts, but kc may
-// read that echo only after the command took the terminal. The echo is not
-// output of the command: sleep 2 ends with no last line, not "sleep 2".
-// A busy machine let CI read it late now and then.
+// read that echo, or its end, only after the command took the terminal.
+// The echo is not output of the command: sleep 2 ends with no last line,
+// not "sleep 2" or "p 2". A busy machine let CI read it late now and then
+// (#472).
 func TestShellWatchSkipsTheLateEchoOfTheTypedLine(t *testing.T) {
 	for _, tc := range []struct {
-		name, typed, read, want string
+		name, typed string
+		// early is read before Enter, echo after Enter while the shell
+		// still holds the terminal, late once the command took it.
+		early, echo, late, want string
 	}{
-		{name: "no output", typed: "sleep 2", read: "sleep 2\r\n", want: ""},
-		{name: "the echo and output in one read", typed: "kubectl get ns", read: "kubectl get ns\r\nNAME\r\ndefault\r\n", want: "default"},
-		{name: "a redrawn line with its prompt", typed: "sleep 2", read: "\r\x1b[K$ sleep 2\r\n", want: ""},
-		{name: "output that ends with the command", typed: "echo hello", read: "hello\r\n", want: "hello"},
+		{name: "no output", typed: "sleep 2", late: "sleep 2\r\n", want: ""},
+		{name: "the echo and output in one read", typed: "kubectl get ns", late: "kubectl get ns\r\nNAME\r\ndefault\r\n", want: "default"},
+		{name: "a redrawn line with its prompt", typed: "sleep 2", late: "\r\x1b[K$ sleep 2\r\n", want: ""},
+		{name: "the end of the echo", typed: "sleep 2", early: "slee", late: "p 2\r\n", want: ""},
+		{name: "the end of the echo and output", typed: "kubectl get ns", early: "kubectl get", late: " ns\r\nNAME\r\ndefault\r\n", want: "default"},
+		{name: "the echo read in time", typed: "echo hello", echo: "echo hello\r\n", late: "hello\r\n", want: "hello"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := newFakePTYShell()
+			f.out("$ " + tc.early)
 			f.w.enter(tc.typed)
+			if tc.echo != "" {
+				f.out(tc.echo)
+			}
 			f.fg = 200
 			f.at(shellPollBusy)
-			f.out(tc.read)
+			f.out(tc.late)
 			f.fg = 100
 			f.out("$ ")
 			f.at(shellPollBusy)
