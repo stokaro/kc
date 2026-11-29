@@ -231,6 +231,11 @@ func (w *Widget) cursor() int {
 func (w *Widget) viewport() (cursor, top, rows int) {
 	if bt := w.folderTable(); bt != nil {
 		top, rows := bt.Viewport()
+		// The table has room for at least five rows; a shorter panel
+		// shows the rows under the header that fit.
+		if w.height > tableHeaderLines {
+			rows = min(rows, w.height-tableHeaderLines)
+		}
 		return bt.Cursor(), top, rows
 	}
 	return w.selected, w.scroll, w.visibleHeight()
@@ -533,6 +538,10 @@ func (w *Widget) RefreshFolder(ctx context.Context) {
 		return
 	}
 	_ = w.folderLen(ctx)
+	// The list goes first: SetList finds the cursor's place among the rows
+	// the table showed, and redrawing for new columns would read the new
+	// rows into that window first.
+	w.bt.SetList(ctx, newDisplayList(w.folder))
 	rawCols := w.folder.Columns()
 	newCols := headerColumns(w.folder, rawCols)
 	header := columnsToTitles(newCols)
@@ -543,7 +552,6 @@ func (w *Widget) RefreshFolder(ctx context.Context) {
 		w.lastColTitles = columnsToTitles(rawCols)
 		w.lastHeader = header
 	}
-	w.bt.SetList(ctx, newDisplayList(w.folder))
 	w.bt.Refresh(ctx)
 	w.syncFromFolder(ctx)
 }
@@ -914,6 +922,7 @@ func (w *Widget) handleMouse(ctx context.Context, msg panelcontent.MouseMsg) (te
 			case msg.DeltaY > 0:
 				_, _ = bt.UpdateWithContext(ctx, tea.KeyPressMsg{Code: tea.KeyDown})
 			}
+			w.syncFromFolder(ctx)
 		} else if msg.DeltaY < 0 {
 			w.moveUp()
 		} else if msg.DeltaY > 0 {

@@ -187,8 +187,8 @@ func (m *BigTable) ToggleMode(ctx context.Context) {
 
 // SetList swaps the data provider and repositions the cursor based on the
 // previously focused row ID. If that row disappeared, the cursor moves to
-// the first row shown below it that remains, else to the nearest one shown
-// above it, so rows that left with it are skipped.
+// the first row after it that remains, else to the new last row, so rows
+// that left with it are skipped.
 func (m *BigTable) SetList(ctx context.Context, list List) {
 	// The window holds the rows as they were shown; a provider may change
 	// its rows in place, so the new list no longer knows the old order.
@@ -198,6 +198,19 @@ func (m *BigTable) SetList(ctx context.Context, list List) {
 	m.windowTop = m.top
 	m.repositionOnDataChange(ctx, shown)
 	m.rebuildWindow(ctx)
+	m.pinCursor(ctx)
+}
+
+// pinCursor makes the row under the cursor the one SetList keeps the cursor
+// on. Only moves of the cursor pin it: a redraw does not, since a provider
+// may have changed its rows in place, and the row now at the cursor's index
+// is then another one until SetList puts the cursor back on its row.
+func (m *BigTable) pinCursor(ctx context.Context) {
+	if row := m.list.Lines(ctx, m.cursor, 1); len(row) == 1 {
+		if id, _, _, ok := row[0].Columns(); ok {
+			m.focusedID = id
+		}
+	}
 }
 
 // GetList returns the current data provider.
@@ -251,6 +264,7 @@ func (m *BigTable) Select(ctx context.Context, id string) bool {
 		return false
 	}
 	m.cursor = found
+	m.focusedID = id
 	// Ensure the focused row is visible within the current window height.
 	vis := m.bodyRowsHeight()
 	if m.cursor < m.top {
@@ -325,9 +339,14 @@ func (m *BigTable) handleKey(ctx context.Context, key string) {
 		m.cursorEnd(ctx)
 	case "left", "h":
 		m.scrollLeft(ctx)
+		return
 	case "right", "l":
 		m.scrollRight(ctx)
+		return
+	default:
+		return
 	}
+	m.pinCursor(ctx)
 }
 
 // toggleCursorMark toggles the mark of the cursor row, then moves the cursor
@@ -468,12 +487,10 @@ func (m *BigTable) rebuildWindow(ctx context.Context) {
 	t = t.StyleFunc(m.cellStyle(captureStylesSubset(m.window, idx)))
 
 	m.bodyRow = m.highlightCursorLine(strings.TrimRight(t.Render(), "\n"))
-	// Track focused ID for stability across updates.
-	if row := m.list.Lines(ctx, m.cursor, 1); len(row) == 1 {
-		id, _, _, ok := row[0].Columns()
-		if ok {
-			m.focusedID = id
-		}
+	// The first draw pins the cursor's first row; later redraws keep the
+	// pinned row (see pinCursor).
+	if m.focusedID == "" {
+		m.pinCursor(ctx)
 	}
 }
 
@@ -1275,8 +1292,10 @@ func (m *BigTable) repositionOnDataChange(ctx context.Context, shown []Row) {
 
 // successorShown finds the row that takes the place of the focused row,
 // which the list no longer has: the first row shown below it that the list
-// still has, else the nearest such row shown above it. It returns the
-// row's index in the list and its ID.
+// still has. When none of those remains, the row after the nearest one
+// shown above it that remains, which can be below the window; when that
+// one is the new last row, that one. It returns the row's index in the
+// list and its ID.
 func (m *BigTable) successorShown(ctx context.Context, shown []Row) (int, string, bool) {
 	at := slices.IndexFunc(shown, func(r Row) bool {
 		id, _, _, ok := r.Columns()
@@ -1299,9 +1318,18 @@ func (m *BigTable) successorShown(ctx context.Context, shown []Row) (int, string
 		}
 	}
 	for i := at - 1; i >= 0; i-- {
-		if idx, id, ok := find(shown[i]); ok {
-			return idx, id, true
+		idx, id, ok := find(shown[i])
+		if !ok {
+			continue
 		}
+		// The rows between this one and the focused row and the rows shown
+		// below it left, so the row now after this one came after them.
+		if next := m.list.Lines(ctx, idx+1, 1); len(next) == 1 {
+			if nid, _, _, ok := next[0].Columns(); ok {
+				return idx + 1, nid, true
+			}
+		}
+		return idx, id, true
 	}
 	return -1, "", false
 }
