@@ -12,8 +12,8 @@ a dialog are in that window's own key bar, not in the menus.
 
 - Left and Right: the mode of that panel (List, Describe, Manifest,
   Logs, Info, Local files; the current one is checked), Pin target,
-  Freeze display, Panel options, Columns normal/wide, the sort, Group by
-  namespace, Filter and Faults only, Namespace..., Context...,
+  Freeze display, Panel options, Columns normal/wide, Reread, the sort,
+  Group by namespace, Filter and Faults only, Namespace..., Context...,
   Browse all types... (see [Resource types](resource-types.md)) and
   Resource visibility... (see
   [Resource visibility](resource-visibility.md)).
@@ -22,10 +22,11 @@ a dialog are in that window's own key bar, not in the menus.
   Used by, Requires, Explain, Check access, the marks (Toggle mark,
   Select group, Unselect group, Invert selection, Select all), Quick
   search, Exit.
-- Command: the User menu (`F2`), Context for both panels..., Swap
-  panels, Switch panels on/off,
-  Copy command, the compare commands, Investigation window, Hotlist,
-  Cluster overview, History back, forward and list, Message log, Help.
+- Command: the User menu (`F2`), Swap panels, Switch panels on/off,
+  Copy command, the compare commands, NetworkPolicy between pods,
+  Context for both panels..., Investigation window, Metric sources...,
+  Dashboard, Hotlist, Cluster overview, History back, forward and list,
+  Message log, Help.
   The message log keeps the last 200 messages of the bottom line,
   newest first and whole.
 - Options: Panel width, Left and Right panel options, Menu bar visible,
@@ -35,10 +36,11 @@ An entry is gray when its action cannot run where the cursor is: the
 list entries outside a list, the entry of a function key that is gray
 (View, Edit, Copy, Create namespace, Delete, User menu, Help), Shell
 and Attach without a container, Node actions without a node, a panel
-mode the panel does not offer. Port forward, Owners, Used by, Requires,
-Explain and Check access are never gray; on a row they do not apply to,
-they say so on the bottom line. The left and right menus act on their
-own panel; File acts on the active one.
+mode the panel does not offer, Pin target and Freeze display outside a
+Describe, Manifest, Logs or Info panel. Port forward, Owners, Used by,
+Requires, Explain and Check access are never gray; on a row they do not
+apply to, they say so on the bottom line. The left and right menus act
+on their own panel; File acts on the active one.
 A menu with more entries than fit on the screen shows as many as fit,
 with an arrow in its frame where more are, and scrolls as the
 highlight moves.

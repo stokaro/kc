@@ -49,6 +49,7 @@ var panelOptionKeys = keyDoc{
 var panelKeys = []keyDoc{
 	{[]string{"Enter"}, "enter the row; on /.. go up; on a row that cannot be entered, what F3 does"},
 	{[]string{"Up", "Down", "PgUp", "PgDn", "Home", "End"}, "move the cursor"},
+	{[]string{"Left", "Right"}, "scroll a list sideways when its columns are wider than the panel"},
 	{[]string{"Tab"}, "switch to the other panel; with one panel at full width, show both again"},
 	{[]string{"Ins", "C-t"}, "mark the row and move down"},
 	{[]string{"C-a"}, "mark every row"},
@@ -72,9 +73,9 @@ shows its keys in its bottom bar, and its help page lists them.
 
 When the terminal does not send a key, ` + "`Esc`" + ` and a digit is the function
 key and ` + "`Esc`" + ` and a letter the ` + "`M-`" + ` key; the bar at the bottom shows
-` + "`Esc-`" + ` while kc waits for it. Every action of the panels is also in the
-` + "`F9`" + ` menus. See [Terminal setup](terminal-setup.md) and
-[Menu bar](menu-bar.md).
+` + "`Esc-`" + ` while kc waits for it. Every ` + "`M-`" + ` key and ` + "`C-x`" + ` chord of the
+panels is also in the ` + "`F9`" + ` menus. See [Terminal setup](terminal-setup.md)
+and [Menu bar](menu-bar.md).
 
 While the shell line holds typed text, it takes every key but the
 function keys, ` + "`C-o`, `C-1`, `C-2`, `Up`, `Down`, `PgUp` and `PgDn`" + `; see
