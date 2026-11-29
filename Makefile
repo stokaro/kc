@@ -9,19 +9,24 @@ TEST_TIMEOUT ?= 5m
 FUZZ_TIME ?= 10s
 BASE ?= origin/main
 CHECK_MODE ?= unit
-TEST_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./...)
-RACE_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./internal/cluster ./internal/tablecache ./internal/logmux ./internal/logresume ./internal/ui/...)
-TUI_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./internal/ui/... ./internal/table ./cmd/bubbleheadless)
+VERSION ?=
+BINARY ?=
+# go.work joins kc and the nested tui module, but `./...` at the root stops at
+# tui/go.mod, so the defaults name both (docs/adr/0431-tui-module.md).
+ALL_PACKAGES = ./... ./tui/...
+TEST_PACKAGES = $(if $(PACKAGES),$(PACKAGES),$(ALL_PACKAGES))
+RACE_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./internal/cluster ./internal/tablecache ./internal/logmux ./internal/logresume ./internal/ui/... ./tui/...)
+TUI_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./internal/ui/... ./internal/table ./cmd/bubbleheadless ./tui/...)
 
-.PHONY: all build test test-unit test-integration test-race test-tui test-headless test-fuzz test-changed test-plan check-agents vet lint lint-golangci lint-nolintguard lint-fix
+.PHONY: all build test test-unit test-integration test-race test-tui test-headless test-fuzz test-changed test-plan check-agents check-tui check-drift check-modules release-check check-buildinfo tui-release-check vet lint lint-golangci lint-nolintguard lint-fix
 
 all: build test lint check-agents
 
 build:
-	go build ./...
+	go build $(ALL_PACKAGES)
 
 vet:
-	go vet ./...
+	go vet $(ALL_PACKAGES)
 
 # Keep the complete check explicit: unavailable envtest must not look green.
 test: test-integration
@@ -66,6 +71,50 @@ check-agents:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) scripts/check-agents.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest discover -s scripts/tests -p 'test_*.py'
 
+# The tui module as a program outside this repository gets it: without the
+# workspace, so only tui's own go.mod and minimum versions count.
+check-tui:
+	cd tui && GOWORK=off go mod tidy -diff
+	cd tui && GOWORK=off go build ./...
+	cd tui && GOWORK=off go vet ./...
+	cd tui && KC_REQUIRE_ENVTEST= KC_SKIP_ENVTEST=1 GOWORK=off go test -timeout $(TEST_TIMEOUT) $(GO_TEST_FLAGS) ./...
+
+# kc against the tui version its go.mod requires. Between a tui change and the
+# next tui tag this may fail; CI reports that as a warning only.
+check-drift:
+	GOWORK=off go build ./...
+
+check-modules: check-tui check-drift
+
+# What a kc release needs: kc's go.mod alone builds and tests it, as for
+# `go install github.com/stokaro/kc/cmd/kc@<tag>`.
+release-check:
+	GOWORK=off go mod tidy -diff
+	GOWORK=off go build ./...
+	GOWORK=off $(MAKE) test-unit PACKAGES=./...
+
+# A kc binary for release names the version of each dependency. "(devel)"
+# means the workspace supplied the module, "=>" a replace directive.
+# GoReleaser runs this after each build, before anything is published.
+check-buildinfo:
+	@test -n "$(BINARY)" || { echo "usage: make check-buildinfo BINARY=path/to/kc" >&2; exit 2; }
+	@go version -m "$(BINARY)" | awk -v binary="$(BINARY)" ' \
+		$$1 == "mod" { mod = 1 } \
+		$$1 == "dep" { deps++; dep = $$2 } \
+		$$1 == "dep" && $$3 == "(devel)" { print binary ": no version for " $$2 " (built in the workspace?)"; bad = 1 } \
+		$$1 == "=>" { print binary ": " dep " is replaced by " $$2; bad = 1 } \
+		END { if (!mod) { print binary ": no build information"; bad = 1 } \
+			if (!bad) print binary ": " deps " dependencies, each with a version"; exit bad }'
+
+# The checks of the "Tag tui" workflow, for a version such as v0.1.0. Run it on
+# the main commit to be tagged, after `git fetch origin`.
+tui-release-check:
+	@test -n "$(VERSION)" || { echo "usage: make tui-release-check VERSION=v0.X.Y" >&2; exit 2; }
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) scripts/tui-release.py check $(VERSION)
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) scripts/tui-release.py ci "$$(git rev-parse HEAD)"
+	$(MAKE) check-tui
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) scripts/tui-release.py api $(VERSION)
+
 lint: lint-nolintguard lint-golangci
 
 # Every //nolint, #nosec, //gosec: and //revive: directive must name what it
@@ -74,13 +123,13 @@ lint: lint-nolintguard lint-golangci
 lint-nolintguard:
 	@echo "Running nolintguard..."
 	@nolintguard="$$(go tool -n nolintguard)" && \
-		go vet -vettool="$$nolintguard" -require-justification ./...
+		go vet -vettool="$$nolintguard" -require-justification $(ALL_PACKAGES)
 
 lint-golangci:
 	@echo "Running golangci-lint..."
-	$(GOLANGCI_LINT) run ./...
+	$(GOLANGCI_LINT) run $(ALL_PACKAGES)
 
 # Applies the automatic fixes golangci-lint offers, then lints.
 lint-fix:
-	$(GOLANGCI_LINT) run --fix ./...
+	$(GOLANGCI_LINT) run --fix $(ALL_PACKAGES)
 	$(MAKE) lint

@@ -15,7 +15,7 @@ class InstructionChecks(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        for name in ("AGENTS.md", "CONTRIBUTING.md", "internal/table/AGENTS.md",
+        for name in ("AGENTS.md", "CONTRIBUTING.md", "internal/table/AGENTS.md", "tui/AGENTS.md",
                      "docs/agent-workflow.md", ".agents/licenses/superpowers-MIT.txt"):
             self.write(name, "# Instructions\n")
         self.write("CLAUDE.md", "@AGENTS.md\n")

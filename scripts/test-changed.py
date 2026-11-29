@@ -66,8 +66,43 @@ def json_objects(text: str) -> list[dict]:
     return objects
 
 
-def load_packages(root: Path) -> list[dict]:
-    return json_objects(capture(["go", "list", "-json", "./..."], root))
+def workspace_patterns(root: Path) -> tuple[str, ...]:
+    """One package pattern per module of the build.
+
+    `./...` at the root stops at a nested go.mod, so each directory that
+    go.work uses gets its own pattern. Without go.work there is one module.
+    """
+    try:
+        text = (root / "go.work").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ("./...",)
+    except OSError as error:
+        raise CommandError(f"go.work: {error}") from error
+    used = []
+    block = False
+    for line in text.splitlines():
+        line = line.split("//", 1)[0].strip()
+        if block:
+            block = line != ")"
+            if block and line:
+                used.append(line)
+        elif line in {"use (", "use("}:
+            block = True
+        elif line.startswith("use "):
+            used.append(line[4:])
+    patterns = []
+    for directory in used:
+        directory = os.path.normpath(directory.strip().strip('"`'))
+        if os.path.isabs(directory) or directory == ".." or directory.startswith("../"):
+            continue  # Outside this checkout.
+        pattern = "./..." if directory == "." else f"./{Path(directory).as_posix()}/..."
+        if pattern not in patterns:
+            patterns.append(pattern)
+    return tuple(sorted(patterns, key=lambda pattern: pattern != "./...")) or ("./...",)
+
+
+def load_packages(root: Path, patterns: tuple[str, ...]) -> list[dict]:
+    return json_objects(capture(["go", "list", "-json", *patterns], root))
 
 
 def documentation(path: str) -> bool:
@@ -103,10 +138,13 @@ def possible_embed(root: Path, path: str) -> bool:
 
 def global_change(path: str) -> bool:
     if path in {
-        "go.mod", "go.sum", "go.work", "go.work.sum", "Makefile", "makefile",
+        "go.work", "go.work.sum", "Makefile", "makefile",
         "GNUmakefile", "Dockerfile", "config-default.yaml", ".golangci.yml",
         ".golangci.yaml", ".goreleaser.yml", ".goreleaser.yaml",
     }:
+        return True
+    # Any module's go.mod or go.sum, the nested tui module's included.
+    if Path(path).name in {"go.mod", "go.sum"} and "testdata" not in Path(path).parts:
         return True
     return not documentation(path) and path.startswith((
         ".github/workflows/", ".github/actions/", "scripts/", "tools/", "hack/",
@@ -114,8 +152,8 @@ def global_change(path: str) -> bool:
     ))
 
 
-def full(reason: str) -> Plan:
-    return Plan(("./...",), (reason,))
+def full(patterns: tuple[str, ...], reason: str) -> Plan:
+    return Plan(patterns, (reason,))
 
 
 def relative_dir(root: Path, package: dict) -> str:
@@ -150,15 +188,16 @@ def embedded(path: str, directory: str, package: dict) -> bool:
 def select_tests(root: Path, paths: list[str]) -> Plan:
     if not paths:
         return Plan((), ("no changes against the merge base",))
+    patterns = workspace_patterns(root)
     for path in paths:
         if global_change(path):
-            return full(f"shared build/configuration/tooling changed: {path}")
+            return full(patterns, f"shared build/configuration/tooling changed: {path}")
     docs = {path for path in paths if documentation(path) and not possible_embed(root, path)}
     if len(docs) == len(paths):
         return Plan((), ("documentation-only change; no Go toolchain needed",))
 
     try:
-        metadata = load_packages(root)
+        metadata = load_packages(root, patterns)
         packages = {}
         directories = {}
         for package in metadata:
@@ -170,9 +209,9 @@ def select_tests(root: Path, paths: list[str]) -> Plan:
             packages[name] = package
             directories[name] = directory
     except (CommandError, ValueError, KeyError, TypeError) as error:
-        return full(f"package metadata unavailable; conservative fallback: {error}")
+        return full(patterns, f"package metadata unavailable; conservative fallback: {error}")
     if not packages:
-        return full("go list returned no in-repository packages")
+        return full(patterns, "go list returned no in-repository packages")
 
     owners_by_dir = {directory: name for name, directory in directories.items()}
     selected = set()
@@ -184,9 +223,9 @@ def select_tests(root: Path, paths: list[str]) -> Plan:
             directory = Path(path).parent.as_posix()
             owner = owners_by_dir.get("" if directory == "." else directory)
             if owner is None:
-                return full(f"Go package removed, missing or excluded from the build graph: {path}")
+                return full(patterns, f"Go package removed, missing or excluded from the build graph: {path}")
             if Path(path).name in packages[owner].get("IgnoredGoFiles", []):
-                return full(f"Go file is outside the current build configuration: {path}")
+                return full(patterns, f"Go file is outside the current build configuration: {path}")
             owners = {owner}
         else:
             owners = {
@@ -200,7 +239,7 @@ def select_tests(root: Path, paths: list[str]) -> Plan:
             if not owners:
                 if documentation(path):
                     continue  # Metadata confirms it was not an embedded document.
-                return full(f"non-documentation input has no known package owner: {path}")
+                return full(patterns, f"non-documentation input has no known package owner: {path}")
         selected.update(owners)
         reasons.update(f"changed inputs in {name}" for name in owners)
 

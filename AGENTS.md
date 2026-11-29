@@ -13,7 +13,7 @@ Skills live in `.agents/skills/`; `.claude/skills` points to the same files. Rea
 | Kubernetes clients, discovery, cache, scope or actions | [kc-kubernetes](.agents/skills/kc-kubernetes/SKILL.md) |
 | Verifying code changes or investigating unclear failures | [kc-verification](.agents/skills/kc-verification/SKILL.md) |
 
-Read [internal/table/AGENTS.md](internal/table/AGENTS.md) when editing the table. Search `docs/adr` for the relevant decision and follow its replacement when superseded. Locate symbols and representative tests before reading large files; do not load all ADRs.
+Read [internal/table/AGENTS.md](internal/table/AGENTS.md) when editing the table, [tui/AGENTS.md](tui/AGENTS.md) under `tui/`. Search `docs/adr` for the relevant decision and follow its replacement when superseded. Locate symbols and representative tests before reading large files; do not load all ADRs.
 
 ## Invariants
 
@@ -35,7 +35,7 @@ Use `make check-agents` for instruction/skill changes. Select affected packages 
 - `make test-tui`: UI model/rendering and headless-driver unit tests, not live-cluster E2E.
 - `make test-headless`: isolated envtest plus the real kc and terminal-driver binaries.
 - `make test-fuzz`: bounded log formatter fuzzing.
-- `make lint` and `go build ./...`: full-tree pinned lint and build before handing off code.
+- `make lint` and `make build`: pinned lint and build of both modules before handing off code.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for options and [docs/agent-workflow.md](docs/agent-workflow.md) for verification, headless checks, debugging and review. Reuse results for unchanged code; report what ran and what it proves.
 

@@ -70,12 +70,13 @@ python3 scripts/test-changed.py --mode race
 `--plan` prints reasons and the command without running tests. The base defaults
 to `origin/main`; selection includes committed, staged, unstaged and untracked
 changes against its merge base with `HEAD`. Renames retain both old and new paths.
-For code changes, one `go list -json ./...` supplies the current package graph.
+For code changes, one `go list -json` over each module that `go.work` uses
+(`./... ./tui/...`) supplies the current package graph.
 Selection includes reverse normal/test imports, package testdata and embedded
 inputs. New or removed embedded files use conservative pattern prefixes.
 
 Shared build/config/tooling changes, unknown non-documentation inputs, missing
-packages or unavailable package metadata select `./...`. Documentation-only
+packages or unavailable package metadata select every module. Documentation-only
 changes can return without a Go toolchain; embedded Markdown still counts as
 code input. Unit/race modes disable envtest, integration requires it, and each
 mode clears the conflicting inherited switch. `--timeout` is per package.

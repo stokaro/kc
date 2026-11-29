@@ -1,6 +1,6 @@
 # 0431. The mc-style UI framework moves into the module github.com/stokaro/kc/tui
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-11-29
 - Issue: #431
 - Related: [0048](0048-menu-bar.md) (menu bar package), [0119](0119-release-pipeline.md) (release pipeline), [0120](0120-module-path.md) (module path), [0243](0243-remove-bubblelayout.md) (no vendored layout code), [0201](0201-mc-copy-dialog.md) (dialog widgets), [0047](0047-describe-manifest-background-refresh.md) (background loader), [0362](0362-independent-panel-contexts.md) (panel connections), [0391](0391-table-owns-the-list-cursor.md) (the table owns the cursor), [0375](0375-quit-shell-exit-attach.md), [0376](0376-keys-reach-the-shell.md) and [0383](0383-shell-integration-hook.md) (embedded shell), [0381](0381-keys-for-default-terminals.md) and [0387](0387-function-keys-match-the-bar.md) (Esc prefix, function keys), [0237](0237-context-help.md) (help), [0380](0380-message-log.md) (message log), [0136](0136-sigint-during-kubectl-sessions.md) (SIGINT while a child owns the terminal), [0118](0118-lint-setup.md) and [0128](0128-lint-baseline-removed.md) (lint)

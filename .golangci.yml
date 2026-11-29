@@ -73,6 +73,24 @@ linters:
             # trip it.
             - pkg: github.com/stretchr/testify
               desc: 'kc tests use the standard library testing package; do not add testify.'
+        # The nested tui module must build for programs without kc or
+        # Kubernetes (docs/adr/0431-tui-module.md). The committed go.work
+        # compiles such an import, so this rule reports it at once;
+        # tui/boundary_test.go also catches the ones that come through a
+        # dependency.
+        tui:
+          files:
+            - '${config-path}/tui/**'
+          list-mode: lax
+          allow:
+            - github.com/stokaro/kc/tui
+          deny:
+            - pkg: github.com/stokaro/kc
+              desc: 'tui must not import kc; take what it needs from the calling program (see tui/AGENTS.md).'
+            - pkg: k8s.io
+              desc: 'tui must not depend on Kubernetes (see tui/AGENTS.md).'
+            - pkg: sigs.k8s.io
+              desc: 'tui must not depend on Kubernetes or controller-runtime (see tui/AGENTS.md).'
     forbidigo:
       # With analyze-types, a pattern matches the package name and the
       # identifier, and `pkg` pins the import path, so an alias does not hide
