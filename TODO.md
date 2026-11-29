@@ -27,6 +27,7 @@ One execution context for every subprocess (`internal/execctx`, ADR 0055).
 - [x] A kubeconfig context per panel ("Context..." in the panel menu switches one panel, the Command menu both) — #362
 - [x] Built-in workload actions: scale, rollout restart, rollback — #33
 - [x] Extensible actions: built-in actions for workloads, CronJobs and nodes; custom commands with hotkeys, prompts, confirmation and `dangerous` — #46
+- [ ] Planned: move the mc-style UI framework into the nested module `github.com/stokaro/kc/tui` (`docs/adr/0431-tui-module.md`) — #431
 
 Dropped as no longer useful:
 - [x] Per-image shell probe cache for podfs: a missing shell now leads to the helper consent row (#21, #26), and the failed exec costs one request per session.
