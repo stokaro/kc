@@ -53,24 +53,6 @@ func TestNewPanel(t *testing.T) {
 	}
 }
 
-func TestNewTerminal(t *testing.T) {
-	terminal := NewTerminal()
-
-	if terminal == nil {
-		t.Fatal("NewTerminal() returned nil")
-	}
-	// Defaults
-	if terminal.showPanels != true {
-		t.Errorf("Expected showPanels to be true, got %v", terminal.showPanels)
-	}
-	if terminal.hasTyped != false {
-		t.Errorf("Expected hasTyped to be false, got %v", terminal.hasTyped)
-	}
-	if terminal.ShellDown() {
-		t.Error("a new terminal reports its shell down before it started one")
-	}
-}
-
 func TestPanelSetDimensions(t *testing.T) {
 	panel := NewPanel("Test")
 	model, _ := panel.Update(tea.WindowSizeMsg{Width: 100, Height: 50})
@@ -86,19 +68,6 @@ func TestPanelSetDimensions(t *testing.T) {
 	}
 	if panel.height != size.Height {
 		t.Errorf("Expected content height to be %d, got %d", size.Height, panel.height)
-	}
-}
-
-func TestTerminalResizeViaWindowSize(t *testing.T) {
-	terminal := NewTerminal()
-	// Simulate a window size message to update dimensions
-	model, _ := terminal.Update(tea.WindowSizeMsg{Width: 100, Height: 50})
-	term := model.(*Terminal)
-	if term.width != 100 {
-		t.Errorf("Expected width to be 100, got %d", term.width)
-	}
-	if term.height != 50 {
-		t.Errorf("Expected height to be 50, got %d", term.height)
 	}
 }
 

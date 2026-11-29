@@ -1,4 +1,4 @@
-package ui
+package shell
 
 import (
 	"slices"
@@ -7,7 +7,6 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 	bubbleterm "github.com/taigrr/bubbleterm"
 )
 
@@ -282,78 +281,60 @@ func TestLastOutputLine(t *testing.T) {
 	}
 }
 
-func TestShellDoneText(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		done   shellDone
-		width  int
-		want   string
-		failed bool
-	}{
-		{"status", shellDone{status: 1, haveStatus: true, lastLine: "error: boom"}, 80, "exit 1 · error: boom · C-o shows all", true},
-		{"zero", shellDone{haveStatus: true, lastLine: "configmap/demo created"}, 80, "exit 0 · configmap/demo created · C-o shows all", false},
-		{"no status", shellDone{lastLine: "web-1   0/1"}, 80, "done · web-1   0/1 · C-o shows all", false},
-		{"no output", shellDone{}, 80, "done · C-o shows all", false},
-		{"cut", shellDone{lastLine: strings.Repeat("x", 100)}, 40, "done · " + strings.Repeat("x", 15) + "… · C-o shows all", false},
-		{"narrow", shellDone{status: 2, haveStatus: true, lastLine: "error"}, 20, "exit 2 · C-o shows all", true},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got, failed := shellDoneText(tc.done, tc.width)
-			if got != tc.want || failed != tc.failed {
-				t.Fatalf("got %q failed=%v, want %q failed=%v", got, failed, tc.want, tc.failed)
-			}
-		})
-	}
-}
-
-// The command line shows the running command in place of the panel's;
-// the end of a command is a notice under the panels only, and a report
-// about an earlier shell changes nothing.
-func TestShellJobOnCommandLine(t *testing.T) {
-	app := execTestApp(t)
-	app.terminal.shell.gen = 3
+// A report on the commands shows the running command; the end of a
+// command is an event once, and a report about an earlier shell changes
+// nothing.
+func TestShellJobReports(t *testing.T) {
+	term := New(t.Context(), Config{})
+	term.shell.gen = 3
 	model, err := bubbleterm.NewWithPipes(20, 2, strings.NewReader(""), discardCloser{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	app.terminal.terminal = model
-	app.terminal.watch = newShellWatch(3, func() int { return -1 }, nil)
+	term.terminal = model
+	term.watch = newShellWatch(3, func() int { return -1 }, nil)
 	// A stopped watch makes the wait for its next report return at once.
-	app.terminal.watch.stop()
+	term.watch.stop()
 	t.Cleanup(func() { _ = model.Close() })
-	toasts := func(msg shellJobMsg) []showToastMsg {
-		_, cmd := app.Update(msg)
-		return collectMsgs[showToastMsg](cmd)
+	report := func(msg shellJobMsg) Event {
+		t.Helper()
+		cmd, ev, ok := term.Lifecycle(msg)
+		if !ok {
+			t.Fatalf("Lifecycle did not take %+v", msg)
+		}
+		if cmd == nil {
+			t.Fatal("no wait for the next report")
+		}
+		return ev
 	}
 
-	if got := toasts(shellJobMsg{gen: 3, view: shellJobView{running: true, command: "kubectl get pods -w"}}); len(got) != 0 {
-		t.Fatalf("toasts %+v while the command runs", got)
+	if ev := report(shellJobMsg{gen: 3, view: shellJobView{running: true, command: "kubectl get pods -w"}}); ev.Done != nil || ev.Exit != nil {
+		t.Fatalf("event %+v while the command runs", ev)
 	}
-	line := ansi.Strip(app.renderCommandLine())
-	if !strings.HasPrefix(line, " running: kubectl get pods -w · C-o view · C-c stop") {
-		t.Fatalf("command line %q", line)
-	}
-	if app.commandLineCopyHit(app.width - 2) {
-		t.Fatal("the copy button answers while the line shows the running command")
+	if command, ok := term.Running(); !ok || command != "kubectl get pods -w" {
+		t.Fatalf("Running() = %q, %v; want kubectl get pods -w", command, ok)
 	}
 
-	if got := toasts(shellJobMsg{gen: 2, view: shellJobView{done: shellDone{seq: 1, lastLine: "stale"}}}); len(got) != 0 {
-		t.Fatalf("a report of an earlier shell showed %+v", got)
+	if cmd, ev, ok := term.Lifecycle(shellJobMsg{gen: 2, view: shellJobView{done: shellDone{seq: 1, lastLine: "stale"}}}); !ok || cmd != nil || ev.Done != nil {
+		t.Fatalf("a report of an earlier shell: ok %v, cmd %v, event %+v", ok, cmd != nil, ev)
 	}
-	app.showTerminal = true
-	if got := toasts(shellJobMsg{gen: 3, view: shellJobView{done: shellDone{seq: 1, haveStatus: true, status: 1, lastLine: "seen"}}}); len(got) != 0 {
-		t.Fatalf("the full-screen terminal showed %+v", got)
+	ev := report(shellJobMsg{gen: 3, view: shellJobView{done: shellDone{seq: 1, command: "false", haveStatus: true, status: 1, lastLine: "error: boom"}}})
+	want := Done{Command: "false", Status: 1, HaveStatus: true, LastLine: "error: boom"}
+	if ev.Done == nil || *ev.Done != want {
+		t.Fatalf("event %+v, want the end %+v", ev, want)
 	}
-	app.showTerminal = false
-	got := toasts(shellJobMsg{gen: 3, view: shellJobView{done: shellDone{seq: 2, haveStatus: true, status: 1, lastLine: "error: boom"}}})
-	if len(got) != 1 || got[0].Info || got[0].Text != "exit 1 · error: boom · C-o shows all" {
-		t.Fatalf("toasts %+v, want the red exit notice", got)
+	if _, ok := term.Running(); ok {
+		t.Fatal("a command still runs after it ended")
 	}
-	if line := ansi.Strip(app.renderCommandLine()); strings.Contains(line, "running") {
-		t.Fatalf("command line %q after the command ended", line)
+	if ev := report(shellJobMsg{gen: 3, view: shellJobView{done: shellDone{seq: 1, haveStatus: true, status: 1}}}); ev.Done != nil {
+		t.Fatalf("the same end showed again: %+v", ev.Done)
 	}
-	if got := toasts(shellJobMsg{gen: 3, view: shellJobView{done: shellDone{seq: 2, haveStatus: true, status: 1, lastLine: "error: boom"}}}); len(got) != 0 {
-		t.Fatalf("the same end showed again: %+v", got)
+	// Update takes the report as Lifecycle does.
+	if cmd := term.Update(shellJobMsg{gen: 3, view: shellJobView{running: true, command: "sleep 9"}}); cmd == nil {
+		t.Fatal("Update did not wait for the next report")
+	}
+	if command, _ := term.Running(); command != "sleep 9" {
+		t.Fatalf("Running() = %q after Update, want sleep 9", command)
 	}
 }
 
@@ -363,115 +344,8 @@ type discardCloser struct{}
 func (discardCloser) Write(p []byte) (int, error) { return len(p), nil }
 func (discardCloser) Close() error                { return nil }
 
-// typeLine types s at the panels and presses Enter.
-func (l *appLoop) typeLine(s string) {
-	l.t.Helper()
-	for _, r := range s {
-		l.handle(tea.KeyPressMsg{Code: r, Text: string(r)})
-	}
-	l.handle(tea.KeyPressMsg{Code: tea.KeyEnter})
-}
-
-func (l *appLoop) commandLine() string { return ansi.Strip(l.app.renderCommandLine()) }
-
-func (l *appLoop) lastToast() (showToastMsg, bool) {
-	if len(l.toasts) == 0 {
-		return showToastMsg{}, false
-	}
-	return l.toasts[len(l.toasts)-1], true
-}
-
-// toastTexts lists the toasts shown so far, for a failure message.
-func (l *appLoop) toastTexts() []string {
-	texts := make([]string, 0, len(l.toasts))
-	for _, m := range l.toasts {
-		texts = append(texts, m.Text)
-	}
-	return texts
-}
-
-func (l *appLoop) toastSaid(text string) func() bool {
-	return func() bool {
-		m, ok := l.lastToast()
-		return ok && m.Text == text
-	}
-}
-
-// A command typed on the shell line shows as running, with its keys, and
-// its end shows its last line (#383). On main the line stayed blank.
-func TestShellLineReportsCommands(t *testing.T) {
-	t.Setenv("SHELL", "/bin/sh")
-	t.Setenv("PS1", "$ ")
-	t.Setenv("ENV", "")
-	app := execTestApp(t)
-	l := newAppLoop(t, app)
-	l.run(app.terminal.Init())
-	l.until(10*time.Second, "the prompt", func() bool { return strings.Contains(l.screen(), "$") })
-
-	l.typeLine("sleep 2")
-	l.until(10*time.Second, "the running line", func() bool {
-		return strings.HasPrefix(l.commandLine(), " running: sleep 2 · C-o view · C-c stop")
-	})
-	l.until(10*time.Second, "the end of sleep", l.toastSaid("done · C-o shows all"))
-	if strings.Contains(l.commandLine(), "running") {
-		t.Fatalf("command line %q after sleep ended", l.commandLine())
-	}
-
-	l.typeLine(`sh -c 'echo first; echo "error: boom"; sleep 1; exit 3'`)
-	l.until(10*time.Second, "the last line", l.toastSaid("done · error: boom · C-o shows all"))
-
-	// C-c at the panels stops the command.
-	l.typeLine("sleep 30")
-	l.until(10*time.Second, "sleep 30 running", func() bool { return strings.Contains(l.commandLine(), "running: sleep 30") })
-	l.handle(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
-	l.until(10*time.Second, "C-c ended sleep 30", func() bool {
-		return !strings.Contains(l.commandLine(), "running") && len(l.toasts) == 3
-	})
-}
-
-// With OSC 133 marks, as fish 4 sends them, the end shows the exit status
-// (#383). The fake shell answers every line like fish answering
-// kubectl get nosuchthing, and a line "watch" like a long command.
-func TestShellLineShowsExitStatusFromMarks(t *testing.T) {
-	shell, _ := shellScript(t, `printf '\033]133;A\007$ '
-while read -r line; do
-	if [ "$line" = watch ]; then
-		printf '\033]133;C;cmdline_url=kubectl%%20get%%20pods%%20-w\007'
-		sleep 1
-		echo 'web-0   1/1   Running'
-		printf '\033]133;D;0\007'
-	else
-		printf '\033]133;C;cmdline_url=kubectl%%20get%%20nosuchthing\007'
-		echo 'error: the server doesn'"'"'t have a resource type "nosuchthing"'
-		printf '\033]133;D;1\007'
-	fi
-	printf '\033]133;A\007$ '
-done
-`)
-	t.Setenv("SHELL", shell)
-	app := execTestApp(t)
-	l := newAppLoop(t, app)
-	l.run(app.terminal.Init())
-	l.until(10*time.Second, "the prompt", func() bool { return strings.Contains(l.screen(), "$") })
-
-	l.typeLine("kubectl get nosuchthing")
-	l.until(10*time.Second, "the exit status", l.toastSaid(`exit 1 · error: the server doesn't have a resource type "nosuchthing" · C-o shows all`))
-	if m, _ := l.lastToast(); m.Info {
-		t.Fatal("exit 1 showed as information, not in red")
-	}
-
-	l.typeLine("watch")
-	l.until(10*time.Second, "the running line", func() bool {
-		return strings.HasPrefix(l.commandLine(), " running: kubectl get pods -w · C-o view · C-c stop")
-	})
-	l.until(10*time.Second, "exit 0", l.toastSaid("exit 0 · web-0   1/1   Running · C-o shows all"))
-	if m, _ := l.lastToast(); !m.Info {
-		t.Fatal("exit 0 showed in red")
-	}
-}
-
-// The shell's pty follows the emulator's size: kc owns the pty now, and
-// the emulator resizes only its screen.
+// The shell's pty follows the emulator's size: the terminal owns the pty,
+// and the emulator resizes only its screen.
 func TestShellPTYFollowsResize(t *testing.T) {
 	shell, _ := shellScript(t, `echo ready
 read x
@@ -479,14 +353,12 @@ stty size
 read y
 `)
 	t.Setenv("SHELL", shell)
-	app := execTestApp(t)
-	l := newAppLoop(t, app)
-	l.run(app.terminal.Init())
+	l := newTermLoop(t, Config{})
+	l.run(l.term.Init())
 	l.until(10*time.Second, "the shell", func() bool { return strings.Contains(l.screen(), "ready") })
-	_, cmd := app.terminal.Update(tea.WindowSizeMsg{Width: 91, Height: 17})
-	l.run(cmd)
+	l.run(l.term.Update(tea.WindowSizeMsg{Width: 91, Height: 17}))
 	l.during(200 * time.Millisecond)
-	if err := app.terminal.terminal.GetEmulator().SendKey("\r"); err != nil {
+	if err := l.term.terminal.GetEmulator().SendKey("\r"); err != nil {
 		t.Fatal(err)
 	}
 	l.until(10*time.Second, "stty size 17 91", func() bool { return strings.Contains(l.screen(), "17 91") })

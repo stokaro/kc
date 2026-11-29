@@ -1,10 +1,9 @@
-package ui
+package shell
 
 import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -14,15 +13,18 @@ import (
 	bubbleterm "github.com/taigrr/bubbleterm"
 	"github.com/taigrr/bubbleterm/emulator"
 
-	shellhook "github.com/stokaro/kc/tui/shell/hook"
+	"github.com/stokaro/kc/tui/shell/hook"
 )
 
-// The embedded shell does not end kc (#375, docs/adr/0375-keep-kc-when-its-
-// shell-exits.md). When it exits, with exit or C-d on an empty line, kc
-// starts a new one and says so. A shell that exits at once (a SHELL that
-// does not run, an rc file that exits) starts again after a delay that
-// doubles, and after shellMaxQuickExits such exits in a row kc stops
-// starting shells until C-o.
+// The embedded shell does not end the program. When it exits, with exit
+// or C-d on an empty line, the terminal starts a new one and reports it
+// (Exit). A shell that exits at once (a SHELL that does not run, an rc
+// file that exits) starts again after a delay that doubles, and after
+// shellMaxQuickExits such exits in a row the terminal stops starting
+// shells until StartNow. The stop also bounds a leak: bubbleterm v0.3.5
+// leaves the goroutine that drains terminal responses blocked on its
+// emulator after Close, so each new shell keeps the old emulator in
+// memory, and a SHELL that cannot start would grow the program for hours.
 
 const (
 	// shellQuickExit: a shell that ran less than this exited at once.
@@ -31,9 +33,54 @@ const (
 	// doubles with each further one. The first restarts at once.
 	shellBackoff = time.Second
 	// shellMaxQuickExits is how many shells in a row may exit at once
-	// before kc stops starting them.
+	// before the terminal stops starting them.
 	shellMaxQuickExits = 5
 )
+
+// Exit is how a shell ended and what the terminal does next.
+type Exit struct {
+	// Command is the shell, as the terminal started it.
+	Command string
+	// Err says why the shell or its terminal did not start.
+	Err error
+	// Status is how a failed shell ended, as "exit status 127"; "" when
+	// it exited with status 0.
+	Status string
+	// Quick is true for a shell that did not start or ran less than two
+	// seconds.
+	Quick bool
+	// QuickExits counts the shells in a row that exited at once, this one
+	// included.
+	QuickExits int
+	// Delay is how long the terminal waits before it starts the next
+	// shell; 0 when it started one at once.
+	Delay time.Duration
+	// Stopped is true when the terminal stopped starting shells after
+	// too many quick exits in a row. StartNow starts one again.
+	Stopped bool
+}
+
+// Done is a command of the shell that ended.
+type Done struct {
+	// Command is the command line, "" when the terminal does not know it.
+	Command string
+	// Status is the exit status when HaveStatus is true: the shell
+	// reported it with an OSC 133 D mark (package hook).
+	Status     int
+	HaveStatus bool
+	// LastLine is the last line the command printed that is not blank,
+	// without escape sequences.
+	LastLine string
+}
+
+// Event is what Lifecycle reports for the program to tell the user.
+type Event struct {
+	// Exit is set when a shell ended.
+	Exit *Exit
+	// Done is set when a command of the shell ended that was not
+	// reported before.
+	Done *Done
+}
 
 // shellExitedMsg reports that the shell started as number gen ended, or
 // did not start.
@@ -55,15 +102,16 @@ type shellRestartMsg struct{ gen int }
 type shellLife struct {
 	// gen counts shell starts; a message about an earlier shell is stale.
 	gen     int
-	name    string // the command of the last shell, for the notices
+	name    string // the command of the last shell, for the reports
 	started time.Time
 	running bool // the shell gen runs: its exit is still to come
 	waiting bool // a delay runs; shellRestartMsg{gen} starts the next shell
-	stopped bool // too many quick exits: no shell until C-o
+	stopped bool // too many quick exits: no shell until StartNow
 	// quickExits counts the shells in a row that exited at once.
 	quickExits int
-	// status says why no shell runs, in place of the shell line.
-	status string
+	// exit is how the last shell ended while no shell runs (waiting or
+	// stopped), for the text in place of the shell line; nil otherwise.
+	exit *Exit
 
 	now       func() time.Time
 	quickExit time.Duration
@@ -78,16 +126,16 @@ func (s *shellLife) clock() time.Time {
 }
 
 // statusText is what the shell line shows while no shell runs.
-func (s *shellLife) statusText() string {
-	if s.status != "" {
-		return s.status
+func (t *Terminal) statusText() string {
+	if t.cfg.Status == nil {
+		return ""
 	}
-	return "Starting the shell..."
+	return t.cfg.Status(t.shell.exit)
 }
 
-// shellRestartDelay is how long kc waits before it starts the next shell
-// after quickExits shells in a row exited at once, and false when it stops
-// starting them: 0, 0, base, 2*base, 4*base, stop.
+// shellRestartDelay is how long the terminal waits before it starts the
+// next shell after quickExits shells in a row exited at once, and false
+// when it stops starting them: 0, 0, base, 2*base, 4*base, stop.
 func shellRestartDelay(quickExits int, base time.Duration) (time.Duration, bool) {
 	switch {
 	case quickExits >= shellMaxQuickExits:
@@ -101,8 +149,8 @@ func shellRestartDelay(quickExits int, base time.Duration) (time.Duration, bool)
 
 // startShell starts a new shell on a new pty in a new emulator. macOS
 // revokes a pty when its session leader exits, so a shell never reuses
-// the pty or the emulator of the one before it. kc opens the pty itself
-// (#383): the emulator reads it through the shell's watch, which follows
+// the pty or the emulator of the one before it. The terminal opens the pty
+// itself: the emulator reads it through the shell's watch, which follows
 // the commands the shell runs.
 func (t *Terminal) startShell() tea.Cmd {
 	s := &t.shell
@@ -112,7 +160,7 @@ func (t *Terminal) startShell() tea.Cmd {
 	s.name = name
 	s.started = s.clock()
 	s.running, s.waiting, s.stopped = true, false, false
-	s.status = ""
+	s.exit = nil
 	t.line.reset()
 	t.hasTyped = false
 	t.cursor, t.haveCursor = nil, false
@@ -128,8 +176,8 @@ func (t *Terminal) startShell() tea.Cmd {
 	}
 	_ = pty.Setsize(ptmx, ptySize(t.width, t.height))
 	watch := newShellWatch(gen, ptyForeground(ptmx), processCommandLine)
-	// The emulator writes keys to ptmx and closes it when kc closes the
-	// emulator; that ends the read loop and hangs up the shell.
+	// The emulator writes keys to ptmx and closes it when the terminal
+	// closes the emulator; that ends the read loop and hangs up the shell.
 	model, err := bubbleterm.NewWithPipes(t.width, t.height, shellReader{r: ptmx, watch: watch}, ptmx)
 	if err != nil {
 		_ = ptmx.Close()
@@ -144,68 +192,54 @@ func (t *Terminal) startShell() tea.Cmd {
 		model.Blur()
 	}
 	t.terminal, t.pty, t.watch = model, ptmx, watch
-	hook := shellHook{on: t.integration, log: t.log}
-	return tea.Batch(model.Init(), runShell(gen, model.GetEmulator(), cmd, tty, watch, hook), watch.wait())
+	start := shellHook{root: t.hookRoot, log: t.log}
+	return tea.Batch(model.Init(), runShell(gen, model.GetEmulator(), cmd, tty, watch, start), watch.wait())
 }
 
-// shellHook adds kc's status hook to the start of a shell when on
-// (terminal.shellIntegration, docs/adr/0383-shell-integration-hook.md).
-// runShell applies it off the update loop, as it may write the hook's
-// startup file.
+// shellHook adds the status hook (package hook) to the start of a shell
+// when root is set. runShell applies it off the update loop, as it may
+// write the hook's startup file.
 type shellHook struct {
-	on  bool
-	log logr.Logger
+	root string
+	log  logr.Logger
 }
 
 // apply changes cmd so that the shell sends OSC 133 marks with the exit
-// status of its commands. A shell kc does not know, and a hook kc cannot
-// write, leave the start as it was.
+// status of its commands. A shell the hook does not know, and a hook the
+// terminal cannot write, leave the start as it was.
 func (h shellHook) apply(cmd *exec.Cmd) {
-	if !h.on {
+	if h.root == "" {
 		return
 	}
-	root, err := shellHookRoot()
-	shell := shellhook.Unknown
-	if err == nil {
-		shell, err = shellhook.Prepare(cmd, root)
-	}
+	shell, err := hook.Prepare(cmd, h.root)
 	switch {
 	case err != nil:
 		h.log.Error(err, "shell integration failed; starting the shell without it", "shell", string(shell))
-	case shell == shellhook.Unknown:
+	case shell == hook.Unknown:
 		h.log.Info("shell integration: unknown shell, starting it unchanged", "command", cmd.Path)
 	default:
 		h.log.Info("shell integration", "shell", string(shell), "args", cmd.Args[1:])
 	}
 }
 
-// shellHookRoot is where kc keeps the hook's startup files: ~/.kc/shell.
-func shellHookRoot() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(home, ".kc", "shell"), nil
-}
-
-// ptySize is the window size kc gives the shell's pty, with the cell size
-// bubbleterm assumes.
+// ptySize is the window size the terminal gives the shell's pty, with the
+// cell size bubbleterm assumes.
 func ptySize(cols, rows int) *pty.Winsize {
 	cols, rows = min(max(cols, 1), 0xffff/8), min(max(rows, 1), 0xffff/16)
 	// #nosec G115 -- clamped to fit in 16 bits.
 	return &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows), X: uint16(cols * 8), Y: uint16(rows * 16)}
 }
 
-// runShell starts cmd on the pty whose terminal side is tty, with kc's
-// status hook when hook is on, and reports the shell's end. The shell
-// leads a new session with tty as its controlling terminal. kc keeps no
-// copy of tty, so the emulator's read loop sees the end of the pty when
-// the shell and its children are gone.
-// The goroutine of the command ends with the shell, or when kc closes the
-// emulator.
-func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, tty *os.File, watch *shellWatch, hook shellHook) tea.Cmd {
+// runShell starts cmd on the pty whose terminal side is tty, with the
+// status hook when start has a root, and reports the shell's end. The
+// shell leads a new session with tty as its controlling terminal. The
+// terminal keeps no copy of tty, so the emulator's read loop sees the end
+// of the pty when the shell and its children are gone.
+// The goroutine of the command ends with the shell, or when the terminal
+// closes the emulator.
+func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, tty *os.File, watch *shellWatch, start shellHook) tea.Cmd {
 	return func() tea.Msg {
-		hook.apply(cmd)
+		start.apply(cmd)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = tty, tty, tty
 		if cmd.SysProcAttr == nil {
 			cmd.SysProcAttr = &syscall.SysProcAttr{}
@@ -231,7 +265,8 @@ func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, tty *os.File, watc
 		watch.stop()
 		select {
 		case <-emu.Done():
-			// kc closed the terminal, quitting: nothing to replace.
+			// The program closed the terminal, quitting: nothing to
+			// replace.
 			return nil
 		default:
 		}
@@ -243,21 +278,14 @@ func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, tty *os.File, watc
 	}
 }
 
-// shellEnd is what kc does about a shell that ended.
-type shellEnd struct {
-	notice string
-	// failed makes the notice red: the shell exited at once.
-	failed bool
-	// cmd starts the next shell now, or after the delay.
-	cmd tea.Cmd
-}
-
 // shellEnded replaces the shell msg reports: at once, after a delay, or
-// not until C-o. ok is false for a message about an earlier shell.
-func (t *Terminal) shellEnded(msg shellExitedMsg) (end shellEnd, ok bool) {
+// not until StartNow. It returns the command that starts the next shell,
+// now or after the delay, and how the shell ended. ok is false for a
+// message about an earlier shell.
+func (t *Terminal) shellEnded(msg shellExitedMsg) (next tea.Cmd, exit Exit, ok bool) {
 	s := &t.shell
 	if msg.gen != s.gen || !s.running {
-		return shellEnd{}, false
+		return nil, Exit{}, false
 	}
 	s.running = false
 	ran := s.clock().Sub(s.started)
@@ -276,41 +304,27 @@ func (t *Terminal) shellEnded(msg shellExitedMsg) (end shellEnd, ok bool) {
 		t.watch.stop()
 	}
 	t.pty, t.watch, t.job = nil, nil, shellJobView{}
-	what := shellEndText(s.name, msg, quick)
 	if t.log.GetSink() != nil {
 		t.log.Info("terminal shell ended", "command", s.name, "start", s.gen, "ran", ran.Round(time.Millisecond).String(),
 			"status", msg.status, "error", fmt.Sprint(msg.err), "quickExits", s.quickExits)
 	}
+	exit = Exit{Command: s.name, Err: msg.err, Status: msg.status, Quick: quick, QuickExits: s.quickExits}
 	delay, again := shellRestartDelay(s.quickExits, s.backoff)
 	switch {
 	case !again:
 		s.stopped = true
-		s.status = fmt.Sprintf("%s, %d times in a row; kc stopped starting it. C-o starts it again.", what, s.quickExits)
-		return shellEnd{notice: s.status, failed: true}, true
+		exit.Stopped = true
+		s.exit = &exit
+		return nil, exit, true
 	case delay > 0:
 		s.waiting = true
-		s.status = fmt.Sprintf("%s; kc starts a new one in %s.", what, delay)
+		exit.Delay = delay
+		s.exit = &exit
 		gen := s.gen
 		tick := tea.Tick(delay, func(time.Time) tea.Msg { return shellRestartMsg{gen: gen} })
-		return shellEnd{notice: s.status, failed: true, cmd: tick}, true
+		return tick, exit, true
 	default:
-		return shellEnd{notice: what + "; kc started a new one.", failed: quick, cmd: t.startShell()}, true
-	}
-}
-
-// shellEndText says how the shell ended, without the end of the sentence.
-func shellEndText(name string, msg shellExitedMsg, quick bool) string {
-	switch {
-	case msg.err != nil:
-		return fmt.Sprintf("The shell did not start (%v)", msg.err)
-	case quick && msg.status != "":
-		return fmt.Sprintf("The shell %s exited at once (%s)", name, msg.status)
-	case quick:
-		return fmt.Sprintf("The shell %s exited at once", name)
-	case msg.status != "":
-		return fmt.Sprintf("The shell exited (%s)", msg.status)
-	default:
-		return "The shell exited"
+		return t.startShell(), exit, true
 	}
 }
 
@@ -322,15 +336,15 @@ func (t *Terminal) shellRestart(msg shellRestartMsg) tea.Cmd {
 	return t.startShell()
 }
 
-// ShellDown reports whether no shell runs: kc waits before it starts the
-// next one, or stopped starting them.
-func (t *Terminal) ShellDown() bool { return t.shell.waiting || t.shell.stopped }
+// Down reports whether no shell runs: the terminal waits before it starts
+// the next one, or stopped starting them.
+func (t *Terminal) Down() bool { return t.shell.waiting || t.shell.stopped }
 
-// StartShellNow starts a shell while none runs (C-o). After kc stopped
-// starting shells, the new one gets one try: if it exits at once too, kc
-// stops again.
-func (t *Terminal) StartShellNow() tea.Cmd {
-	if !t.ShellDown() {
+// StartNow starts a shell while none runs, as C-o does in kc. After the
+// terminal stopped starting shells, the new one gets one try: if it exits
+// at once too, the terminal stops again.
+func (t *Terminal) StartNow() tea.Cmd {
+	if !t.Down() {
 		return nil
 	}
 	if t.shell.stopped {
@@ -339,55 +353,31 @@ func (t *Terminal) StartShellNow() tea.Cmd {
 	return t.startShell()
 }
 
-// updateShell handles the messages of the shell's lifecycle. They pass
-// every dialog: a shell that ended is replaced whatever is open.
-func (a *App) updateShell(msg tea.Msg) (tea.Cmd, bool) {
-	if a.terminal == nil {
-		return nil, false
-	}
+// Lifecycle handles the terminal's own messages: a shell that ended, the
+// end of a restart delay and a report on the commands the shell runs. ok
+// is false for any other message. A program passes these messages to
+// Lifecycle whatever covers the screen, so that a shell that ended is
+// replaced; ev says what it may tell the user. A message about an earlier
+// shell changes nothing.
+func (t *Terminal) Lifecycle(msg tea.Msg) (cmd tea.Cmd, ev Event, ok bool) {
 	switch msg := msg.(type) {
 	case shellExitedMsg:
-		end, ok := a.terminal.shellEnded(msg)
+		next, exit, ok := t.shellEnded(msg)
 		if !ok {
-			return nil, true
+			return nil, Event{}, true
 		}
-		cmds := []tea.Cmd{end.cmd}
-		if a.showTerminal {
-			// exit in the full-screen shell returns to the panels, where
-			// the notice shows on the key bar line.
-			cmds = append(cmds, a.toggleTerminal())
-		}
-		if end.failed {
-			cmds = append(cmds, a.ShowToast(end.notice, 8*time.Second))
-		} else {
-			cmds = append(cmds, a.ShowInfo(end.notice, 5*time.Second))
-		}
-		a.invalidateView("shell ended")
-		a.invalidateTerminalArea("shell ended")
-		return tea.Batch(cmds...), true
+		return next, Event{Exit: &exit}, true
 	case shellRestartMsg:
-		cmd := a.terminal.shellRestart(msg)
-		a.invalidateView("shell restart")
-		a.invalidateTerminalArea("shell restart")
-		return cmd, true
+		return t.shellRestart(msg), Event{}, true
 	case shellJobMsg:
-		next, done, ok := a.terminal.shellJob(msg)
+		next, done, ok := t.shellJob(msg)
 		if !ok {
-			return nil, true
+			return nil, Event{}, true
 		}
-		cmds := []tea.Cmd{next}
-		// In the full-screen terminal the output is in view; under the
-		// panels a notice says how the command ended.
-		if done.seq > 0 && !a.showTerminal {
-			text, failed := shellDoneText(done, a.width)
-			if failed {
-				cmds = append(cmds, a.ShowToast(text, 8*time.Second))
-			} else {
-				cmds = append(cmds, a.ShowInfo(text, 5*time.Second))
-			}
+		if done.seq > 0 {
+			ev.Done = &Done{Command: done.command, Status: done.status, HaveStatus: done.haveStatus, LastLine: done.lastLine}
 		}
-		a.invalidateView("shell job")
-		return tea.Batch(cmds...), true
+		return next, ev, true
 	}
-	return nil, false
+	return nil, Event{}, false
 }

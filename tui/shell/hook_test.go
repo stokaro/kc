@@ -1,4 +1,4 @@
-package ui
+package shell
 
 import (
 	"errors"
@@ -16,7 +16,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// hookShell is a shell kc adds its status hook to, with fake startup files
+// hookShell is a shell the terminal adds the status hook to, with fake startup files
 // for a temporary HOME. The files set their own prompt hooks, which reset
 // the status as user hooks may, and show in the prompt the status those
 // hooks saw.
@@ -30,7 +30,7 @@ type hookShell struct {
 	// user's hooks show the status they saw.
 	userSaw string
 	// envCheck prints what the user's startup files and environment look
-	// like after the hook; envWant is its line in the notice.
+	// like after the hook; envWant is its last line.
 	envCheck, envWant string
 }
 
@@ -149,10 +149,10 @@ func hookEnv(home string, extra ...string) []string {
 	}, extra...)
 }
 
-// startHookShell starts sh through kc's start path with HOME at a new
-// directory that holds its files, and waits for its prompt. It skips the
-// test when the shell is not installed.
-func startHookShell(t *testing.T, sh hookShell, integration bool) *appLoop {
+// startHookShell starts sh through the terminal's start path with HOME at
+// a new directory that holds its files, and waits for its prompt. It skips
+// the test when the shell is not installed.
+func startHookShell(t *testing.T, sh hookShell, integration bool) *termLoop {
 	t.Helper()
 	home := t.TempDir()
 	path, missing := sh.path(t, home)
@@ -168,52 +168,33 @@ func startHookShell(t *testing.T, sh hookShell, integration bool) *appLoop {
 			t.Fatal(err)
 		}
 	}
-	// kc writes the hook under its own HOME.
+	// The hook goes under HOME, as kc's does.
 	t.Setenv("HOME", home)
 	t.Setenv("SHELL", path)
-	app := execTestApp(t)
 	var extra []string
 	if sh.env != nil {
 		extra = sh.env(home)
 	}
-	app.terminal.SetEnv(hookEnv(home, extra...))
-	app.terminal.SetShellIntegration(integration)
-	// Wide enough that no typed line wraps.
-	app.terminal.width = 200
+	cfg := Config{Env: func() []string { return hookEnv(home, extra...) }}
+	if integration {
+		cfg.HookRoot = filepath.Join(home, ".kc", "shell")
+	}
 	// Cleanups run last first: the loop closes the terminal, then this
 	// ends the shell before home goes.
 	var watch *shellWatch
 	t.Cleanup(func() { killShell(t, watch) })
-	l := newAppLoop(t, app)
-	l.run(app.terminal.Init())
-	watch = app.terminal.watch
-	l.untilShown(10*time.Second, "the prompt", func() bool { return l.showsLine("$") })
+	l := newTermLoop(t, cfg)
+	// Wide enough that no typed line wraps.
+	l.term.width = 200
+	l.run(l.term.Init())
+	watch = l.term.watch
+	l.until(10*time.Second, "the prompt", func() bool { return l.showsLine("$") })
 	return l
-}
-
-// untilShown is until with the terminal's screen in the failure.
-func (l *appLoop) untilShown(timeout time.Duration, what string, cond func() bool) {
-	l.t.Helper()
-	deadline := time.After(timeout)
-	for !cond() {
-		select {
-		case msg := <-l.msgs:
-			l.handle(msg)
-		case <-deadline:
-			var screen []string
-			for line := range strings.SplitSeq(ansi.Strip(l.screen()), "\n") {
-				if line = strings.TrimRight(line, " "); line != "" {
-					screen = append(screen, line)
-				}
-			}
-			l.t.Fatalf("after %s: %s did not happen (toasts %q); screen:\n%s", timeout, what, l.toastTexts(), strings.Join(screen, "\n"))
-		}
-	}
 }
 
 // killShell kills the shell of watch and waits until it is reaped. Closing
 // the terminal does not end it in a test: the emulator's read keeps the
-// pty open until kc exits, and a shell that ends later could still write
+// pty open until the test exits, and a shell that ends later could still write
 // its history into a HOME the test removes.
 func killShell(t *testing.T, watch *shellWatch) {
 	t.Helper()
@@ -246,64 +227,69 @@ func killShell(t *testing.T, watch *shellWatch) {
 }
 
 // showsLine reports whether a line of the terminal ends with s.
-func (l *appLoop) showsLine(s string) bool {
+func (l *termLoop) showsLine(s string) bool {
 	return slices.ContainsFunc(strings.Split(ansi.Strip(l.screen()), "\n"), func(line string) bool {
 		return strings.HasSuffix(strings.TrimRight(line, " "), s)
 	})
 }
 
 // enterLine types s on the shell line, waits until the terminal shows it
-// and presses Enter. Once the echo is drawn, kc has read it, so it does
-// not count as output of the command.
-func (l *appLoop) enterLine(s string) {
+// and presses Enter. Once the echo is drawn, the watch has read it, so it
+// does not count as output of the command.
+func (l *termLoop) enterLine(s string) {
 	l.t.Helper()
 	for _, r := range s {
 		l.handle(tea.KeyPressMsg{Code: r, Text: string(r)})
 	}
-	l.untilShown(10*time.Second, "the echo of "+s, func() bool { return l.showsLine(s) })
+	l.until(10*time.Second, "the echo of "+s, func() bool { return l.showsLine(s) })
 	l.handle(tea.KeyPressMsg{Code: tea.KeyEnter})
 }
 
-// expectNotice waits for the notice text and checks its color.
-func (l *appLoop) expectNotice(text string, red bool) {
+// expectDone waits until the last command that ended is want, apart from
+// the command line.
+func (l *termLoop) expectDone(want Done) {
 	l.t.Helper()
-	l.untilShown(10*time.Second, "the notice "+text, l.toastSaid(text))
-	if m, _ := l.lastToast(); m.Info == red {
-		l.t.Fatalf("notice %q: info %v, want red %v", text, m.Info, red)
-	}
+	l.until(10*time.Second, fmt.Sprintf("the end %+v", want), func() bool {
+		if len(l.dones) == 0 {
+			return false
+		}
+		got := l.dones[len(l.dones)-1]
+		got.Command = ""
+		return got == want
+	})
 }
 
-// With kc's status hook, bash, zsh, sh, dash, ash and fish 3 report the
+// With the status hook, bash, zsh, sh, dash, ash and fish 3 report the
 // exit status of each command, also when the user's own prompt hooks reset
 // it; those hooks still see the status, and the environment the user's
-// startup files see is theirs (#383). fish 4 sends its own marks, and the
-// hook leaves it alone. On main the shell line said nothing after false
-// and true, and "done" after sh -c 'exit 3'.
+// startup files see is theirs (kc's #383). fish 4 sends its own marks, and
+// the hook leaves it alone. Before the hook, kc's shell line said nothing
+// after false and true, and "done" after sh -c 'exit 3'.
 func TestShellHookReportsExitStatus(t *testing.T) {
 	for _, sh := range hookShells() {
 		t.Run(sh.name, func(t *testing.T) {
 			l := startHookShell(t, sh, true)
 
 			l.enterLine("false")
-			l.expectNotice("exit 1 · C-o shows all", true)
+			l.expectDone(Done{Status: 1, HaveStatus: true})
 			l.enterLine("true")
-			l.expectNotice("exit 0 · C-o shows all", false)
+			l.expectDone(Done{Status: 0, HaveStatus: true})
 			l.enterLine(`sh -c 'echo "error: boom"; exit 3'`)
-			l.expectNotice("exit 3 · error: boom · C-o shows all", true)
+			l.expectDone(Done{Status: 3, HaveStatus: true, LastLine: "error: boom"})
 			if sh.userSaw != "" {
-				l.untilShown(10*time.Second, "the user's prompt "+sh.userSaw, func() bool { return l.showsLine(sh.userSaw) })
+				l.until(10*time.Second, "the user's prompt "+sh.userSaw, func() bool { return l.showsLine(sh.userSaw) })
 			}
 			if sh.envCheck != "" {
 				l.enterLine(sh.envCheck)
-				l.expectNotice("exit 0 · "+sh.envWant+" · C-o shows all", false)
+				l.expectDone(Done{Status: 0, HaveStatus: true, LastLine: sh.envWant})
 			}
 		})
 	}
 }
 
-// With terminal.shellIntegration off, the shell starts as before: its
-// command line is the shell alone, kc sets none of the variables the hook
-// uses, and a notice has no status.
+// Without a hook root, the shell starts as before: its command line is
+// the shell alone, the terminal sets none of the variables the hook uses,
+// and the end of a command has no status.
 func TestShellHookOffStartsTheShellUnchanged(t *testing.T) {
 	for _, sh := range hookShells() {
 		switch sh.name {
@@ -315,13 +301,13 @@ func TestShellHookOffStartsTheShellUnchanged(t *testing.T) {
 			l := startHookShell(t, sh, false)
 			shell := os.Getenv("SHELL")
 
-			// Without marks kc keeps only what it reads while a process of
-			// the command holds the terminal, so each one waits after its
-			// output.
+			// Without marks the watch keeps only what it reads while a
+			// process of the command holds the terminal, so each one waits
+			// after its output.
 			l.enterLine("(ps -o args= -p $$; sleep 1)")
-			l.expectNotice("done · "+shell+" · C-o shows all", false)
+			l.expectDone(Done{LastLine: shell})
 			l.enterLine(`(env | grep -c -e '^KC_ORIG_' -e "^ENV=$HOME/.kc" -e "^ZDOTDIR=$HOME/.kc"; sleep 1)`)
-			l.expectNotice("done · 0 · C-o shows all", false)
+			l.expectDone(Done{LastLine: "0"})
 		})
 	}
 }
@@ -344,7 +330,7 @@ func TestShellHookKeepsTheSystemBashrc(t *testing.T) {
 			l := startHookShell(t, sh, integration)
 			out := filepath.Join(os.Getenv("HOME"), "sys-ps1")
 			l.enterLine(`printf '%s\n' "$__sys_ps1" > "$HOME/sys-ps1"`)
-			l.untilShown(10*time.Second, "the PS1 the user's .bashrc found", func() bool {
+			l.until(10*time.Second, "the PS1 the user's .bashrc found", func() bool {
 				// #nosec G703 -- out is in the temporary HOME of this test.
 				data, err := os.ReadFile(out)
 				saw[integration] = string(data)

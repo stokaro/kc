@@ -8,11 +8,11 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"strings"
 	"sync"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/taigrr/bubbleterm"
 
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/pkg/appconfig"
@@ -42,22 +42,20 @@ func (p *ptyInput) take() string {
 	return s
 }
 
-// attachShell gives app's terminal a bubbleterm model on pipes instead of
-// a shell and returns what the shell would read. Terminal.Update writes
-// each key at once (writeNow), so the bytes are there when Update returns.
+// attachShell gives app's terminal an emulator on pipes instead of a shell
+// and returns what the shell would read. Terminal.Update writes each key
+// at once (shell.WriteNow), so the bytes are there when Update returns.
 func attachShell(t *testing.T, app *App) *ptyInput {
 	t.Helper()
 	outR, outW := io.Pipe()
 	in := &ptyInput{}
-	term, err := bubbleterm.NewWithPipes(80, 2, outR, in)
-	if err != nil {
-		t.Fatalf("bubbleterm: %v", err)
+	if _, err := app.terminal.Attach(outR, in); err != nil {
+		t.Fatalf("attach: %v", err)
 	}
 	t.Cleanup(func() {
-		_ = term.Close()
+		_ = app.terminal.Close()
 		_ = outW.Close()
 	})
-	app.terminal.terminal = term
 	return in
 }
 
@@ -194,7 +192,7 @@ func TestFullScreenTerminalKeepsCtrlO(t *testing.T) {
 	if app.showTerminal {
 		t.Fatal("the second C-o did not return to the panels")
 	}
-	if !app.terminal.showPanels {
+	if strings.Contains(app.terminal.View().Content, "\n") {
 		t.Fatal("the terminal still draws itself full screen")
 	}
 	if got := shell.take(); got != "" {
@@ -253,7 +251,7 @@ func TestTypedShellLineSendsEditingKeysToTheShell(t *testing.T) {
 			t.Parallel()
 			app, shell := shellKeysApp(t)
 			pressKeys(app, textKey('l'), textKey('s'))
-			if line, _ := app.terminal.ShellLine(); line != "ls" || !app.terminal.HasInput() {
+			if line, _ := app.terminal.Line(); line != "ls" || !app.terminal.HasInput() {
 				t.Fatalf("shell line = %q, want ls", line)
 			}
 			shell.take()
@@ -442,7 +440,7 @@ func TestFullScreenTerminalEditsTheTypedShellLine(t *testing.T) {
 			if app.showTerminal {
 				t.Fatal("C-o did not return to the panels")
 			}
-			if line, known := app.terminal.ShellLine(); line != tc.line || known != tc.known {
+			if line, known := app.terminal.Line(); line != tc.line || known != tc.known {
 				t.Errorf("shell line = %q, %v; want %q, %v", line, known, tc.line, tc.known)
 			}
 			shell.take()

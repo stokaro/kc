@@ -336,8 +336,10 @@ type App struct {
 	// hold; see describeRendererFor.
 	describeRenderers map[string]*describe.Renderer
 	// termWritten is the target the shell's kubeconfig was last written
-	// for; see ensureTermContext.
+	// for, and termEnv the environment of the next shell; see
+	// ensureTermContext.
 	termWritten            string
+	termEnv                []string
 	readErrCh              chan error // read failures from models, shown as red toasts
 	panelNamespace         [2]string
 	namespaceCommandTarget [2]string
@@ -362,7 +364,7 @@ type App struct {
 	relatedCancel context.CancelFunc
 
 	// interrupts is held while kubectl owns the terminal, so the SIGINT
-	// of its C-c does not quit kc; see interrupt_gate.go.
+	// of its C-c does not quit kc; see shell.go.
 	interrupts interruptGate
 }
 
@@ -385,7 +387,6 @@ func NewApp() *App {
 	cfg := appconfig.Default()
 	app := &App{
 		cfg:                    cfg,
-		terminal:               NewTerminal(),
 		execProcess:            tea.ExecProcess,
 		functionBar:            newFunctionBar(),
 		modalManager:           NewModalManager(cfg),
@@ -404,7 +405,7 @@ func NewApp() *App {
 	app.usage = models.NewUsageMetrics()
 	app.leftPanel = NewPanel("", app.cfg)
 	app.rightPanel = NewPanel("", app.cfg)
-	app.terminal.SetLogger(ctrllog.FromContext(app.ctx).WithName("terminal"))
+	app.terminal = newTerminal(app)
 	app.toastLogger = tuitoast.NewLimiter(2 * time.Second)
 	app.leftPanel.SetCommandFocusHandler(func(f bool) tea.Cmd { return app.onCommandFocusChanged(0, f) })
 	app.rightPanel.SetCommandFocusHandler(func(f bool) tea.Cmd { return app.onCommandFocusChanged(1, f) })
@@ -476,7 +477,7 @@ func (a *App) panelCmds() tea.Cmd {
 	// focused here, on the update loop: the shell's emulator changes when
 	// the shell restarts, so no command goroutine may touch it.
 	a.terminal.Focus()
-	a.terminal.SetShellIntegration(a.cfg.Terminal.ShellIntegration)
+	a.terminal.SetHookRoot(a.terminalHookRoot())
 	return tea.Batch(
 		a.loadCommandHotkeys(),
 		a.loadHealthConfig(),

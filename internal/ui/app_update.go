@@ -46,8 +46,7 @@ func (a *App) updateTerminal(msg tea.Msg, reason string) tea.Cmd {
 	if a.terminal == nil {
 		return nil
 	}
-	model, cmd := a.terminal.Update(msg)
-	a.terminal = updatedModel(a.terminal, model)
+	cmd := a.terminal.Update(msg)
 	a.invalidateView(reason)
 	a.invalidateTerminalArea(reason)
 	return cmd
@@ -63,7 +62,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			return a, cmd
 		}
 	}
-	// The shell's lifecycle passes every dialog (shell_restart.go).
+	// The shell's lifecycle passes every dialog (shell.go).
 	if cmd, handled := a.updateShell(msg); handled {
 		return a, cmd
 	}

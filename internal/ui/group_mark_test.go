@@ -190,6 +190,7 @@ func TestGroupMarkKeysGoToTypedShellLine(t *testing.T) {
 	}
 	shell := attachShell(t, app)
 	typeOnShellLine(app, "kubectl get pods")
+	shell.take()
 	for _, r := range "+-*" {
 		app.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 		if got := shell.take(); got != string(r) {

@@ -5,8 +5,8 @@
 // kc's panels, function key bar, menu bar, dialogs, viewer and embedded
 // shell move into this module one package at a time. It holds the table,
 // the dialog widgets and the dialog stack, the menu bar, the function key
-// bar, the viewer and the parts they build on so far; the panels, the
-// screen and the shell follow. The module imports nothing from kc,
+// bar, the viewer, the embedded shell and the parts they build on so far;
+// the panels and the screen follow. The module imports nothing from kc,
 // Kubernetes or controller-runtime, and a test in this package fails when
 // it does.
 //
@@ -34,6 +34,9 @@
 //   - panel/reload: loading and refreshing panel content in the background.
 //   - nav: the stack of folders a panel has entered, a walk along row IDs,
 //     and a history of places.
+//   - shell: the embedded subshell behind C-o, with the shell line, the
+//     status of its commands and its restarts, and handing the terminal
+//     to another program.
 //   - shell/hook: the startup scripts that make a shell report the exit
 //     status of each command.
 //   - cmd/bubbleheadless: a headless terminal driver for tests and

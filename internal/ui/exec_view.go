@@ -10,6 +10,7 @@ import (
 	bubbleterm "github.com/taigrr/bubbleterm"
 
 	"github.com/stokaro/kc/internal/podexec"
+	"github.com/stokaro/kc/tui/shell"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
@@ -119,11 +120,11 @@ func (v *execView) resize(width, height int) tea.Cmd {
 func (v *execView) update(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case tea.PasteMsg:
-		return writeNow(v.term.SendInput(pasteInput(msg.Content)))
+		return shell.WriteNow(v.term.SendInput(shell.PasteInput(msg.Content)))
 	case tea.KeyMsg:
 		model, cmd := v.term.Update(msg)
 		v.term = updatedModel(v.term, model)
-		return writeNow(cmd)
+		return shell.WriteNow(cmd)
 	case tea.MouseMsg:
 		return nil
 	}

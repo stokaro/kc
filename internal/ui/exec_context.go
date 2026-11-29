@@ -197,9 +197,7 @@ func (a *App) termTarget() (*panelConn, string) {
 // it started with.
 func (a *App) ensureTermContext() {
 	if a.terminal == nil || a.cfg == nil || !a.cfg.Terminal.Follow {
-		if a.terminal != nil {
-			a.terminal.SetEnv(nil)
-		}
+		a.termEnv = nil
 		a.termWritten = ""
 		return
 	}
@@ -209,14 +207,14 @@ func (a *App) ensureTermContext() {
 		return
 	}
 	written := ec.Load + "\x00" + ec.Context + "\x00" + ec.Namespace
-	if written == a.termWritten && a.terminal.env != nil {
+	if written == a.termWritten && a.termEnv != nil {
 		return
 	}
 	files, err := a.kubeconfigFiles()
 	if err == nil {
 		var kubeconfigPath string
 		if kubeconfigPath, err = files.Write(shellSlot, ec); err == nil {
-			a.terminal.SetEnv(execctx.ProcessEnv(kubeconfigPath))
+			a.termEnv = execctx.ProcessEnv(kubeconfigPath)
 			a.termWritten = written
 			ctrllog.FromContext(a.ctx).WithName("termctx").Info("updated terminal kubeconfig",
 				"path", files.Path(shellSlot), "context", ec.Context, "namespace", ec.Namespace)

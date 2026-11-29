@@ -34,8 +34,8 @@ libraries:
 | `charm.land/bubbles/v2` | v2.2.2 |
 | `charm.land/glamour/v2` | v2.0.1 |
 
-The repository's CI tests tui on Linux and macOS. `shell/hook` and
-`cmd/bubbleheadless` need a Unix system; the other packages also compile
+The repository's CI tests tui on Linux and macOS. `shell`, `shell/hook`
+and `cmd/bubbleheadless` need a Unix system; the other packages also compile
 for Windows, but nothing tests them there.
 
 ## Packages
@@ -58,6 +58,7 @@ for Windows, but nothing tests them there.
 | [`panel`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel) | The row source a panel browses: folders of rows, rows that open folders, the ".." row, and what a folder or row can do besides. |
 | [`panel/reload`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel/reload) | Loading and refreshing panel content in the background, one load at a time. |
 | [`nav`](https://pkg.go.dev/github.com/stokaro/kc/tui/nav) | The stack of folders a panel has entered, a walk back to a place along row IDs, and a history of places generic over the program's location type. |
+| [`shell`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell) | The embedded subshell behind C-o: the user's shell on a pty, full screen or as the shell line under the panels, the commands it runs and how they ended, restarts after an exit, and handing the terminal to another program. |
 | [`shell/hook`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell/hook) | Startup scripts that make bash, zsh, sh and fish report the exit status of each command. |
 | [`cmd/bubbleheadless`](https://pkg.go.dev/github.com/stokaro/kc/tui/cmd/bubbleheadless) | A headless terminal that runs a program and takes keys and screenshots, for tests. |
 
@@ -142,8 +143,8 @@ go get github.com/stokaro/kc/tui@v0.1.0
 
 More of kc's interface moves into this module, as
 [ADR 0431](https://github.com/stokaro/kc/blob/main/docs/adr/0431-tui-module.md)
-plans it: the panels and the list widget, the two-panel screen, the toast
-line with the message log, and the embedded shell behind `C-o`. An example
+plans it: the panels and the list widget, the two-panel screen, and the
+toast line with the message log. An example
 program, a two-panel file browser, comes last. Until then,
 [kc](https://github.com/stokaro/kc) is the program that shows how the
 packages fit together.

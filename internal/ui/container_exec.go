@@ -313,7 +313,7 @@ func (s *execSession) Run() error {
 		cmd.Env = execctx.ProcessEnv(s.kubeconfig)
 	}
 	if s.interrupts != nil {
-		release := s.interrupts.hold()
+		release := s.interrupts.Hold()
 		defer release()
 	}
 	return cmd.Run()
@@ -349,11 +349,4 @@ func (b *tailBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return string(b.buf)
-}
-
-// reset forgets what was written.
-func (b *tailBuffer) reset() {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.buf = b.buf[:0]
 }

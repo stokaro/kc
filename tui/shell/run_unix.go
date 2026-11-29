@@ -1,6 +1,6 @@
 //go:build unix
 
-package ui
+package shell
 
 import (
 	"fmt"
@@ -17,8 +17,8 @@ import (
 	"golang.org/x/term"
 )
 
-// ptyOutputGrace bounds how long kc reads the pty after the program
-// exited. The program's output arrives in that time; a process it left
+// ptyOutputGrace bounds how long RunOnTerminal reads the pty after the
+// program exited. The program's output arrives in that time; a process it left
 // behind may keep the pty open longer.
 const ptyOutputGrace = time.Second
 
@@ -26,13 +26,16 @@ const ptyOutputGrace = time.Second
 // canceled.
 const ptyKeysGrace = 500 * time.Millisecond
 
-// runOnTerminal runs cmd on a pseudo-terminal kc owns, as script(1) does,
+// RunOnTerminal runs cmd on a pseudo-terminal it owns, as script(1) does,
 // and copies everything cmd prints to stdout and to record. cmd and the
-// programs it starts, such as kubectl's editor, see a terminal of the size
-// of stdout; keys typed on stdin reach them as they arrive. The terminal
-// is in raw mode for the run, so the pty's own line discipline handles
-// C-c and sends SIGINT to cmd, not to kc.
-func runOnTerminal(cmd *exec.Cmd, stdin io.Reader, stdout, record io.Writer) error {
+// programs it starts, such as an editor, see a terminal of the size of
+// stdout; keys typed on stdin reach them as they arrive. The terminal is
+// in raw mode for the run, so the pty's own line discipline handles C-c
+// and sends SIGINT to cmd, not to the calling program. A Bubble Tea
+// program calls it from the Run method of a tea.ExecCommand, where the
+// terminal is released; it returns cmd's error once cmd ended and the
+// rest of its output arrived.
+func RunOnTerminal(cmd *exec.Cmd, stdin io.Reader, stdout, record io.Writer) error {
 	keys, err := uv.NewCancelReader(stdin)
 	if err != nil {
 		return fmt.Errorf("reading keys: %w", err)
@@ -142,7 +145,7 @@ func copyPTYOutput(ptmx io.Reader, w io.Writer) *ptyOutput {
 
 // finish waits up to grace for the rest of the output, then stops the
 // copy and closes the pty. A read that closing cannot end writes nothing
-// more, so nothing reaches the screen after kc takes it back.
+// more, so nothing reaches the screen after the program takes it back.
 func (o *ptyOutput) finish(ptmx io.Closer, grace time.Duration) {
 	select {
 	case <-o.done:

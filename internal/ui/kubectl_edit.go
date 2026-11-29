@@ -16,9 +16,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/stokaro/kc/tui/dialog"
+	"github.com/stokaro/kc/tui/shell"
 )
 
-// F4 runs kubectl edit on a pseudo-terminal kc owns (runOnTerminal): kubectl
+// F4 runs kubectl edit on a pseudo-terminal kc owns (shell.RunOnTerminal): kubectl
 // and its editor get a terminal, and kc keeps what kubectl prints. When
 // kubectl exits, kc shows its last words: "configmap/demo edited" or "Edit
 // cancelled, no changes made." on the toast line, or its error and the
@@ -59,59 +60,11 @@ func (s *kubectlEditSession) Run() error {
 		stdout = os.Stdout
 	}
 	_, _ = fmt.Fprintf(stdout, "\n%s\n", s.banner)
-	return runOnTerminal(s.cmd, stdin, stdout, &s.out)
+	return shell.RunOnTerminal(s.cmd, stdin, stdout, &s.out)
 }
 
 // output is what kubectl printed after its last editor closed.
-func (s *kubectlEditSession) output() []string { return editOutputLines(s.out.String()) }
-
-// altScreenExits are the sequences an editor sends to leave the alternate
-// screen it drew in.
-var altScreenExits = []string{"\x1b[?1049l", "\x1b[?1047l", "\x1b[?47l"}
-
-// editOutputLines returns the lines kubectl edit printed after the last
-// editor left the alternate screen, without escape sequences or blank
-// lines. kubectl opens the editor again after an invalid edit and prints
-// the reason before it does; that reason is in the file the editor shows,
-// so only what follows the last editor counts. Output with no editor
-// screen (kubectl failed before it opened one) counts whole.
-func editOutputLines(transcript string) []string {
-	cut := -1
-	for _, seq := range altScreenExits {
-		if i := strings.LastIndex(transcript, seq); i >= 0 {
-			cut = max(cut, i+len(seq))
-		}
-	}
-	if cut >= 0 {
-		transcript = transcript[cut:]
-	}
-	text := strings.ReplaceAll(ansi.Strip(transcript), "\r\n", "\n")
-	var lines []string
-	for line := range strings.SplitSeq(text, "\n") {
-		// A carriage return starts the line again: the last text written
-		// over it is what the terminal shows.
-		parts := strings.Split(line, "\r")
-		line = ""
-		for _, p := range parts {
-			if strings.TrimSpace(p) != "" {
-				line = p
-			}
-		}
-		line = strings.TrimSpace(strings.Map(dropControl, line))
-		if line != "" {
-			lines = append(lines, line)
-		}
-	}
-	return lines
-}
-
-// dropControl removes control characters other than tab.
-func dropControl(r rune) rune {
-	if r < 0x20 && r != '\t' || r == 0x7f {
-		return -1
-	}
-	return r
-}
+func (s *kubectlEditSession) output() []string { return shell.OutputLines(s.out.String()) }
 
 // editSavedCopyPatterns find the file kubectl edit saved the changes to.
 var editSavedCopyPatterns = []*regexp.Regexp{

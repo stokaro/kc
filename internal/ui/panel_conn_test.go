@@ -187,7 +187,7 @@ func TestTerminalFollowsTheActivePanel(t *testing.T) {
 	useTestCluster(app, e.ctxB, nil, 1)
 	shell := func() string {
 		t.Helper()
-		v, ok := envValue(app.terminal.env, "KUBECONFIG")
+		v, ok := envValue(app.termEnv, "KUBECONFIG")
 		if !ok {
 			t.Fatal("shell environment has no KUBECONFIG")
 		}

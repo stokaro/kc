@@ -1,4 +1,4 @@
-package ui
+package shell
 
 import (
 	"strings"
@@ -6,12 +6,13 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// shellLine follows what the user types on the shell line, so kc can tell
-// what Enter would run. The shell owns the real line editor; kc only knows
-// the text while every key was a plain character, Backspace, C-u or, on an
-// empty line, a key that adds no text (leavesLineEmpty). After any other
-// key (Tab completion, cursor moves, history, word edits) the text is
-// unknown until the next Enter or C-c starts a fresh line.
+// shellLine follows what the user types on the shell line, so the
+// terminal can tell what Enter would run. The shell owns the real line
+// editor; the terminal only knows the text while every key was a plain
+// character, Backspace, C-u or, on an empty line, a key that adds no text
+// (leavesLineEmpty). After any other key (Tab completion, cursor moves,
+// history, word edits) the text is unknown until the next Enter or C-c
+// starts a fresh line.
 type shellLine struct {
 	text    []rune
 	unknown bool
@@ -73,7 +74,7 @@ func (l *shellLine) reset() {
 	l.unknown = false
 }
 
-// current returns the line and whether kc knows it.
+// current returns the line and whether the terminal knows it.
 func (l *shellLine) current() (string, bool) {
 	if l.unknown {
 		return "", false
