@@ -76,7 +76,7 @@ func TestUploadDialogConfirmsInRedAndCopies(t *testing.T) {
 	job, model := uploadJob(t, sess, 1, "a.txt", "b.txt")
 	a.openTransfer(job)
 
-	if modal := a.modalManager.Window(transferModalKey); modal == nil || !modal.Danger() {
+	if modal := a.screen.Modals().Window(transferModalKey); modal == nil || !modal.Danger() {
 		t.Fatalf("an upload must ask in a red dialog")
 	}
 	if got := model.form.FocusedButton(); got != transferCancel {
@@ -184,7 +184,7 @@ func TestMarkedLocalNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	a.activePanel = 0
+	a.screen.SetFocus(0)
 	a.leftPanel.UseFolder(ctx, true)
 	a.handleFolderNav(false, "", models.NewLocalDirFolder(models.Deps{Ctx: ctx}, src))
 	// The cursor starts on "..", which is no entry.

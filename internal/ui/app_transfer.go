@@ -114,9 +114,9 @@ func (a *App) openTransfer(job *transferJob) {
 	// A copy into a container changes the cluster: red, like every
 	// confirmation of a change.
 	modal.SetDanger(job.upload != nil)
-	a.modalManager.Register(transferModalKey, modal)
+	a.screen.Modals().Register(transferModalKey, modal)
 	a.layoutTransferModal()
-	a.modalManager.Show(transferModalKey)
+	a.screen.Modals().Show(transferModalKey)
 	a.invalidateView("transfer dialog")
 }
 
@@ -197,11 +197,11 @@ func (a *App) layoutTransferModal() {
 	if job == nil {
 		return
 	}
-	modal := a.modalManager.Window(transferModalKey)
+	modal := a.screen.Modals().Window(transferModalKey)
 	if modal == nil {
 		return
 	}
-	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(job.model.size()))
+	a.configureModalWindowFunc(modal, a.activeIndex(), "", a.contentWindow(job.model.size()))
 }
 
 func transferTick(gen int) tea.Cmd {
@@ -337,10 +337,10 @@ func (a *App) toggleLocalPanel() tea.Cmd {
 	if panel == nil {
 		return nil
 	}
-	if a.activePanel == 0 && a.leftNav == nil {
+	if a.activeIndex() == 0 && a.leftNav == nil {
 		a.leftNav = a.newScopedNavigator(0)
 	}
-	if a.activePanel == 1 && a.rightNav == nil {
+	if a.activeIndex() == 1 && a.rightNav == nil {
 		a.rightNav = a.newScopedNavigator(1)
 	}
 	nav := a.navigatorForPanel(panel)

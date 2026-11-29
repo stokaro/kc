@@ -336,14 +336,14 @@ func (d *logsFilterDialog) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // showLogsFilterModal opens the filter dialog over the logs viewer. The
 // viewer stays drawn, and keeps streaming, behind it.
 func (a *App) showLogsFilterModal(v *LogsViewer) tea.Cmd {
-	if a.modalManager == nil || v == nil {
+	if v == nil {
 		return nil
 	}
-	behind := a.modalManager.Active()
+	behind := a.screen.Modals().Active()
 	dialog := newLogsFilterDialog(v, func() { a.hideModalName(logsFilterModalName) })
 	modal := NewModal("Log filter", dialog)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(logsFilterModalName, modal)
+	a.screen.Modals().Register(logsFilterModalName, modal)
 	background := ""
 	if behind != nil {
 		background = viewString(behind.View())

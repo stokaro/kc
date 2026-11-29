@@ -30,7 +30,7 @@ var (
 // commandLineHeight is the height of the "Command:" line between the panels
 // and the shell line. It is hidden in the fullscreen terminal and on tiny screens.
 func (a *App) commandLineHeight() int {
-	if a == nil || a.showTerminal || a.height < 8 {
+	if a == nil || a.screen.ShellFull() || a.screenHeight() < 8 {
 		return 0
 	}
 	return 1
@@ -68,22 +68,22 @@ func (a *App) panelCommandLine() models.CommandLine {
 
 func (a *App) renderCommandLine() string {
 	if a.toastOnCommandLine() {
-		return a.toast.View(a.width)
+		return a.toast.View(a.screenWidth())
 	}
 	if command, ok := a.runningShellCommand(); ok {
-		return renderRunningLine(command, a.width)
+		return renderRunningLine(command, a.screenWidth())
 	}
 	line := a.panelCommandLine()
-	return renderLabeledCommandLine(line.Label, line.Show, a.width)
+	return renderLabeledCommandLine(line.Label, line.Show, a.screenWidth())
 }
 
 // runningShellCommand is the command the shell runs, while the command
 // line says so instead of showing the panel's command.
 func (a *App) runningShellCommand() (string, bool) {
-	if a.terminal == nil {
+	if a.screen.Shell() == nil {
 		return "", false
 	}
-	return a.terminal.Running()
+	return a.screen.Shell().Running()
 }
 
 // renderRunningLine says which command the shell runs and how to see or
@@ -162,7 +162,7 @@ func (a *App) commandLineY() int {
 	if a.commandLineHeight() == 0 {
 		return -1
 	}
-	return a.height - 1 - a.inlineTerminalHeight() - a.commandLineHeight()
+	return a.screenHeight() - 1 - a.inlineTerminalHeight() - a.commandLineHeight()
 }
 
 // commandLineCopyHit reports whether x falls on the copy button.
@@ -170,7 +170,7 @@ func (a *App) commandLineCopyHit(x int) bool {
 	if _, running := a.runningShellCommand(); running {
 		return false
 	}
-	return !a.toastOnCommandLine() && a.panelCommand() != "" && x >= a.width-lipgloss.Width(renderCopyHint()) && x < a.width
+	return !a.toastOnCommandLine() && a.panelCommand() != "" && x >= a.screenWidth()-lipgloss.Width(renderCopyHint()) && x < a.screenWidth()
 }
 
 // copyResultMsg reports a finished copy. Without a modal it becomes a toast;

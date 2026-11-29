@@ -13,7 +13,7 @@ import (
 // A toast replaces the function key bar, so the panels keep their rows and
 // mouse hit-testing must not shift while it is shown.
 func TestToastDoesNotMovePanels(t *testing.T) {
-	a := &App{width: 120, height: 30, leftPanelWidthPercent: 50, rightPanelWidthPercent: 50}
+	a := withScreen(t, &App{}, 120, 30)
 	without := a.panelsHeight()
 	a.toast.Update(showToastMsg{Text: "Cannot switch", TTL: time.Minute})
 	with := a.panelsHeight()
@@ -31,7 +31,7 @@ func TestToastMessagesPassDialogs(t *testing.T) {
 // A toast covers the command line and leaves the function keys visible;
 // with the command line hidden it falls back to the function bar.
 func TestToastGoesToCommandLine(t *testing.T) {
-	a := &App{width: 80, height: 30}
+	a := withShell(t, withScreen(t, &App{}, 80, 30))
 	a.toast.Update(showToastMsg{Text: "Cannot switch", TTL: time.Minute})
 	if line := ansi.Strip(a.renderCommandLine()); !strings.Contains(line, "Cannot switch") {
 		t.Fatalf("command line = %q, want the toast", line)
@@ -39,7 +39,7 @@ func TestToastGoesToCommandLine(t *testing.T) {
 	if a.functionBarState().ToastActive {
 		t.Fatalf("the function bar must keep its keys while the command line shows the toast")
 	}
-	a.showTerminal = true
+	a.screen.SetShellFull(true)
 	if !a.functionBarState().ToastActive {
 		t.Fatalf("with the command line hidden the toast belongs to the function bar")
 	}

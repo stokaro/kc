@@ -28,8 +28,7 @@ func (f *followUpAction) FollowUp() any { return models.NodeShellRequest{Node: "
 
 func TestConfirmFollowUpOnlyWhenApproved(t *testing.T) {
 	action := &followUpAction{fakeAction{SimpleItem: models.NewSimpleItem("a", []string{"a"}, nil, models.WhiteStyle())}}
-	app := &App{ctx: t.Context(), cfg: appconfig.Default(), width: 100, height: 30, modalManager: NewModalManager(nil),
-		leftPanel: NewPanel("l"), rightPanel: NewPanel("r"), leftPanelWidthPercent: 50, rightPanelWidthPercent: 50}
+	app := withScreen(t, &App{ctx: t.Context(), cfg: appconfig.Default(), leftPanel: NewPanel("l"), rightPanel: NewPanel("r")}, 100, 30)
 
 	app.showConfirm(nil, action)
 	if cmd := app.handleConfirmResult(confirmResultMsg{ok: false}); cmd != nil {
@@ -175,8 +174,7 @@ func nodeShellTestApp(t *testing.T) (*App, *fake.Clientset, *corev1.Pod) {
 	client := fake.NewClientset(pod)
 	cfg := appconfig.Default()
 	cfg.NodeShell.Enabled = true
-	app := &App{ctx: t.Context(), cfg: cfg, width: 80, height: 24, modalManager: NewModalManager(nil),
-		leftPanel: NewPanel("l"), rightPanel: NewPanel("r"), leftPanelWidthPercent: 50, rightPanelWidthPercent: 50}
+	app := withScreen(t, &App{ctx: t.Context(), cfg: cfg, leftPanel: NewPanel("l"), rightPanel: NewPanel("r")}, 80, 24)
 	return app, client, pod
 }
 

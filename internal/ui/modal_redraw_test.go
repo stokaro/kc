@@ -12,11 +12,11 @@ func TestModalKeyInvalidatesView(t *testing.T) {
 	choices := namespaceChoices([]string{"a", "b"}, "a")
 	picker := NewScopePickerModel(choices, "a", func(scopeChoice) tea.Cmd { return nil }, nil)
 	picker.SetDimensions(20, 5)
-	mm := NewModalManager(nil)
+	app := withScreen(t, &App{ctx: t.Context()}, 0, 0)
+	mm := app.screen.Modals()
 	mm.Register("picker", NewModal("Namespace", picker))
 	mm.Show("picker")
 
-	app := &App{ctx: t.Context(), modalManager: mm}
 	app.mainViewCache.set("stale", nil)
 	app.Update(tea.KeyPressMsg{Code: tea.KeyDown})
 	if _, _, ok := app.mainViewCache.get(); ok {

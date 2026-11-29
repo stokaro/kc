@@ -259,8 +259,8 @@ func TestAppLogsSourcesDialogOverViewer(t *testing.T) {
 	mux.SetTargets([]logmux.Target{muxTarget("a", "app")})
 	v.reader = &workloadLogsSource{mux: mux, stop: func() {}}
 	sel := &logSelection{limit: 50}
-	mm := NewModalManager(nil)
-	app := &App{ctx: t.Context(), modalManager: mm, width: 100, height: 30}
+	app := withScreen(t, &App{ctx: t.Context()}, 100, 30)
+	mm := app.screen.Modals()
 	v.SetOnSources(func() tea.Cmd { return app.showLogsSourcesModal(v, sel) })
 	logs := NewModal("logs", v)
 	logs.SetMode(ModalModeFullscreen)

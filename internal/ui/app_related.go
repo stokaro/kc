@@ -58,7 +58,7 @@ func (a *App) openRelated(kind models.RelatedKind) tea.Cmd {
 		return a.ShowInfo("Select an object to see its owners, users or requirements", 2*time.Second)
 	}
 	selID, _, _, _ := obj.Columns()
-	panelIdx := a.activePanel
+	panelIdx := a.activeIndex()
 	label := "Reading owners"
 	switch kind {
 	case models.RelatedUsedBy:
@@ -120,7 +120,7 @@ func buildRelated(ctx context.Context, src models.RelatedSource, kind models.Rel
 // key was pressed in, unless the user moved on meanwhile.
 func (a *App) handleRelatedFolder(msg relatedFolderMsg) tea.Cmd {
 	panel := a.panelByIndex(msg.panelIdx)
-	stale := panel == nil || a.activePanel != msg.panelIdx || panel.Folder() != msg.from
+	stale := panel == nil || a.activeIndex() != msg.panelIdx || panel.Folder() != msg.from
 	if msg.canceled {
 		stale = true
 		msg.err, msg.info = nil, ""

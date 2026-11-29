@@ -17,12 +17,12 @@ func (a *App) armEscPrefix() tea.Cmd {
 	if a.cfg != nil && a.cfg.Input.EscTimeout.Duration > 0 {
 		timeout = a.cfg.Input.EscTimeout.Duration
 	}
-	return a.prefixes.ArmEsc(timeout)
+	return a.screen.Prefixes().ArmEsc(timeout)
 }
 
 // escPending reports whether the Esc prefix waits for its key.
 func (a *App) escPending() bool {
-	return a.prefixes.Pending() == tuikeys.Esc
+	return a.screen.Prefixes().Pending() == tuikeys.Esc
 }
 
 // digitFunctionKeyName returns the name of the F-key a digit stands for

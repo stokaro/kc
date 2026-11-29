@@ -68,7 +68,7 @@ func (a *App) commandHotkeyAfterEsc(press tea.KeyPressMsg) (tea.Cmd, bool) {
 // after, and reports whether there is one. The full-screen terminal keeps
 // every key.
 func (a *App) runBoundHotkey(press tea.KeyPressMsg, after tuikeys.Prefix) (tea.Cmd, bool) {
-	if a.showTerminal {
+	if a.screen.ShellFull() {
 		return nil, false
 	}
 	run, ok := a.commandKeys.Lookup(press, after)

@@ -190,7 +190,7 @@ const (
 // fit is wrapped and then cut, and the key hint is always the last line.
 func (a *App) renderStartup() tea.View {
 	st := a.startup
-	width, height := max(a.width, startupMinWidth), max(a.height, startupMinHeight)
+	width, height := max(a.screenWidth(), startupMinWidth), max(a.screenHeight(), startupMinHeight)
 	where := st.kctx.Name
 	if st.host != "" {
 		where += " (" + st.host + ")"

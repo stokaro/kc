@@ -105,8 +105,8 @@ func (a *App) promptCommand(cmd appconfig.CommandConfig, items []models.Item, gv
 		return nil
 	})
 	modal := NewModal(cmd.Name, model)
-	a.modalManager.Register(commandPromptModal, modal)
-	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(model.size()))
+	a.screen.Modals().Register(commandPromptModal, modal)
+	a.configureModalWindowFunc(modal, a.activeIndex(), "", a.contentWindow(model.size()))
 	a.showModal(commandPromptModal)
 	return nil
 }
@@ -207,8 +207,8 @@ func (a *App) confirmCommand(conn *panelConn, cmd appconfig.CommandConfig, items
 	}}
 	modal := NewModal("Confirm", model)
 	modal.SetDanger(true)
-	a.modalManager.Register(commandConfirmModal, modal)
-	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(inner.Size()))
+	a.screen.Modals().Register(commandConfirmModal, modal)
+	a.configureModalWindowFunc(modal, a.activeIndex(), "", a.contentWindow(inner.Size()))
 	a.showModal(commandConfirmModal)
 	return nil
 }

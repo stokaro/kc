@@ -63,9 +63,7 @@ func TestPortForwardRowStopsWithF8(t *testing.T) {
 			fwd := reg.List()[0]
 			p := panelWith(t, folder, fwd.ID)
 
-			app := &App{ctx: ctx, width: 100, height: 30, modalManager: NewModalManager(nil),
-				leftPanel: p, rightPanel: NewPanel("r"), leftPanelWidthPercent: 50, rightPanelWidthPercent: 50,
-				readOnlyOverride: tc.override}
+			app := withScreen(t, &App{ctx: ctx, leftPanel: p, rightPanel: NewPanel("r"), readOnlyOverride: tc.override}, 100, 30)
 			p.SetActionHandlers(app.panelActionHandlers())
 			p.SetEnvironmentSupplier(func() PanelEnvironment { return app.panelEnvironment(p) })
 
@@ -76,7 +74,7 @@ func TestPortForwardRowStopsWithF8(t *testing.T) {
 			if cmd := p.invokeActionIfAllowed(ctx, PanelActionDelete); cmd != nil {
 				t.Fatalf("F8 returned %T, want the dialog", cmd())
 			}
-			if !app.modalManager.IsVisible() || app.pendingConfirm == nil || app.pendingConfirm.row == nil {
+			if !app.screen.Modals().IsVisible() || app.pendingConfirm == nil || app.pendingConfirm.row == nil {
 				t.Fatal("F8 did not ask for confirmation")
 			}
 			if c := app.pendingConfirm.row.Confirmation(); c.Title != "Stop port forward?" || !c.Local {
@@ -99,8 +97,7 @@ func TestPortForwardRowStopsWithF8(t *testing.T) {
 
 func TestPortForwardKeyNeedsATarget(t *testing.T) {
 	ctx := t.Context()
-	app := &App{ctx: ctx, width: 100, height: 30, modalManager: NewModalManager(nil),
-		rightPanel: NewPanel("r"), leftPanelWidthPercent: 50, rightPanelWidthPercent: 50}
+	app := withScreen(t, &App{ctx: ctx, rightPanel: NewPanel("r")}, 100, 30)
 
 	deploy := models.NewObjectRow("d", []string{"web"}, nil, gvr("apps", "v1", "deployments"), "ns", "web", nil)
 	app.leftPanel = panelWith(t, &mockFolder{items: []models.Item{deploy}}, "d")

@@ -160,8 +160,8 @@ func TestStartupIntentGetOutputYAMLEnvtest(t *testing.T) {
 	if app.rightPanel.Mode() != PanelModeManifest {
 		t.Fatalf("right panel mode = %v, want manifest", app.rightPanel.Mode())
 	}
-	if app.activePanel != 0 {
-		t.Fatalf("expected active panel to remain left (0), got %d", app.activePanel)
+	if app.activeIndex() != 0 {
+		t.Fatalf("expected active panel to remain left (0), got %d", app.activeIndex())
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
 	defer cancel()

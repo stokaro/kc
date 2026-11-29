@@ -68,8 +68,8 @@ func (stubInstance) Origin() models.ObjectOrigin {
 func readOnlyTestApp(t *testing.T, writable bool) (*App, *Panel) {
 	t.Helper()
 	app := NewApp()
-	app.width, app.height = 120, 30
-	model, _ := app.Update(tea.WindowSizeMsg{Width: app.width, Height: app.height})
+	setScreenSize(app, 120, 30)
+	model, _ := app.Update(tea.WindowSizeMsg{Width: app.screenWidth(), Height: app.screenHeight()})
 	app = model.(*App)
 	useTestCluster(app, &kubeconfig.Context{Name: "eu-prod", Kubeconfig: &kubeconfig.Kubeconfig{Path: "/nonexistent/kubeconfig"}}, nil)
 	app.cfg.ReadOnly = appconfig.ReadOnlyConfig{Contexts: []string{"*prod*"}}
@@ -88,7 +88,7 @@ func readOnlyTestApp(t *testing.T, writable bool) (*App, *Panel) {
 	panel.SetFolder(ctx, newStubFolder([]models.Item{readOnlyTestObject}), false)
 	panel.SelectByRowID(ctx, readOnlyTestObject.id)
 	panel.SetCurrentPath("/namespaces")
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	if got := app.readOnlyFor("eu-prod"); got == writable {
 		t.Fatalf("readOnlyFor(eu-prod) = %v with writable = %v", got, writable)
 	}
@@ -165,13 +165,13 @@ func TestReadOnlyHandlersRefuse(t *testing.T) {
 		{
 			name: "F8 handler", action: "Delete",
 			run:        func(a *App, p *Panel) tea.Cmd { return a.deleteResourceForPanel(p) },
-			sideEffect: func(a *App) bool { return a.pendingDelete != nil || a.modalManager.IsVisible() },
+			sideEffect: func(a *App) bool { return a.pendingDelete != nil || a.screen.Modals().IsVisible() },
 		},
 		{name: "delete request", action: "Delete", run: func(a *App, p *Panel) tea.Cmd { return a.performDelete(target) }},
 		{
 			name: "F7 handler", action: "Create namespace",
 			run:        func(a *App, p *Panel) tea.Cmd { return a.createNamespaceForPanel(p) },
-			sideEffect: func(a *App) bool { return a.modalManager.IsVisible() },
+			sideEffect: func(a *App) bool { return a.screen.Modals().IsVisible() },
 		},
 		{name: "namespace create request", action: "Create namespace", run: func(a *App, p *Panel) tea.Cmd { return a.createNamespaceWithName("new-ns") }},
 		{name: "F4 key on a grayed key", action: "Edit", run: func(a *App, p *Panel) tea.Cmd { return p.invokeActionIfAllowed(t.Context(), PanelActionEdit) }},
@@ -181,7 +181,7 @@ func TestReadOnlyHandlersRefuse(t *testing.T) {
 		}},
 		{name: "Esc 8", action: "Delete", run: func(a *App, p *Panel) tea.Cmd {
 			armEsc(a)
-			_, cmd := a.handleKeyMsg(tea.KeyPressMsg{Code: '8', Text: "8"}, nil)
+			cmd := a.screen.Update(tea.KeyPressMsg{Code: '8', Text: "8"})
 			return cmd
 		}},
 		{name: "click on grayed F4", action: "Edit", run: func(a *App, p *Panel) tea.Cmd { return a.handleFunctionKeyClick(functionKeyX(a, functionKeyEdit)) }},
@@ -245,7 +245,7 @@ func TestReadOnlyRefusesConfirmedActions(t *testing.T) {
 		app, _ := readOnlyTestApp(t, false)
 		confirmed := false
 		wantRefusal(t, app.showConfirm(app.ownConn(0), stubConfirmed{confirmed: &confirmed}), "Start a debug helper")
-		if app.pendingConfirm != nil || app.modalManager.IsVisible() {
+		if app.pendingConfirm != nil || app.screen.Modals().IsVisible() {
 			t.Fatal("read-only mode opened the confirmation dialog")
 		}
 	})
@@ -299,7 +299,7 @@ func TestReadOnlyDangerousCommands(t *testing.T) {
 		}
 		// The menu bar lists no custom command itself; its Command >
 		// User menu entry opens F2 and is dim when F2 is.
-		app.activePanel = 0
+		app.screen.SetFocus(0)
 		if entry := app.commandMenuItems()[0]; entry.Label != "&User menu" || !entry.Disabled {
 			t.Fatalf("F9 Command entry %q disabled=%v, want a dim User menu", entry.Label, entry.Disabled)
 		}
@@ -317,7 +317,7 @@ func TestReadOnlyDangerousCommands(t *testing.T) {
 			t.Fatalf("F2 user menu = %v, want both commands", got)
 		}
 		app.cfg.Commands = []appconfig.CommandConfig{restart}
-		app.activePanel = 0
+		app.screen.SetFocus(0)
 		if entry := app.commandMenuItems()[0]; entry.Disabled {
 			t.Fatal("F9 Command > User menu is dim in a writable context")
 		}

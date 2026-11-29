@@ -31,8 +31,8 @@ func TestResourcesOptionsChangedMsgAppliesSettings(t *testing.T) {
 	app.leftPanel.UseFolder(ctx, true)
 	app.leftPanel.SetFolder(ctx, folder, false)
 	app.leftPanel.SetCurrentPath("/resources")
-	app.activePanel = 0
-	app.modalManager.Show("view_options")
+	app.screen.SetFocus(0)
+	app.screen.Modals().Show("view_options")
 
 	initial := folder.rowIDs(ctx)
 	if slices.Contains(initial, "batch/v1/jobs") {
@@ -81,7 +81,7 @@ func TestResourcesOptionsChangedMsgAppliesSettings(t *testing.T) {
 	if strings.Join(finalItems, ",") != strings.Join([]string{"deployments", "replicasets", "cronjobs", "jobs"}, ",") {
 		t.Fatalf("panel items not refreshed, got=%v", finalItems)
 	}
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatalf("resources modal should close after Accept")
 	}
 }
@@ -103,8 +103,8 @@ func TestViewOptionsCommittedMsgAppliesResourceSettings(t *testing.T) {
 	app.leftPanel.UseFolder(ctx, true)
 	app.leftPanel.SetFolder(ctx, folder, false)
 	app.leftPanel.SetCurrentPath("/resources")
-	app.activePanel = 0
-	app.modalManager.Show("view_options")
+	app.screen.SetFocus(0)
+	app.screen.Modals().Show("view_options")
 
 	initial := folder.rowIDs(ctx)
 	if slices.Contains(initial, "batch/v1/jobs") {
@@ -152,7 +152,7 @@ func TestViewOptionsCommittedMsgAppliesResourceSettings(t *testing.T) {
 	if strings.Join(final, ",") != strings.Join(want, ",") {
 		t.Fatalf("unexpected ordering after view options commit: got=%v want=%v", final, want)
 	}
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatalf("view options modal should close after Accept")
 	}
 }
@@ -162,8 +162,8 @@ func TestViewOptionsCommittedMsgAppliesObjectSettings(t *testing.T) {
 
 	app := NewApp()
 	app.leftConfig = cloneConfig(app.cfg)
-	app.activePanel = 0
-	app.modalManager.Show("view_options")
+	app.screen.SetFocus(0)
+	app.screen.Modals().Show("view_options")
 
 	msg := ViewOptionsCommittedMsg{
 		PanelIndex:   0,
@@ -201,7 +201,7 @@ func TestViewOptionsCommittedMsgAppliesObjectSettings(t *testing.T) {
 			t.Fatalf("expected config order -name, got %q", cfg.Objects.Order)
 		}
 	}
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatalf("view options modal should close after object commit")
 	}
 }
@@ -210,7 +210,7 @@ func TestViewOptionsCommittedMsgPanelModeOnly(t *testing.T) {
 	t.Parallel()
 
 	app := NewApp()
-	app.modalManager.Show("view_options")
+	app.screen.Modals().Show("view_options")
 
 	msg := ViewOptionsCommittedMsg{
 		PanelIndex:   0,
@@ -228,7 +228,7 @@ func TestViewOptionsCommittedMsgPanelModeOnly(t *testing.T) {
 	if app.leftPanel.Mode() != PanelModeManifest {
 		t.Fatalf("expected panel mode manifest after commit, got %v", app.leftPanel.Mode())
 	}
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatalf("view options modal should close after panel-mode-only commit")
 	}
 }

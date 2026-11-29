@@ -114,7 +114,7 @@ func (p *Panel) quickSearchSelectionChanged() tea.Cmd {
 // startQuickSearch starts quick search in the active panel, unless the
 // terminal or a command has the keyboard.
 func (a *App) startQuickSearch() bool {
-	if a.showTerminal || a.interactiveCommandActive() || (a.terminal != nil && a.terminal.HasInput()) {
+	if a.screen.ShellFull() || a.interactiveCommandActive() || (a.screen.Shell() != nil && a.screen.Shell().HasInput()) {
 		return false
 	}
 	p := a.activePanelRef()

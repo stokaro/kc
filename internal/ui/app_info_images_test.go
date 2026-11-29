@@ -161,8 +161,8 @@ func TestImageMessagesReachPanelsBehindADialog(t *testing.T) {
 	app.rightPanel.RegisterMode(PanelModeInfo, func(*Panel) panelcontent.Widget { return right })
 	app.leftPanel.SetMode(ctx, PanelModeInfo)
 	app.rightPanel.SetMode(ctx, PanelModeInfo)
-	app.modalManager.Show("view_options")
-	if !app.modalManager.IsVisible() {
+	app.screen.Modals().Show("view_options")
+	if !app.screen.Modals().IsVisible() {
 		t.Fatal("no dialog open")
 	}
 	app.Update(uv.CellSizeEvent{Width: 16, Height: 34})

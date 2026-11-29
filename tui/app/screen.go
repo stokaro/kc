@@ -49,6 +49,40 @@ type Options struct {
 	// EscTimeout is how long the Esc prefix and a dialog's lone Esc wait
 	// for the key after them; zero or less is modal.DefaultEscTimeout.
 	EscTimeout time.Duration
+
+	// The options below let a program that does more than the screen does
+	// keep its own rules. Each is optional; nil keeps the screen's
+	// behavior.
+
+	// Terminal is an embedded shell the program made itself with
+	// shell.New, for a logger or settings of its own. It takes the place
+	// of the one Shell would make.
+	Terminal *shell.Terminal
+	// Layout changes the arrangement the screen works out before it sizes
+	// the panels, places a window or draws a frame: the rows the program
+	// adds under the panels (Layout.Extra), or a menu bar row kept by a
+	// rule of the program's own.
+	Layout func(Layout) Layout
+	// Frame returns what a frame at the panels shows in the layout l, in
+	// place of the screen's own panels, shell line, function key bar and
+	// menu bar row. The screen draws it with l.Render and the open menu
+	// bar over it.
+	Frame func(l Layout) Frame
+	// Route changes the walk of a key press at the panels: it gets the
+	// screen's steps and returns the steps to walk. Steps of the
+	// program's own keep the screen's Prefixes, which Esc timeouts end.
+	Route func(Route) Route
+	// Mouse gets a mouse event at the panels before the screen routes it
+	// and reports whether it took the event. The top dialog gets the
+	// mouse before Mouse does.
+	Mouse func(tea.MouseMsg) (tea.Cmd, bool)
+	// Paste gets pasted text at the panels before the screen does and
+	// reports whether it took the text.
+	Paste func(tea.PasteMsg) (tea.Cmd, bool)
+	// UpdatePanel hands msg to panel i, 0 or 1, in place of the screen's
+	// call of panel.Panel.Update with the run context: a program whose
+	// panels wrap a panel.Panel routes the message through its wrapper.
+	UpdatePanel func(i int, msg tea.Msg) tea.Cmd
 }
 
 // Screen is the two-panel screen of an mc-style program: the menu bar
@@ -101,7 +135,10 @@ func New(ctx context.Context, left, right *panel.Panel, opts Options) *Screen {
 		split:  50,
 		modals: modal.NewManager(opts.EscTimeout),
 	}
-	if opts.Shell != nil {
+	switch {
+	case opts.Terminal != nil:
+		s.shell = opts.Terminal
+	case opts.Shell != nil:
 		s.shell = shell.New(ctx, *opts.Shell)
 	}
 	s.bindOwnKeys()
@@ -185,6 +222,38 @@ func (s *Screen) SetSplit(leftPercent int) tea.Cmd {
 // Size returns the size of the screen as of the last tea.WindowSizeMsg.
 func (s *Screen) Size() (width, height int) { return s.width, s.height }
 
+// Split returns the left panel's share of the width in percent, as
+// SetSplit left it; the right panel has the rest.
+func (s *Screen) Split() int { return s.split }
+
+// Layout returns the arrangement of the screen now, after Options.Layout.
+func (s *Screen) Layout() Layout { return s.layout() }
+
+// Relayout gives the panels the size the layout leaves them, after the
+// answer of Options.Layout changed in a way the screen did not see, such
+// as a row the program added under the panels.
+func (s *Screen) Relayout() tea.Cmd {
+	s.frame.valid = false
+	return s.resizePanels()
+}
+
+// Invalidate drops the frame View keeps, after the program changed what
+// Options.Frame or a panel draws outside Update.
+func (s *Screen) Invalidate() { s.frame.valid = false }
+
+// SetContext replaces the run context the screen hands to the panels, for
+// a program whose run context changes after New. The shell keeps the
+// logger it was made with.
+func (s *Screen) SetContext(ctx context.Context) { s.ctx = ctx }
+
+// Menu returns the F9 menu bar, for a program that opens it on menus of
+// its own or asks whether it is open.
+func (s *Screen) Menu() *menubar.Bar { return &s.menu }
+
+// Prefixes returns the Esc and C-x prefixes of the panels, for the steps
+// of a program's own Route.
+func (s *Screen) Prefixes() *keys.Prefixes { return &s.prefixes }
+
 // Modals returns the stack of dialogs, for SetHelp and to look at the
 // open dialogs; Show and ShowWindow open one.
 func (s *Screen) Modals() *modal.Manager { return s.modals }
@@ -240,6 +309,19 @@ func (s *Screen) OpenMenu(i int) {
 	} else {
 		s.menu.OpenAt(s.opts.Menus(), s.width, i)
 	}
+	s.frame.valid = false
+}
+
+// SetShellFull covers the screen with the shell, or shows the panels
+// again, without the rest of what ToggleShell does: it starts no shell,
+// keeps the Esc prefix and leaves the panels at their size, which
+// Relayout changes. It does nothing without a shell.
+func (s *Screen) SetShellFull(full bool) {
+	if s.shell == nil {
+		return
+	}
+	s.full = full
+	s.shell.SetShowPanels(!full)
 	s.frame.valid = false
 }
 
@@ -326,15 +408,24 @@ func (s *Screen) Update(msg tea.Msg) tea.Cmd {
 	}
 	var cmds []tea.Cmd
 	if !s.full {
-		for _, p := range s.panels {
-			cmd, _ := p.Update(s.ctx, msg)
-			cmds = append(cmds, cmd)
+		for i := range s.panels {
+			cmds = append(cmds, s.updatePanel(i, msg))
 		}
 	}
 	if s.shell != nil {
 		cmds = append(cmds, s.shell.Update(msg))
 	}
 	return tea.Batch(cmds...)
+}
+
+// updatePanel hands msg to panel i, through Options.UpdatePanel when the
+// program has one.
+func (s *Screen) updatePanel(i int, msg tea.Msg) tea.Cmd {
+	if s.opts.UpdatePanel != nil {
+		return s.opts.UpdatePanel(i, msg)
+	}
+	cmd, _ := s.panels[i].Update(s.ctx, msg)
+	return cmd
 }
 
 // background hands a Background message to the widgets of both panels,
@@ -396,6 +487,9 @@ func (s *Screen) layout() Layout {
 	if s.shell != nil && !s.full {
 		l.Shell = shell.InlineLines
 	}
+	if s.opts.Layout != nil {
+		l = s.opts.Layout(l)
+	}
 	return l
 }
 
@@ -429,8 +523,18 @@ func (s *Screen) area() modal.Area {
 	return a
 }
 
-// route is the screen's walk of a key press.
+// route is the walk of a key press: the screen's steps, or the program's
+// (Options.Route).
 func (s *Screen) route() Route {
+	r := s.ownRoute()
+	if s.opts.Route != nil {
+		r = s.opts.Route(r)
+	}
+	return r
+}
+
+// ownRoute is the screen's walk of a key press.
+func (s *Screen) ownRoute() Route {
 	return Route{
 		Prefixes: &s.prefixes,
 		Shell:    s.shellKey,
@@ -468,12 +572,10 @@ func (s *Screen) menuKey(press tea.KeyPressMsg) (tea.Cmd, bool) {
 // heldKey gives every key to the focused panel while its widget holds
 // the keys.
 func (s *Screen) heldKey(press tea.KeyPressMsg) (tea.Cmd, bool) {
-	p := s.focused()
-	if !p.KeysHeld() {
+	if !s.focused().KeysHeld() {
 		return nil, false
 	}
-	cmd, _ := p.Update(s.ctx, press)
-	return cmd, true
+	return s.updatePanel(s.focus, press), true
 }
 
 // searchKey gives quick search the keys it uses while it runs.
@@ -569,8 +671,7 @@ func (s *Screen) panelKey(press tea.KeyPressMsg) (tea.Cmd, bool) {
 	if s.shell != nil && typesText(press) {
 		return nil, false
 	}
-	cmd, _ := s.focused().Update(s.ctx, press)
-	return cmd, true
+	return s.updatePanel(s.focus, press), true
 }
 
 // typesText reports whether press types text on the shell line: a
@@ -591,12 +692,17 @@ func (s *Screen) typeKey(press tea.KeyPressMsg) tea.Cmd {
 	return s.shell.Update(press)
 }
 
-// mouse routes a mouse event: the open menu bar takes every event, the
-// full-screen shell every event above its key bar; a press on a title of
-// the menu bar row opens that menu, a click on the function key bar presses
-// the key of the slot, and the panel under the pointer gets the focus and
-// the event.
+// mouse routes a mouse event: Options.Mouse sees it first; the open menu
+// bar takes every event, the full-screen shell every event above its key
+// bar; a press on a title of the menu bar row opens that menu, a click on
+// the function key bar presses the key of the slot, and the panel under
+// the pointer gets the focus and the event.
 func (s *Screen) mouse(msg tea.MouseMsg) tea.Cmd {
+	if s.opts.Mouse != nil {
+		if cmd, ok := s.opts.Mouse(msg); ok {
+			return cmd
+		}
+	}
 	if s.menu.IsOpen() {
 		return s.menu.HandleMouse(msg)
 	}
@@ -660,8 +766,7 @@ func (s *Screen) panelMouse(msg tea.MouseMsg, y int) tea.Cmd {
 		return nil
 	}
 	s.SetFocus(idx)
-	cmd, _ := s.panels[idx].Update(s.ctx, pm)
-	return cmd
+	return s.updatePanel(idx, pm)
 }
 
 // clickKey presses the function key of the slot under column x of the
@@ -682,12 +787,16 @@ func (s *Screen) clickKey(x int) tea.Cmd {
 	return s.route().Key(tea.KeyPressMsg{Code: tea.KeyF1 + rune(n-1)})
 }
 
-// paste gives pasted text to a widget that holds the keys, else to the
-// shell.
+// paste gives pasted text to Options.Paste, else to a widget that holds
+// the keys, else to the shell.
 func (s *Screen) paste(msg tea.PasteMsg) tea.Cmd {
-	if p := s.focused(); p.KeysHeld() {
-		cmd, _ := p.Update(s.ctx, msg)
-		return cmd
+	if s.opts.Paste != nil {
+		if cmd, ok := s.opts.Paste(msg); ok {
+			return cmd
+		}
+	}
+	if s.focused().KeysHeld() {
+		return s.updatePanel(s.focus, msg)
 	}
 	if s.shell != nil {
 		return s.shell.Update(msg)
@@ -749,9 +858,13 @@ func (s *Screen) backdrop() string {
 }
 
 // panelsView draws the menu bar row, the panels, the shell line and the
-// function key bar, or the toast in its place.
+// function key bar, or the toast in its place; with Options.Frame, the
+// program's frame.
 func (s *Screen) panelsView() (string, *tea.Cursor) {
 	l := s.layout()
+	if s.opts.Frame != nil {
+		return l.Render(s.opts.Frame(l))
+	}
 	height := l.DrawHeight()
 	left, right := s.widths()
 	var f Frame

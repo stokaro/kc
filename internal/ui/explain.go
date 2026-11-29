@@ -42,7 +42,7 @@ func (a *App) explainLoader() *explain.Loader {
 // requests run in a command; the folder is pushed when they finish.
 func (a *App) explainSelection() tea.Cmd {
 	panel := a.activePanelRef()
-	if panel == nil || a.showTerminal || panel.Mode() != PanelModeList {
+	if panel == nil || a.screen.ShellFull() || panel.Mode() != PanelModeList {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
@@ -60,7 +60,7 @@ func (a *App) explainSelection() tea.Cmd {
 	if !ok {
 		return a.ShowToast("Explain needs a cluster connection", 3*time.Second)
 	}
-	msg := explainLoadedMsg{panel: a.activePanel, origin: origin, selID: panel.currentSelectionID(ctx)}
+	msg := explainLoadedMsg{panel: a.activeIndex(), origin: origin, selID: panel.currentSelectionID(ctx)}
 	loader := a.explainLoader()
 	root := a.ctx
 	return a.withBusy("Loading schema", 300*time.Millisecond, func() tea.Msg {
@@ -164,7 +164,7 @@ func (a *App) handleExplainLoaded(msg explainLoadedMsg) tea.Cmd {
 	if panel.Folder() != msg.origin {
 		return a.ShowInfo("Schema loaded after the panel moved; press M-e again", 3*time.Second)
 	}
-	if a.activePanel != msg.panel {
+	if a.activeIndex() != msg.panel {
 		a.setActivePanel(msg.panel, "explain loaded")
 	}
 	a.handleFolderNav(false, msg.selID, msg.folder)

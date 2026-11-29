@@ -38,7 +38,7 @@ func drawnFrame(a *App) string {
 // topContent is the content of the dialog on top.
 func topContent(t *testing.T, a *App) tea.Model {
 	t.Helper()
-	m := a.modalManager.Active()
+	m := a.screen.Modals().Active()
 	if m == nil {
 		t.Fatal("no dialog open")
 	}
@@ -135,7 +135,7 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 					Name: "Sweep", Command: longCommand, Type: appconfig.CommandTypeGlobal,
 					Confirm: appconfig.CommandConfirm{Enabled: true},
 				}
-				a.confirmCommand(a.ownConn(a.activePanel), cmd, nil, schema.GroupVersionResource{}, func(appconfig.CommandConfig) tea.Cmd { return nil })
+				a.confirmCommand(a.ownConn(a.activeIndex()), cmd, nil, schema.GroupVersionResource{}, func(appconfig.CommandConfig) tea.Cmd { return nil })
 				a.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 			},
 			kept: func(t *testing.T, a *App) {
@@ -155,7 +155,7 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 				a.showHelp(help.Keys)
 			},
 			kept: func(t *testing.T, a *App) {
-				c := a.modalManager.Window(workloadConfirmModal).Content().(*workloadConfirmModel)
+				c := a.screen.Modals().Window(workloadConfirmModal).Content().(*workloadConfirmModel)
 				if c.Focus() != 0 {
 					t.Errorf("focus on button %d, want 0 (Scale)", c.Focus())
 				}
@@ -175,7 +175,7 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 			name: "picker",
 			open: func(t *testing.T, a *App) {
 				useTestCluster(a, &kubeconfig.Context{Name: "kind-dev", Namespace: "default"}, nil)
-				a.activePanel = 1
+				a.screen.SetFocus(1)
 				a.showNamespacePicker(namespacesLoadedMsg{panel: 1, conn: a.ownConn(1).connID(), names: names})
 				for _, k := range []tea.KeyPressMsg{keyText("n"), keyText("s"), {Code: tea.KeyEnd}} {
 					a.Update(k)
@@ -268,7 +268,7 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 			}
 			a := newApp(t, 120, 40)
 			tc.open(t, a)
-			top := a.modalManager.TopName()
+			top := a.screen.Modals().TopName()
 			if top == "" {
 				t.Fatal("no dialog opened")
 			}
@@ -279,10 +279,10 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 				tc.open(t, fresh)
 				// dialogScreen also checks that the frame fits the screen.
 				got, want := dialogScreen(t, a), dialogScreen(t, fresh)
-				if a.modalManager.TopName() != top {
-					t.Fatalf("after the resize to %dx%d the dialog on top is %q, want %q", size.Width, size.Height, a.modalManager.TopName(), top)
+				if a.screen.Modals().TopName() != top {
+					t.Fatalf("after the resize to %dx%d the dialog on top is %q, want %q", size.Width, size.Height, a.screen.Modals().TopName(), top)
 				}
-				gotWin, wantWin := a.modalManager.Active().Drawn(), fresh.modalManager.Active().Drawn()
+				gotWin, wantWin := a.screen.Modals().Active().Drawn(), fresh.screen.Modals().Active().Drawn()
 				if gotWin != wantWin {
 					t.Errorf("after the resize to %dx%d the window is %+v, opened at that size %+v", size.Width, size.Height, gotWin, wantWin)
 				}
@@ -304,8 +304,8 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 			tc.open(t, fresh)
 			for _, app := range []*App{a, fresh} {
 				app.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-				if app.modalManager.TopName() == helpModalName || app.modalManager.TopName() == "" {
-					t.Fatalf("Esc must close the help window and leave the dialog, top is %q", app.modalManager.TopName())
+				if app.screen.Modals().TopName() == helpModalName || app.screen.Modals().TopName() == "" {
+					t.Fatalf("Esc must close the help window and leave the dialog, top is %q", app.screen.Modals().TopName())
 				}
 			}
 			if got, want := dialogScreen(t, a), dialogScreen(t, fresh); got != want {

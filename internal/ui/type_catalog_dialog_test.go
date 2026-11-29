@@ -184,7 +184,7 @@ func TestShowTypeCatalogOutsideTypeList(t *testing.T) {
 	if cmd == nil {
 		t.Fatalf("no message for a panel without a type list")
 	}
-	if m := a.modalManager.Window(typeCatalogModalKey); m != nil && m.IsVisible() {
+	if m := a.screen.Modals().Window(typeCatalogModalKey); m != nil && m.IsVisible() {
 		t.Fatalf("the dialog opened without a type list")
 	}
 }
@@ -224,8 +224,8 @@ func TestResourcesOptionsTypesAppliesToThePanelOnly(t *testing.T) {
 	t.Cleanup(app.cancel)
 	app.cfg = appconfig.Default()
 	app.leftConfig, app.rightConfig = nil, nil
-	app.activePanel = 0
-	app.modalManager.Show("view_options")
+	app.screen.SetFocus(0)
+	app.screen.Modals().Show("view_options")
 	app.Update(ResourcesOptionsChangedMsg{HasTypes: true, TypeProfile: "all", TypeChanged: true, TableMode: "scroll", Accept: true, Close: true})
 	if got := app.panelVisibility(app.leftPanel); got.Name != appconfig.VisibilityProfileAll || got.Source != appconfig.VisibilityFromPanel {
 		t.Fatalf("left panel profile = %+v, want all, chosen for the panel", got)

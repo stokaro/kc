@@ -75,8 +75,8 @@ func TestQuitWithNothingRunningQuitsAtOnce(t *testing.T) {
 			if cmd := path.run(app); !quits(cmd) {
 				t.Fatalf("%s with nothing running did not quit", path.name)
 			}
-			if app.modalManager.IsVisible() {
-				t.Fatalf("%s with nothing running opened %q", path.name, app.modalManager.TopName())
+			if app.screen.Modals().IsVisible() {
+				t.Fatalf("%s with nothing running opened %q", path.name, app.screen.Modals().TopName())
 			}
 		})
 	}
@@ -91,7 +91,7 @@ func TestQuitAsksWhileForwardsRun(t *testing.T) {
 			if cmd := path.run(app); quits(cmd) {
 				t.Fatalf("%s quit with 2 port forwards running", path.name)
 			}
-			if got := app.modalManager.TopName(); got != quitModal {
+			if got := app.screen.Modals().TopName(); got != quitModal {
 				t.Fatalf("%s opened %q, want the quit question", path.name, got)
 			}
 			view := viewString(app.View())
@@ -127,7 +127,7 @@ func TestQuitQuestionAnswersNo(t *testing.T) {
 			app := quitTestApp(t, 1)
 			app.Update(tea.KeyPressMsg{Code: tea.KeyF10})
 			// A letter alone answers nothing.
-			if _, cmd := app.Update(tea.KeyPressMsg{Code: 'y', Text: "y"}); quits(cmd) || app.modalManager.TopName() != quitModal {
+			if _, cmd := app.Update(tea.KeyPressMsg{Code: 'y', Text: "y"}); quits(cmd) || app.screen.Modals().TopName() != quitModal {
 				t.Fatal("y alone answered the quit question")
 			}
 			var cmd tea.Cmd
@@ -137,8 +137,8 @@ func TestQuitQuestionAnswersNo(t *testing.T) {
 			if quits(cmd) {
 				t.Fatalf("%s quit kc", tc.name)
 			}
-			if app.modalManager.IsVisible() {
-				t.Fatalf("%s left %q open", tc.name, app.modalManager.TopName())
+			if app.screen.Modals().IsVisible() {
+				t.Fatalf("%s left %q open", tc.name, app.screen.Modals().TopName())
 			}
 			if app.portForwards.Len() != 1 {
 				t.Fatal("the forward stopped although kc kept running")
@@ -152,7 +152,7 @@ func TestQuitAlwaysAsks(t *testing.T) {
 	app := quitTestApp(t, 0)
 	app.cfg.Confirm.Quit = appconfig.QuitConfirmAlways
 	_, cmd := app.Update(tea.KeyPressMsg{Code: tea.KeyF10})
-	if quits(cmd) || app.modalManager.TopName() != quitModal {
+	if quits(cmd) || app.screen.Modals().TopName() != quitModal {
 		t.Fatal("F10 with confirm.quit: always did not ask")
 	}
 	if view := viewString(app.View()); !strings.Contains(view, "Quit kc?") {

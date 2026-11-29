@@ -55,8 +55,8 @@ func diagnosticCommand(tool string, args ...string) appconfig.CommandConfig {
 
 func viewerText(t *testing.T, app *App) string {
 	t.Helper()
-	m := app.modalManager.Active()
-	if m == nil || app.modalManager.Window(diagnosticReportModal) != m {
+	m := app.screen.Modals().Active()
+	if m == nil || app.screen.Modals().Window(diagnosticReportModal) != m {
 		t.Fatalf("the report viewer is not on top")
 	}
 	v, ok := m.Content().(*TextViewer)
@@ -72,7 +72,7 @@ func TestDiagnosticHotkeyShowsReport(t *testing.T) {
 	tool := fakeTool(t, `printf '%s\n' "$@" > '`+argsFile+`'; cat '`+krrFixturePath(t)+`'`)
 	app := newHotkeyApp(t, diagnosticCommand(tool, "simple", "-f", "json", "--name={{.Name}}"))
 	cmd := pressHotkeyApp(t, app, tea.Key{Code: '1', Mod: tea.ModAlt})
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatalf("a diagnostic runs in the background, no dialog")
 	}
 	done := collectMsgs[diagnosticDoneMsg](cmd)
@@ -143,7 +143,7 @@ func TestDiagnosticPickAgainStopsTheRun(t *testing.T) {
 		t.Fatalf("results = %+v, want one canceled", done)
 	}
 	_, after := app.Update(done[0])
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatalf("a stopped run opens no report")
 	}
 	toasts := collectMsgs[showToastMsg](after)

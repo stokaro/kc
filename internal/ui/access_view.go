@@ -296,7 +296,7 @@ func (m *accessViewModel) FooterHints() []FooterHint {
 // and starts the reviews it needs.
 func (a *App) showAccessView() tea.Cmd {
 	panel := a.activePanelRef()
-	if panel == nil || a.modalManager == nil {
+	if panel == nil {
 		return nil
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
@@ -328,7 +328,7 @@ func (a *App) showAccessView() tea.Cmd {
 
 	modal := NewModal("Access", view)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(accessViewModalName, modal)
+	a.screen.Modals().Register(accessViewModalName, modal)
 	a.configureModalWindow(modal, a.panelIndex(panel), "", 96, len(view.checks)+accessHeaderLines+accessFooterLines+2)
 	a.showModal(accessViewModalName)
 	return run(false)

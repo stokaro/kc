@@ -34,7 +34,7 @@ func TestCopyDialogDefaultDirectory(t *testing.T) {
 			a := newTransferApp(t)
 			a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 			a.lastCopyDir = t.TempDir()
-			a.activePanel = 0
+			a.screen.SetFocus(0)
 			if tc.otherLocal {
 				chain := models.LocalAncestors(models.Deps{Ctx: t.Context()}, local)
 				a.rightNav = nav.NewNavigator(chain[len(chain)-1])
@@ -47,7 +47,7 @@ func TestCopyDialogDefaultDirectory(t *testing.T) {
 			if got := a.copyInput.input.Value(); got != want {
 				t.Fatalf("default target = %q, want %q", got, want)
 			}
-			if !a.modalManager.IsVisible() {
+			if !a.screen.Modals().IsVisible() {
 				t.Fatal("the copy dialog is not open")
 			}
 		})

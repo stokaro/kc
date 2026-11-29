@@ -70,9 +70,6 @@ func (configCheckedMsg) configFileMessage()      {}
 // showConfigFile opens the configuration file dialog. It reads nothing
 // from disk: what it shows is what kc recorded when it loaded the file.
 func (a *App) showConfigFile() tea.Cmd {
-	if a.modalManager == nil {
-		return nil
-	}
 	store := a.configStore()
 	home, _ := os.UserHomeDir()
 	shown := homeRelative(store.Path(), home)
@@ -91,7 +88,7 @@ func (a *App) showConfigFile() tea.Cmd {
 		return nil
 	}
 	modal := NewModal("Configuration file", m)
-	a.modalManager.Register(configFileModal, modal)
+	a.screen.Modals().Register(configFileModal, modal)
 	a.configureModalWindow(modal, -1, "", 0, 0)
 	a.showModal(configFileModal)
 	return nil

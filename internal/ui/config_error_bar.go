@@ -30,7 +30,7 @@ var configErrorStyle = scopeReadOnlyStyle
 func (a *App) renderConfigError() []string {
 	lines := a.configErrorLines()
 	for i, line := range lines {
-		lines[i] = configErrorStyle.Width(a.width).Render(line)
+		lines[i] = configErrorStyle.Width(a.screenWidth()).Render(line)
 	}
 	return lines
 }
@@ -40,19 +40,19 @@ func (a *App) renderConfigError() []string {
 // full, which is the whole session: kc reads the file once, at start. It
 // shows in the two-panel view, as the command line does.
 func (a *App) configErrorLines() []string {
-	if a.cfgLoadErr == nil || a.showTerminal || a.height < 8 || a.width <= 0 {
+	if a.cfgLoadErr == nil || a.screen.ShellFull() || a.screenHeight() < 8 || a.screenWidth() <= 0 {
 		return nil
 	}
 	maxRows := configErrorMaxRows
-	if a.height < 16 {
+	if a.screenHeight() < 16 {
 		maxRows = 1
 	}
 	home, _ := os.UserHomeDir()
 	text := configErrorText(a.cfgLoadErr, a.readOnlyOverride, home)
-	lines := strings.Split(ansi.Wrap(text, a.width, ""), "\n")
+	lines := strings.Split(ansi.Wrap(text, a.screenWidth(), ""), "\n")
 	if len(lines) > maxRows {
 		rest := strings.Join(lines[maxRows-1:], " ")
-		lines = append(lines[:maxRows-1], ansi.Truncate(rest, a.width, "…"))
+		lines = append(lines[:maxRows-1], ansi.Truncate(rest, a.screenWidth(), "…"))
 	}
 	return lines
 }

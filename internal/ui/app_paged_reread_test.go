@@ -17,9 +17,9 @@ func TestLocalF3PagedRereadShowsTheNewFile(t *testing.T) {
 	p := writeLargeLocalFile(t, dir, lines)
 	a := newLocalPanelApp(t, dir, "large.log")
 	_, cmd := a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	pv, ok := a.modalManager.Active().Content().(*PagedViewer)
+	pv, ok := a.screen.Modals().Active().Content().(*PagedViewer)
 	if !ok {
-		t.Fatalf("the viewer is %T, want *PagedViewer", a.modalManager.Active().Content())
+		t.Fatalf("the viewer is %T, want *PagedViewer", a.screen.Modals().Active().Content())
 	}
 	runPagedCmds(t, a, cmd)
 	for range 3 {
@@ -70,7 +70,7 @@ func TestLocalF3PagedRereadShowsTheNewFile(t *testing.T) {
 	if !slices.ContainsFunc(hints, func(h FooterHint) bool { return h.Key == "C-r" && h.Label == "Reread" && h.Enabled }) {
 		t.Fatalf("the footer has no C-r Reread hint: %+v", hints)
 	}
-	if !a.modalManager.IsVisible() {
+	if !a.screen.Modals().IsVisible() {
 		t.Fatal("the reread closed the viewer")
 	}
 }

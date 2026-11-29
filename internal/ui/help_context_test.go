@@ -80,7 +80,12 @@ func registeredModalNames(t *testing.T) map[string]bool {
 			if !ok || sel.Sel.Name != "Register" {
 				return true
 			}
-			if inner, ok := sel.X.(*ast.SelectorExpr); !ok || inner.Sel.Name != "modalManager" {
+			// a.screen.Modals().Register(name, window)
+			inner, ok := sel.X.(*ast.CallExpr)
+			if !ok {
+				return true
+			}
+			if fun, ok := inner.Fun.(*ast.SelectorExpr); !ok || fun.Sel.Name != "Modals" {
 				return true
 			}
 			switch arg := call.Args[0].(type) {

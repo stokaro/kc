@@ -62,7 +62,7 @@ func (a *App) showContextPicker(idx int) tea.Cmd {
 
 // showBothContextPicker opens the picker that switches both panels.
 func (a *App) showBothContextPicker() tea.Cmd {
-	return a.openContextPicker(a.activePanel, true)
+	return a.openContextPicker(a.activeIndex(), true)
 }
 
 func (a *App) openContextPicker(idx int, both bool) tea.Cmd {
@@ -115,9 +115,9 @@ func (a *App) openContextPicker(idx int, both bool) tea.Cmd {
 		title = "Context (both panels)"
 	}
 	modal := NewModal(title, picker)
-	a.modalManager.Register("context_picker", modal)
+	a.screen.Modals().Register("context_picker", modal)
 	a.configureModalWindow(modal, idx, "", min(width, 70), min(len(choices)+3, 20))
-	a.modalManager.Show("context_picker")
+	a.screen.Modals().Show("context_picker")
 	a.invalidateView("context picker")
 	return nil
 }

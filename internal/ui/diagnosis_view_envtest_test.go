@@ -74,7 +74,7 @@ func TestDiagnosisF3ShowsTheWholeFindingEnvtest(t *testing.T) {
 	waitRow(t, folder, finding)
 
 	_, _ = app.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	app.leftPanel.UseFolder(ctx, true)
 	app.leftPanel.SetFolder(ctx, folder, true)
 	app.leftPanel.RefreshFolder(ctx)
@@ -87,12 +87,12 @@ func TestDiagnosisF3ShowsTheWholeFindingEnvtest(t *testing.T) {
 			t.Fatalf("selection = %q, want %q", got, id)
 		}
 		_, _ = app.Update(key)
-		if !app.modalManager.IsVisible() {
+		if !app.screen.Modals().IsVisible() {
 			t.Fatalf("%s on %q opened no viewer", key.String(), id)
 		}
-		view, ok := app.modalManager.Active().Content().(*TextViewer)
+		view, ok := app.screen.Modals().Active().Content().(*TextViewer)
 		if !ok {
-			t.Fatalf("the viewer is %T, want *TextViewer", app.modalManager.Active().Content())
+			t.Fatalf("the viewer is %T, want *TextViewer", app.screen.Modals().Active().Content())
 		}
 		text, wrapped = strings.Join(view.inner.RawLines(), "\n"), view.inner.WrapMode()
 		app.hideModal()

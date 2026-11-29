@@ -30,7 +30,7 @@ func TestPanelModeShowsOtherPanelSelection(t *testing.T) {
 			ctx := t.Context()
 			a := NewApp()
 			t.Cleanup(a.cancel)
-			a.width, a.height = 100, 30
+			setScreenSize(a, 100, 30)
 
 			pods := modeltesting.NewStaticFolder("pods", []table.Column{{Title: " Name"}}, []table.Row{testPodItem()})
 			root := modeltesting.NewStaticFolder("/", []table.Column{{Title: " Name"}}, []table.Row{

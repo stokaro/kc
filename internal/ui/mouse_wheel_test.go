@@ -283,18 +283,18 @@ func TestScopePickerWheelDoesNotPick(t *testing.T) {
 func TestAppMenuBarWheel(t *testing.T) {
 	app := newMenuTestApp(t)
 	app = feedMenu(app, keyF9, tea.KeyPressMsg{Code: tea.KeyDown})
-	if !app.menuBar.Dropped() {
+	if !app.screen.Menu().Dropped() {
 		t.Fatal("F9 Down did not drop a menu down")
 	}
-	start := app.menuBar.Selected()
-	bx, by, _, _ := app.menuBar.DropdownBounds()
+	start := app.screen.Menu().Selected()
+	bx, by, _, _ := app.screen.Menu().DropdownBounds()
 	app = feedMenu(app, tea.MouseWheelMsg{X: bx + 2, Y: by + 1, Button: tea.MouseWheelDown})
-	if app.menuBar.Selected() <= start || !app.menuBar.Dropped() {
-		t.Fatalf("selected %d (was %d) dropped=%t", app.menuBar.Selected(), start, app.menuBar.Dropped())
+	if app.screen.Menu().Selected() <= start || !app.screen.Menu().Dropped() {
+		t.Fatalf("selected %d (was %d) dropped=%t", app.screen.Menu().Selected(), start, app.screen.Menu().Dropped())
 	}
 	app = feedMenu(app, tea.MouseWheelMsg{X: bx + 2, Y: by + 1, Button: tea.MouseWheelUp})
-	if app.menuBar.Selected() != start || !app.menuBar.IsOpen() {
-		t.Fatalf("selected %d, want %d back", app.menuBar.Selected(), start)
+	if app.screen.Menu().Selected() != start || !app.screen.Menu().IsOpen() {
+		t.Fatalf("selected %d, want %d back", app.screen.Menu().Selected(), start)
 	}
 }
 
@@ -303,7 +303,7 @@ func TestAppMenuBarWheel(t *testing.T) {
 func TestAppDialogWheel(t *testing.T) {
 	app := newMenuTestApp(t)
 	app = feedMenu(app, keyF9, tea.KeyPressMsg{Code: 'o', Text: "o"}, tea.KeyPressMsg{Code: 'l', Text: "l"})
-	modal := app.modalManager.Active()
+	modal := app.screen.Modals().Active()
 	if modal == nil {
 		t.Fatal("no dialog open")
 	}
@@ -325,7 +325,7 @@ func TestAppDialogWheel(t *testing.T) {
 	if opts.focus == start {
 		t.Fatal("a wheel over the dialog did not move the focus")
 	}
-	if app.modalManager.Active() != modal {
+	if app.screen.Modals().Active() != modal {
 		t.Fatal("the wheel closed the dialog")
 	}
 }

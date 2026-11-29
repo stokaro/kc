@@ -57,7 +57,7 @@ func explainApp(t *testing.T) (*App, models.Folder) {
 	a.leftPanel.SetFolder(ctx, origin, false)
 	a.leftPanel.SetCurrentPath(a.navigatorPath(a.leftNav))
 	a.leftPanel.SelectByRowID(ctx, "default/web")
-	a.activePanel = 0
+	a.screen.SetFocus(0)
 	return a, origin
 }
 

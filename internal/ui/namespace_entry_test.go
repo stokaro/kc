@@ -110,7 +110,7 @@ func TestNamespacePickerTakesATypedNameWhenListingIsForbidden(t *testing.T) {
 	app.rememberPanelNamespace("team-old")
 
 	app.showNamespacePicker(namespacesLoadedMsg{panel: 1, conn: app.ownConn(1).connID(), err: errNamespaceListForbidden})
-	modal := app.modalManager.Window("namespace_picker")
+	modal := app.screen.Modals().Window("namespace_picker")
 	if modal == nil || !modal.IsVisible() {
 		t.Fatal("the picker did not open")
 	}
@@ -143,7 +143,7 @@ func TestNamespacePickerDropsNamesOfAnOldConnection(t *testing.T) {
 	old := useTestCluster(app, &kubeconfig.Context{Name: "ctx-a", Namespace: "team-a"}, nil, 1)
 	useTestCluster(app, &kubeconfig.Context{Name: "ctx-b", Namespace: "team-b"}, nil, 1)
 	app.showNamespacePicker(namespacesLoadedMsg{panel: 1, conn: old.connID(), names: []string{"only-in-a"}})
-	if modal := app.modalManager.Window("namespace_picker"); modal != nil && modal.IsVisible() {
+	if modal := app.screen.Modals().Window("namespace_picker"); modal != nil && modal.IsVisible() {
 		t.Fatal("the picker opened on the namespaces of the panel's old context")
 	}
 	if old.holders() != 0 {

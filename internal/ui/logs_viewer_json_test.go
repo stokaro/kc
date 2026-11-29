@@ -280,8 +280,8 @@ func TestLogsViewerMergedLogFormatsJSONAfterThePrefix(t *testing.T) {
 // behind it, and Enter applies the filter and returns to the viewer.
 func TestAppLogsFilterDialogOverViewer(t *testing.T) {
 	v := newTestLogsViewer(t, "")
-	mm := NewModalManager(nil)
-	app := &App{ctx: t.Context(), modalManager: mm, width: 100, height: 30}
+	app := withScreen(t, &App{ctx: t.Context()}, 100, 30)
+	mm := app.screen.Modals()
 	v.SetOnFilter(func() tea.Cmd { return app.showLogsFilterModal(v) })
 	logs := NewModal("logs", v)
 	logs.SetMode(ModalModeFullscreen)

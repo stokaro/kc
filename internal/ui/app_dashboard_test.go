@@ -57,10 +57,10 @@ func TestDashboardStateOpensTheRangeMenuUnderIt(t *testing.T) {
 		}
 
 		app = feedMenu(app, leftClick(x+1, 0), leftRelease(x+1, 0))
-		bx, by, bw, bh := app.menuBar.DropdownBounds()
-		if !app.menuBar.Anchored() || app.menuBar.Current() != dashboard.RangeMenu || by != 1 || bx+bw != w {
+		bx, by, bw, bh := app.screen.Menu().DropdownBounds()
+		if !app.screen.Menu().Anchored() || app.screen.Menu().Current() != dashboard.RangeMenu || by != 1 || bx+bw != w {
 			t.Fatalf("%dx%d: anchored=%t menu=%d bounds %d,%d %dx%d; want the Range menu under the state, ending at column %d",
-				w, h, app.menuBar.Anchored(), app.menuBar.Current(), bx, by, bw, bh, w)
+				w, h, app.screen.Menu().Anchored(), app.screen.Menu().Current(), bx, by, bw, bh, w)
 		}
 		lines := screenLines(app)
 		if lines[0] != state {
@@ -72,36 +72,36 @@ func TestDashboardStateOpensTheRangeMenuUnderIt(t *testing.T) {
 
 		// Keys reach the pop-up; Esc closes it and keeps the dashboard.
 		app = feedMenu(app, tea.KeyPressMsg{Code: tea.KeyEscape})
-		if app.menuBar.IsOpen() || !app.dashboardOpen() {
-			t.Fatalf("%dx%d: Esc: menu open=%t dashboard open=%t", w, h, app.menuBar.IsOpen(), app.dashboardOpen())
+		if app.screen.Menu().IsOpen() || !app.dashboardOpen() {
+			t.Fatalf("%dx%d: Esc: menu open=%t dashboard open=%t", w, h, app.screen.Menu().IsOpen(), app.dashboardOpen())
 		}
 
 		// A click on the state again closes the pop-up.
 		app = feedMenu(app, leftClick(x+1, 0), leftRelease(x+1, 0), leftClick(x+1, 0), leftRelease(x+1, 0))
-		if app.menuBar.IsOpen() || !app.dashboardOpen() {
-			t.Fatalf("%dx%d: a second click on the state: menu open=%t dashboard open=%t", w, h, app.menuBar.IsOpen(), app.dashboardOpen())
+		if app.screen.Menu().IsOpen() || !app.dashboardOpen() {
+			t.Fatalf("%dx%d: a second click on the state: menu open=%t dashboard open=%t", w, h, app.screen.Menu().IsOpen(), app.dashboardOpen())
 		}
 
 		// An item chosen with the mouse runs: Pause here.
 		app = feedMenu(app, leftClick(x+1, 0), leftRelease(x+1, 0))
-		bx, by, _, _ = app.menuBar.DropdownBounds()
+		bx, by, _, _ = app.screen.Menu().DropdownBounds()
 		pauseRow := by + 2
 		if !strings.Contains(screenLines(app)[pauseRow], "Pause here") {
 			t.Fatalf("%dx%d: row %d is %q, want Pause here", w, h, pauseRow, screenLines(app)[pauseRow])
 		}
 		app = feedMenu(app, leftClick(bx+3, pauseRow), leftRelease(bx+3, pauseRow))
-		if app.menuBar.IsOpen() || !strings.Contains(screenLines(app)[0], "PAUSED at 10:00:00") {
-			t.Fatalf("%dx%d: Pause here: menu open=%t, top row %q", w, h, app.menuBar.IsOpen(), screenLines(app)[0])
+		if app.screen.Menu().IsOpen() || !strings.Contains(screenLines(app)[0], "PAUSED at 10:00:00") {
+			t.Fatalf("%dx%d: Pause here: menu open=%t, top row %q", w, h, app.screen.Menu().IsOpen(), screenLines(app)[0])
 		}
 
 		// The Range title still drops the menu under the title, over the
 		// top row as the menu bar does.
 		title := strings.Index(state, "Range")
 		app = feedMenu(app, leftClick(title, 0), leftRelease(title, 0))
-		bx, _, _, _ = app.menuBar.DropdownBounds()
-		if !app.menuBar.Dropped() || app.menuBar.Anchored() || app.menuBar.Current() != dashboard.RangeMenu || bx != title-2 {
+		bx, _, _, _ = app.screen.Menu().DropdownBounds()
+		if !app.screen.Menu().Dropped() || app.screen.Menu().Anchored() || app.screen.Menu().Current() != dashboard.RangeMenu || bx != title-2 {
 			t.Fatalf("%dx%d: click on Range: dropped=%t anchored=%t menu=%d x=%d, want under the title at %d",
-				w, h, app.menuBar.Dropped(), app.menuBar.Anchored(), app.menuBar.Current(), bx, title-2)
+				w, h, app.screen.Menu().Dropped(), app.screen.Menu().Anchored(), app.screen.Menu().Current(), bx, title-2)
 		}
 		if strings.Contains(screenLines(app)[0], "PAUSED") {
 			t.Errorf("%dx%d: the open menu bar does not cover the top row: %q", w, h, screenLines(app)[0])
@@ -112,7 +112,7 @@ func TestDashboardStateOpensTheRangeMenuUnderIt(t *testing.T) {
 		// opens nothing.
 		x, _ = app.dash.model.StateCell()
 		app = feedMenu(app, leftClick(x-2, 0), leftRelease(x-2, 0))
-		if app.menuBar.IsOpen() {
+		if app.screen.Menu().IsOpen() {
 			t.Errorf("%dx%d: a click left of the state opened a menu", w, h)
 		}
 	}

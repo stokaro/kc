@@ -172,7 +172,7 @@ func (a *App) closeKubeconfigFiles() {
 // shows: its own list, or in Describe, Manifest, Logs and Info the pin's,
 // else where the object it shows was read, else the other panel's.
 func (a *App) termTarget() (*panelConn, string) {
-	idx := a.activePanel
+	idx := a.activeIndex()
 	panel := a.panelByIndex(idx)
 	if panel == nil || !followerMode(panel.Mode()) {
 		return a.ownConn(idx), a.panelExecNamespace(panel)
@@ -196,7 +196,7 @@ func (a *App) termTarget() (*panelConn, string) {
 // up with its next command, and a program that already runs keeps what
 // it started with.
 func (a *App) ensureTermContext() {
-	if a.terminal == nil || a.cfg == nil || !a.cfg.Terminal.Follow {
+	if a.screen.Shell() == nil || a.cfg == nil || !a.cfg.Terminal.Follow {
 		a.termEnv = nil
 		a.termWritten = ""
 		return

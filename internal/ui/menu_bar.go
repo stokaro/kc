@@ -108,7 +108,7 @@ func (a *App) panelMenuItems(idx int) []menubar.Item {
 // fileMenuItems lists the File menu: actions on the selected objects of the
 // active panel, with the same checks as the function key bar.
 func (a *App) fileMenuItems() []menubar.Item {
-	idx := a.activePanel
+	idx := a.activeIndex()
 	caps := a.capabilitiesForPanel(a.activePanelRef())
 	list := a.panelListActive(idx)
 	view := "&View"
@@ -159,10 +159,7 @@ func (a *App) commandMenuItems() []menubar.Item {
 	return []menubar.Item{
 		{Label: "&User menu", Shortcut: "F2", Disabled: !caps.HasContextMenu, Run: a.panelAction(PanelActionMenu)},
 		menubar.Separator(),
-		{Label: "&Swap panels", Shortcut: "C-u", Run: func() tea.Cmd {
-			a.swapPanels()
-			return nil
-		}},
+		{Label: "&Swap panels", Shortcut: "C-u", Run: a.swapPanels},
 		{Label: "Switch panels &on/off", Shortcut: "C-o", Run: a.toggleTerminal},
 		{Label: "Copy &command", Shortcut: "M-c", Run: a.copyPanelCommand},
 		{Label: "Compare ob&jects", Shortcut: "C-x C-d", Run: a.compareSelectedObjects},
@@ -191,7 +188,7 @@ func (a *App) commandMenuItems() []menubar.Item {
 func (a *App) optionsMenuItems() []menubar.Item {
 	return []menubar.Item{
 		{Label: "Panel &width", Shortcut: "M-w", Run: func() tea.Cmd {
-			return tea.Batch(a.cyclePanelWidth(a.activePanel)...)
+			return tea.Batch(a.cyclePanelWidth(a.activeIndex())...)
 		}},
 		menubar.Separator(),
 		{Label: "&Left panel options...", Shortcut: "M-F1", Disabled: !a.panelVisible(0), Run: func() tea.Cmd {
@@ -350,28 +347,22 @@ func (a *App) panelListActive(idx int) bool {
 // openMenuBar opens the menu bar on the menu used last time, or on menu i
 // when i >= 0. It does nothing while the terminal is fullscreen.
 func (a *App) openMenuBar(i int) {
-	if a.showTerminal {
-		return
-	}
-	a.prefixes.DropEsc()
-	if i < 0 {
-		a.menuBar.Open(a.menuBarMenus(), a.width)
-	} else {
-		a.menuBar.OpenAt(a.menuBarMenus(), a.width, i)
-	}
+	// The screen drops a pending Esc and builds the menus again
+	// (menuBarMenus).
+	a.screen.OpenMenu(i)
 	a.invalidateView("menu bar open")
 }
 
 // handleMenuBarKey gives a key to the open menu bar.
 func (a *App) handleMenuBarKey(msg tea.KeyPressMsg) tea.Cmd {
-	cmd := a.menuBar.HandleKey(msg)
+	cmd := a.screen.Menu().HandleKey(msg)
 	a.invalidateView("menu bar key")
 	return cmd
 }
 
 // handleMenuBarMouse gives a mouse event to the open menu bar.
 func (a *App) handleMenuBarMouse(msg tea.MouseMsg) tea.Cmd {
-	cmd := a.menuBar.HandleMouse(msg)
+	cmd := a.screen.Menu().HandleMouse(msg)
 	a.invalidateView("menu bar mouse")
 	return cmd
 }
@@ -386,7 +377,7 @@ func (a *App) menuBarVisible() bool {
 // visible menu bar is drawn there, 0 when the setting is off or the
 // terminal is fullscreen (C-o), which covers the whole screen as in mc.
 func (a *App) menuBarRows() int {
-	if a.showTerminal || !a.menuBarVisible() {
+	if a.screen.ShellFull() || !a.menuBarVisible() {
 		return 0
 	}
 	return 1
@@ -394,7 +385,7 @@ func (a *App) menuBarRows() int {
 
 // renderIdleMenuBar draws the visible menu bar while no menu is open.
 func (a *App) renderIdleMenuBar() string {
-	return menubar.RenderTitles(menuBarTitles(), a.width)
+	return menubar.RenderTitles(menuBarTitles(), a.screenWidth())
 }
 
 // handleIdleMenuBarMouse opens the menu whose title a left button press on
@@ -430,5 +421,5 @@ func (a *App) toggleMenuBarVisible() tea.Cmd {
 // drop-down anchored under a cell of the screen's own top row
 // (menubar.Bar.OpenAnchored) leaves that row as it is.
 func (a *App) overlayMenuBar(screen string) string {
-	return tuiapp.OverlayMenu(&a.menuBar, screen, a.width, a.height)
+	return tuiapp.OverlayMenu(a.screen.Menu(), screen, a.screenWidth(), a.screenHeight())
 }

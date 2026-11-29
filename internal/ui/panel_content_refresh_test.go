@@ -132,7 +132,7 @@ func TestBackgroundResultsPassDialogs(t *testing.T) {
 	spy := &contentSpyWidget{}
 	app.leftPanel.RegisterMode(PanelModeManifest, func(*Panel) PanelWidget { return spy })
 	app.leftPanel.SetMode(t.Context(), PanelModeManifest)
-	app.showTerminal = true // the default route skips panels then
+	app.screen.SetShellFull(true) // the default route skips panels then
 
 	app.Update(spyBackgroundMsg{})
 	if len(spy.background) != 1 {

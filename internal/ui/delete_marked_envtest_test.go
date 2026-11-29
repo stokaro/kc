@@ -64,8 +64,8 @@ func markedDeleteApp(t *testing.T) (*App, crclient.Client, string, map[string]*c
 	app.cancel()
 	app.ctx, app.cancel = context.WithCancel(ctx)
 	t.Cleanup(app.cancel)
-	app.width, app.height = 120, 30
-	model, _ := app.Update(tea.WindowSizeMsg{Width: app.width, Height: app.height})
+	setScreenSize(app, 120, 30)
+	model, _ := app.Update(tea.WindowSizeMsg{Width: app.screenWidth(), Height: app.screenHeight()})
 	app = model.(*App)
 	app.clPool = kccluster.NewPool(time.Minute, 0)
 	app.clPool.Start()
@@ -134,8 +134,8 @@ func TestDeleteMarkedSetEnvtest(t *testing.T) {
 	pressApp(app, keyF8)
 	d := app.deleteConfirm
 	wantNames := []string{ns + "/ux-a", ns + "/ux-b", ns + "/ux-c"}
-	if app.modalManager.TopName() != "delete_confirm" || d.title != "Delete 3 marked configmaps?" || !slices.Equal(d.names, wantNames) || d.context != "envtest" {
-		t.Fatalf("dialog %q: %q %v in %q, want the three marked configmaps in envtest", app.modalManager.TopName(), d.title, d.names, d.context)
+	if app.screen.Modals().TopName() != "delete_confirm" || d.title != "Delete 3 marked configmaps?" || !slices.Equal(d.names, wantNames) || d.context != "envtest" {
+		t.Fatalf("dialog %q: %q %v in %q, want the three marked configmaps in envtest", app.screen.Modals().TopName(), d.title, d.names, d.context)
 	}
 
 	// Another client works while the dialog is open.

@@ -49,11 +49,11 @@ func attachShell(t *testing.T, app *App) *ptyInput {
 	t.Helper()
 	outR, outW := io.Pipe()
 	in := &ptyInput{}
-	if _, err := app.terminal.Attach(outR, in); err != nil {
+	if _, err := app.screen.Shell().Attach(outR, in); err != nil {
 		t.Fatalf("attach: %v", err)
 	}
 	t.Cleanup(func() {
-		_ = app.terminal.Close()
+		_ = app.screen.Shell().Close()
 		_ = outW.Close()
 	})
 	return in
@@ -78,15 +78,15 @@ type routingState struct {
 
 func routingStateOf(ctx context.Context, a *App) routingState {
 	return routingState{
-		active: a.activePanel,
+		active: a.activeIndex(),
 		left:   a.leftPanel, right: a.rightPanel,
 		leftMode: a.leftPanel.Mode(), rightMode: a.rightPanel.Mode(),
 		leftPath: a.leftPanel.GetCurrentPath(), rightPath: a.rightPanel.GetCurrentPath(),
 		leftRow:   a.leftPanel.currentSelectionID(ctx),
-		leftWidth: a.leftPanelWidthPercent, rightWidth: a.rightPanelWidthPercent,
-		fullScreen:  a.showTerminal,
-		modal:       a.modalManager.TopName(),
-		menuBar:     a.menuBar.IsOpen(),
+		leftWidth: a.screen.Split(), rightWidth: 100 - a.screen.Split(),
+		fullScreen:  a.screen.ShellFull(),
+		modal:       a.screen.Modals().TopName(),
+		menuBar:     a.screen.Menu().IsOpen(),
 		quickSearch: a.leftPanel.QuickSearchActive() || a.rightPanel.QuickSearchActive(),
 		escPrefix:   a.escPending(), ctrlX: ctrlXPending(a),
 	}
@@ -164,7 +164,7 @@ func TestFullScreenTerminalSendsEveryKeyToTheShell(t *testing.T) {
 			t.Parallel()
 			app, shell := shellKeysApp(t)
 			pressKeys(app, ctrlKey('o'))
-			if !app.showTerminal {
+			if !app.screen.ShellFull() {
 				t.Fatal("C-o did not show the full-screen terminal")
 			}
 			shell.take()
@@ -189,10 +189,10 @@ func TestFullScreenTerminalKeepsCtrlO(t *testing.T) {
 	app, shell := shellKeysApp(t)
 	pressKeys(app, ctrlKey('o'))
 	pressKeys(app, ctrlKey('o'))
-	if app.showTerminal {
+	if app.screen.ShellFull() {
 		t.Fatal("the second C-o did not return to the panels")
 	}
-	if strings.Contains(app.terminal.View().Content, "\n") {
+	if strings.Contains(app.screen.Shell().View().Content, "\n") {
 		t.Fatal("the terminal still draws itself full screen")
 	}
 	if got := shell.take(); got != "" {
@@ -251,7 +251,7 @@ func TestTypedShellLineSendsEditingKeysToTheShell(t *testing.T) {
 			t.Parallel()
 			app, shell := shellKeysApp(t)
 			pressKeys(app, textKey('l'), textKey('s'))
-			if line, _ := app.terminal.Line(); line != "ls" || !app.terminal.HasInput() {
+			if line, _ := app.screen.Shell().Line(); line != "ls" || !app.screen.Shell().HasInput() {
 				t.Fatalf("shell line = %q, want ls", line)
 			}
 			shell.take()
@@ -311,7 +311,7 @@ func TestTypedShellLineLeavesPanelKeys(t *testing.T) {
 		t.Parallel()
 		app, shell := typed(t)
 		pressKeys(app, tea.KeyPressMsg{Code: tea.KeyF1, Mod: tea.ModAlt})
-		if app.modalManager.TopName() == "" {
+		if app.screen.Modals().TopName() == "" {
 			t.Error("no dialog opened")
 		}
 		if got := shell.take(); got != "" {
@@ -322,7 +322,7 @@ func TestTypedShellLineLeavesPanelKeys(t *testing.T) {
 		t.Parallel()
 		app, shell := typed(t)
 		pressKeys(app, tea.KeyPressMsg{Code: tea.KeyF9})
-		if !app.menuBar.IsOpen() {
+		if !app.screen.Menu().IsOpen() {
 			t.Error("the menu bar is closed")
 		}
 		if got := shell.take(); got != "" {
@@ -333,7 +333,7 @@ func TestTypedShellLineLeavesPanelKeys(t *testing.T) {
 		t.Parallel()
 		app, shell := typed(t)
 		pressKeys(app, ctrlKey('o'))
-		if !app.showTerminal {
+		if !app.screen.ShellFull() {
 			t.Error("the terminal is not full screen")
 		}
 		if got := shell.take(); got != "" {
@@ -355,13 +355,13 @@ func TestTypedShellLineLeavesPanelKeys(t *testing.T) {
 			if got := shell.take(); got != tc.want {
 				t.Errorf("the shell read %q, want %q", got, tc.want)
 			}
-			if app.terminal.HasInput() {
+			if app.screen.Shell().HasInput() {
 				t.Fatal("the shell line still holds the keyboard")
 			}
 			// The keys are the panels' again: Tab switches panels.
-			active := app.activePanel
+			active := app.activeIndex()
 			pressKeys(app, tabKey)
-			if app.activePanel == active {
+			if app.activeIndex() == active {
 				t.Error("Tab did not switch panels after the line ended")
 			}
 			if got := shell.take(); got != "" {
@@ -394,13 +394,13 @@ func TestShellLineStaysEmptyAfterKeysThatAddNoText(t *testing.T) {
 			if got := shell.take(); got != tc.read {
 				t.Fatalf("the shell read %q, want %q", got, tc.read)
 			}
-			active := app.activePanel
+			active := app.activeIndex()
 			pressKeys(app, tabKey)
 			got := shell.take()
-			if tc.tabToPane && (app.activePanel == active || got != "") {
+			if tc.tabToPane && (app.activeIndex() == active || got != "") {
 				t.Errorf("Tab did not switch panels (shell read %q)", got)
 			}
-			if !tc.tabToPane && (app.activePanel != active || got != "\t") {
+			if !tc.tabToPane && (app.activeIndex() != active || got != "\t") {
 				t.Errorf("Tab did not reach the shell (shell read %q)", got)
 			}
 		})
@@ -437,20 +437,20 @@ func TestFullScreenTerminalEditsTheTypedShellLine(t *testing.T) {
 				app.Update(m)
 			}
 			pressKeys(app, ctrlKey('o'))
-			if app.showTerminal {
+			if app.screen.ShellFull() {
 				t.Fatal("C-o did not return to the panels")
 			}
-			if line, known := app.terminal.Line(); line != tc.line || known != tc.known {
+			if line, known := app.screen.Shell().Line(); line != tc.line || known != tc.known {
 				t.Errorf("shell line = %q, %v; want %q, %v", line, known, tc.line, tc.known)
 			}
 			shell.take()
-			active := app.activePanel
+			active := app.activeIndex()
 			pressKeys(app, tabKey)
 			got := shell.take()
-			if tc.tabToPane && (app.activePanel == active || got != "") {
+			if tc.tabToPane && (app.activeIndex() == active || got != "") {
 				t.Errorf("Tab did not switch panels (shell read %q)", got)
 			}
-			if !tc.tabToPane && (app.activePanel != active || got != "\t") {
+			if !tc.tabToPane && (app.activeIndex() != active || got != "\t") {
 				t.Errorf("Tab did not reach the shell (shell read %q)", got)
 			}
 		})
@@ -470,8 +470,8 @@ func TestShellLineKeyEndsEscPrefix(t *testing.T) {
 	if got := shell.take(); got != "lsx\x154" {
 		t.Errorf("the shell read %q, want %q", got, "lsx\x154")
 	}
-	if app.escPending() || app.modalManager.TopName() != "" {
-		t.Errorf("kc took a key: Esc prefix %v, dialog %q", app.escPending(), app.modalManager.TopName())
+	if app.escPending() || app.screen.Modals().TopName() != "" {
+		t.Errorf("kc took a key: Esc prefix %v, dialog %q", app.escPending(), app.screen.Modals().TopName())
 	}
 }
 
@@ -488,12 +488,12 @@ func TestTypedShellLineComesBeforeCommandHotkeys(t *testing.T) {
 	if got := shell.take(); got != "ls\x1b1" {
 		t.Errorf("the shell read %q, want %q", got, "ls\x1b1")
 	}
-	if name := app.modalManager.TopName(); name != "" {
+	if name := app.screen.Modals().TopName(); name != "" {
 		t.Errorf("the hotkey opened %q", name)
 	}
 	// With an empty line the hotkey runs.
 	pressKeys(app, ctrlKey('c'), altKey('1', false))
-	if name := app.modalManager.TopName(); name != commandConfirmModal {
+	if name := app.screen.Modals().TopName(); name != commandConfirmModal {
 		t.Errorf("the hotkey on an empty line opened %q, want the confirmation", name)
 	}
 }

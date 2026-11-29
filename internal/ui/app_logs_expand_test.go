@@ -51,7 +51,7 @@ func newExpandFixture(t *testing.T, lines ...string) *expandFixture {
 	t.Helper()
 	f := &expandFixture{app: NewApp(), body: &lineBody{lines: make(chan string, 64)}}
 	t.Cleanup(f.app.cancel)
-	f.app.width, f.app.height = 100, 30
+	setScreenSize(f.app, 100, 30)
 	f.app.setPanelMode(t.Context(), f.app.rightPanel, PanelModeLogs, "test")
 	f.w = logswidget.New(panelcontent.WidgetDeps{}, logswidget.Options{
 		Source: func(req logswidget.Request) logswidget.Open {
@@ -99,7 +99,7 @@ func (f *expandFixture) streamState() (opens int, canceled bool) {
 // expandedViewer returns the full-screen viewer F3 opened.
 func expandedViewer(t *testing.T, app *App) *LogsViewer {
 	t.Helper()
-	m := app.modalManager.Active()
+	m := app.screen.Modals().Active()
 	if m == nil {
 		t.Fatal("no full-screen viewer open")
 	}
@@ -134,7 +134,7 @@ func runWithin(t *testing.T, cmd tea.Cmd) tea.Msg {
 func TestExpandLogsAdoptsThePanelSession(t *testing.T) {
 	f := newExpandFixture(t, "a1", "a2")
 	app := f.app
-	app.activePanel = 1
+	app.screen.SetFocus(1)
 	if caps := app.capabilitiesForPanel(app.rightPanel); !caps.CanView {
 		t.Fatal("F3 must be enabled in a Logs panel with a stream")
 	}
@@ -167,7 +167,7 @@ func TestExpandLogsAdoptsThePanelSession(t *testing.T) {
 	}
 
 	// Closing the viewer closes only the follower.
-	app.modalManager.Active().Close()
+	app.screen.Modals().Active().Close()
 	app.hideModal()
 	if msg := runWithin(t, readCmd); msg != nil {
 		v.Update(msg)

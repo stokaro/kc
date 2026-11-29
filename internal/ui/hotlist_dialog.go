@@ -146,7 +146,7 @@ func (a *App) undoHotlist() tea.Cmd {
 
 // addCurrentToHotlist adds the active panel's location to the hotlist.
 func (a *App) addCurrentToHotlist() (string, error) {
-	loc, ok := a.panelLocation(a.activePanel)
+	loc, ok := a.panelLocation(a.activeIndex())
 	if !ok {
 		return "", fmt.Errorf("the panel has no location")
 	}
@@ -183,7 +183,7 @@ const hotlistTitle = "Hotlist: Enter go, Ins add, F2 save view, F4 update, F6 re
 // named view with its list settings, F4 stores the current settings in the
 // highlighted view, F6 renames, Del removes.
 func (a *App) showHotlist() tea.Cmd {
-	idx := a.activePanel
+	idx := a.activeIndex()
 	picker := NewScopePickerModel(hotlistChoices(a.hotlist), "", func(c scopeChoice) tea.Cmd {
 		i, ok := choiceIndex(&c, len(a.hotlist))
 		if !ok {
@@ -248,7 +248,7 @@ func (a *App) showHotlist() tea.Cmd {
 	picker.emptyText = hotlistEmptyText
 	modal := NewModal(hotlistTitle, picker)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(hotlistModalKey, modal)
+	a.screen.Modals().Register(hotlistModalKey, modal)
 	a.configureModalWindow(modal, idx, "", hotlistWidth, hotlistHeight(len(a.hotlist)))
 	a.showModal(hotlistModalKey)
 	return nil
@@ -265,7 +265,7 @@ func hotlistHeight(n int) int { return min(max(n, 4)+3, 20) }
 // dialog to the entries. A change made from a dialog on top of the hotlist
 // (F2 save, F6 rename) shows when that dialog closes.
 func (a *App) refreshHotlistDialog(at int) {
-	modal := a.modalManager.Window(hotlistModalKey)
+	modal := a.screen.Modals().Window(hotlistModalKey)
 	if modal == nil || !modal.IsVisible() {
 		return
 	}
@@ -277,14 +277,14 @@ func (a *App) refreshHotlistDialog(at int) {
 	if at >= 0 {
 		picker.selectValue(strconv.Itoa(at))
 	}
-	a.configureModalWindow(modal, a.activePanel, "", hotlistWidth, hotlistHeight(len(a.hotlist)))
+	a.configureModalWindow(modal, a.activeIndex(), "", hotlistWidth, hotlistHeight(len(a.hotlist)))
 	a.invalidateView("hotlist changed")
 }
 
 // showHistoryList opens the active panel's history (M-H), newest first.
 // Choosing an entry moves the history cursor there, like M-y and M-u.
 func (a *App) showHistoryList() tea.Cmd {
-	idx := a.activePanel
+	idx := a.activeIndex()
 	entries, cur := a.panelHistory(idx).Entries()
 	choices := locationChoices(entries)
 	if cur >= 0 && cur < len(choices) {
@@ -308,7 +308,7 @@ func (a *App) showHistoryList() tea.Cmd {
 	})
 	modal := NewModal("History", picker)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(historyModalKey, modal)
+	a.screen.Modals().Register(historyModalKey, modal)
 	a.configureModalWindow(modal, idx, "", 70, min(max(len(choices), 4)+3, 20))
 	a.showModal(historyModalKey)
 	return nil

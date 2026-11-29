@@ -14,8 +14,8 @@ func TestSwapPanelsKeepsFolderNavOnItsSide(t *testing.T) {
 	a.installFolderNavHandlers()
 
 	a.swapPanels()
-	if a.activePanel != 1 {
-		t.Fatalf("after swap, activePanel = %d, want 1", a.activePanel)
+	if a.activeIndex() != 1 {
+		t.Fatalf("after swap, activePanel = %d, want 1", a.activeIndex())
 	}
 
 	ctx := t.Context()
@@ -28,8 +28,8 @@ func TestSwapPanelsKeepsFolderNavOnItsSide(t *testing.T) {
 	if got := a.leftNav.Steps(); len(got) != 0 {
 		t.Fatalf("left steps = %v, want root", got)
 	}
-	if a.activePanel != 1 {
-		t.Fatalf("after Enter, activePanel = %d, want 1", a.activePanel)
+	if a.activeIndex() != 1 {
+		t.Fatalf("after Enter, activePanel = %d, want 1", a.activeIndex())
 	}
 
 	a.rightPanel.ResetSelectionTop(ctx)
@@ -37,7 +37,7 @@ func TestSwapPanelsKeepsFolderNavOnItsSide(t *testing.T) {
 	if got := a.rightNav.Steps(); len(got) != 0 {
 		t.Fatalf("after back, right steps = %v, want root", got)
 	}
-	if a.activePanel != 1 {
-		t.Fatalf("after back, activePanel = %d, want 1", a.activePanel)
+	if a.activeIndex() != 1 {
+		t.Fatalf("after back, activePanel = %d, want 1", a.activeIndex())
 	}
 }

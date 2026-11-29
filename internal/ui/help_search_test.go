@@ -80,18 +80,18 @@ func TestHelpSearchEscEndsTheSearchOnly(t *testing.T) {
 	a.showHelp(help.Panels)
 	helpType(a, "/")
 	helpType(a, "quit")
-	if !strings.Contains(helpText(a), "Search: quit") || a.modalManager.TopName() != helpModalName {
-		t.Fatalf("top %q: q must be text while searching", a.modalManager.TopName())
+	if !strings.Contains(helpText(a), "Search: quit") || a.screen.Modals().TopName() != helpModalName {
+		t.Fatalf("top %q: q must be text while searching", a.screen.Modals().TopName())
 	}
 	helpPress(a, tea.KeyEscape)
 	if strings.Contains(helpText(a), "Search: quit") {
 		t.Fatal("Esc did not end the search")
 	}
-	if a.modalManager.TopName() != helpModalName || a.helpViewer.Page() != help.Panels {
-		t.Fatalf("Esc closed the help or changed the page: top %q, page %q", a.modalManager.TopName(), a.helpViewer.Page())
+	if a.screen.Modals().TopName() != helpModalName || a.helpViewer.Page() != help.Panels {
+		t.Fatalf("Esc closed the help or changed the page: top %q, page %q", a.screen.Modals().TopName(), a.helpViewer.Page())
 	}
 	helpPress(a, tea.KeyEscape)
-	if a.modalManager.IsVisible() {
+	if a.screen.Modals().IsVisible() {
 		t.Fatal("Esc after the search did not close the help")
 	}
 }

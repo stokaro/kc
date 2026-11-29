@@ -19,7 +19,7 @@ var leasesGVR = schema.GroupVersionResource{Group: "coordination.k8s.io", Versio
 
 func typeCatalogPicker(t *testing.T, a *App) (*Modal, *ScopePickerModel) {
 	t.Helper()
-	modal := a.modalManager.Window(typeCatalogModalKey)
+	modal := a.screen.Modals().Window(typeCatalogModalKey)
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("the type dialog is not open")
 	}

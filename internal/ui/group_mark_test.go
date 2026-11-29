@@ -44,7 +44,7 @@ func sendApp(app *App, msg tea.Msg) []tea.Msg {
 // and delivers the answer.
 func answerMarkGroup(t *testing.T, app *App, pattern string) {
 	t.Helper()
-	if app.modalManager.TopName() != markGroupModal {
+	if app.screen.Modals().TopName() != markGroupModal {
 		t.Fatal("the pattern dialog is not open")
 	}
 	keys := []tea.KeyPressMsg{{Code: tea.KeyBackspace}}
@@ -57,7 +57,7 @@ func answerMarkGroup(t *testing.T, app *App, pattern string) {
 			sendApp(app, res)
 		}
 	}
-	if app.modalManager.TopName() == markGroupModal {
+	if app.screen.Modals().TopName() == markGroupModal {
 		t.Fatal("the pattern dialog stayed open after Enter")
 	}
 }
@@ -144,7 +144,7 @@ func TestGroupMarkDialog(t *testing.T) {
 		for _, msg := range pressDialog(t, app, tea.KeyPressMsg{Code: tea.KeyEscape}) {
 			sendApp(app, msg)
 		}
-		if app.modalManager.TopName() == markGroupModal {
+		if app.screen.Modals().TopName() == markGroupModal {
 			t.Fatal("Esc left the dialog open")
 		}
 		if got := markedRowIDs(app); len(got) != 0 {
@@ -174,7 +174,7 @@ func TestGroupMarkDialog(t *testing.T) {
 	t.Run("not outside a list", func(t *testing.T) {
 		app := markTestApp(t)
 		app.leftPanel.SetMode(t.Context(), PanelModeDescribe)
-		if sendApp(app, panelcontent.MarkGroupRequest{Mark: true}); app.modalManager.TopName() == markGroupModal {
+		if sendApp(app, panelcontent.MarkGroupRequest{Mark: true}); app.screen.Modals().TopName() == markGroupModal {
 			t.Fatal("the dialog opened on a Describe panel")
 		}
 	})
@@ -196,7 +196,7 @@ func TestGroupMarkKeysGoToTypedShellLine(t *testing.T) {
 		if got := shell.take(); got != string(r) {
 			t.Fatalf("the shell read %q, want %q", got, string(r))
 		}
-		if top := app.modalManager.TopName(); top != "" {
+		if top := app.screen.Modals().TopName(); top != "" {
 			t.Fatalf("%q opened %s while the shell line has text", string(r), top)
 		}
 	}

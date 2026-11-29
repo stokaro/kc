@@ -12,6 +12,32 @@ version's heading.
 
 ## Unreleased
 
+### Added
+
+- `app.Options.Terminal`: a shell the program made itself with `shell.New`,
+  in place of the one `Options.Shell` makes.
+- `app.Options.Layout`: the program changes the screen's arrangement, such
+  as rows it adds under the panels (`Layout.Extra`) or its own rule for the
+  menu bar row. The screen sizes the panels, places windows and draws
+  frames by it.
+- `app.Options.Frame`: the program's own frame at the panels, which the
+  screen draws with `Layout.Render` and the open menu bar over it.
+- `app.Options.Route`: the program's steps of the key walk, in the screen's
+  order.
+- `app.Options.Mouse` and `app.Options.Paste`: the program sees a mouse
+  event or pasted text at the panels before the screen does.
+- `app.Options.UpdatePanel`: the screen hands a message to a panel through
+  the program, for panels that wrap a `panel.Panel`.
+- `app.Screen.Menu`, `Prefixes`, `Split` and `Layout` return the menu bar,
+  the Esc and C-x prefixes, the left panel's share of the width and the
+  arrangement of the screen.
+- `app.Screen.Relayout` sizes the panels again after the program's layout
+  changed; `Invalidate` drops the frame `View` keeps.
+- `app.Screen.SetContext` replaces the run context the screen hands to the
+  panels.
+- `app.Screen.SetShellFull` covers the screen with the shell, or shows the
+  panels again, without starting a shell or resizing the panels.
+
 ## v0.3.0 - 2026-11-29
 
 The rest of kc's mc interface: the function keys, the dialog stack and the

@@ -48,8 +48,8 @@ func markGroupTitle(mark bool) string {
 // showMarkGroupDialog opens the pattern dialog for the active panel. It
 // works on lists only, as the "+" and "-" keys do.
 func (a *App) showMarkGroupDialog(mark bool) tea.Cmd {
-	idx := a.activePanel
-	if !a.panelListActive(idx) || a.modalManager == nil {
+	idx := a.activeIndex()
+	if !a.panelListActive(idx) {
 		return nil
 	}
 	title := markGroupTitle(mark)
@@ -73,7 +73,7 @@ func (a *App) showMarkGroupDialog(mark bool) tea.Cmd {
 	})}
 	modal := NewModal(title, model)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(markGroupModal, modal)
+	a.screen.Modals().Register(markGroupModal, modal)
 	a.configureModalWindow(modal, idx, "", 50, 7)
 	a.showModal(markGroupModal)
 	return nil

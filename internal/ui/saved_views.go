@@ -85,11 +85,11 @@ func (a *App) promptViewName(idx, entry int) tea.Cmd {
 			return viewNameMsg{Panel: idx, Entry: entry, Name: strings.TrimSpace(res.Value), Confirm: res.Confirm, Close: res.Close}
 		},
 	})
-	m := a.modalManager.Window(viewNameModalKey)
+	m := a.screen.Modals().Window(viewNameModalKey)
 	if m == nil {
 		m = NewModal(label, modal)
 		m.SetEsc(tuimodal.EscOnce)
-		a.modalManager.Register(viewNameModalKey, m)
+		a.screen.Modals().Register(viewNameModalKey, m)
 	} else {
 		m.SetContent(modal)
 		m.SetTitle(label)

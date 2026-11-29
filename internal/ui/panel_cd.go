@@ -16,10 +16,10 @@ const cdErrorToast = 4 * time.Second
 // reports false when the line is not a plain cd (or kc does not know the
 // whole line); then Enter goes to the shell as usual.
 func (a *App) interceptShellCd() (tea.Cmd, bool) {
-	if a.terminal == nil {
+	if a.screen.Shell() == nil {
 		return nil, false
 	}
-	line, ok := a.terminal.Line()
+	line, ok := a.screen.Shell().Line()
 	if !ok {
 		return nil, false
 	}
@@ -27,9 +27,9 @@ func (a *App) interceptShellCd() (tea.Cmd, bool) {
 	if errors.Is(err, errNotCd) {
 		return nil, false
 	}
-	ctrllog.FromContext(a.ctx).WithName("shellCd").Info("cd from the shell line", "line", line, "panel", a.activePanel)
+	ctrllog.FromContext(a.ctx).WithName("shellCd").Info("cd from the shell line", "line", line, "panel", a.activeIndex())
 	// The typed text is in the shell's line editor; C-u discards it there.
-	discard := a.terminal.DiscardLine()
+	discard := a.screen.Shell().DiscardLine()
 	a.invalidateView("shell cd")
 	a.invalidateTerminalArea("shell cd")
 	if err != nil {
@@ -41,7 +41,7 @@ func (a *App) interceptShellCd() (tea.Cmd, bool) {
 // runCd moves the active panel as req says. A cd that fails leaves the
 // panel where it was, as a shell's cd does (ADR 0384).
 func (a *App) runCd(req cdRequest) tea.Cmd {
-	idx := a.activePanel
+	idx := a.activeIndex()
 	p := req.path
 	if req.previous {
 		prev := a.prevLocation[idx]

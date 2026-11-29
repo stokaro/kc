@@ -63,13 +63,13 @@ func (a *App) dashboardOpen() bool { return a.dash != nil && a.dash.open }
 // restores the last dashboard when that was of the same context, scope
 // and target.
 func (a *App) showDashboard() tea.Cmd {
-	conn := a.ownConn(a.activePanel)
+	conn := a.ownConn(a.activeIndex())
 	if conn.cluster() == nil {
 		return a.ShowToast("Dashboard: not connected to a cluster", linkToastTTL)
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
 	defer cancel()
-	scope := a.overviewNamespace(a.activePanel)
+	scope := a.overviewNamespace(a.activeIndex())
 	return a.openDashboard(conn, scope, a.dashboardTarget(ctx, conn, scope))
 }
 
@@ -78,7 +78,7 @@ func (a *App) showDashboard() tea.Cmd {
 // one the row was read from.
 func (a *App) dashboardTarget(ctx context.Context, conn *panelConn, scope string) dashboard.Target {
 	t := dashboard.Target{Kind: dashboard.KindScope, Namespace: scope}
-	p := a.panelByIndex(a.activePanel)
+	p := a.panelByIndex(a.activeIndex())
 	if p == nil {
 		return t
 	}
@@ -115,7 +115,7 @@ func (a *App) openDashboard(conn *panelConn, scope string, target dashboard.Targ
 	}
 	d := a.dash
 	if d.engine == nil {
-		cl, cfg, root := conn.cluster(), a.ensurePanelConfig(a.panelByIndex(a.activePanel)), a.ctx
+		cl, cfg, root := conn.cluster(), a.ensurePanelConfig(a.panelByIndex(a.activeIndex())), a.ctx
 		deps := a.connDeps(conn, cfg)
 		d.engine = newGatedInfo(root, cl.CanListWatchAllNamespaces, cl.CanListWatchInNamespace, scope, func() infowidget.Summarizer {
 			return models.NewOverviewInfo(deps, scope)
@@ -134,7 +134,7 @@ func (a *App) openDashboard(conn *panelConn, scope string, target dashboard.Targ
 	}
 	d.open = true
 	a.dash.window = a.window
-	sized, _ := d.model.Update(dashboardSize(a.width, a.height))
+	sized, _ := d.model.Update(dashboardSize(a.screenWidth(), a.screenHeight()))
 	ctrllog.FromContext(a.ctx).WithName("dashboard").Info("dashboard opened", "context", key.ContextName, "scope", scope, "target", target.Key())
 	a.invalidateView("dashboard open")
 	return tea.Batch(sized, d.model.Start())
@@ -230,10 +230,10 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 		cmd, _ := d.model.Update(dashboardSize(ws.Width, ws.Height))
 		return cmd, false
 	}
-	if a.modalManager != nil && a.modalManager.IsVisible() {
+	if a.screen.Modals().IsVisible() {
 		return nil, false
 	}
-	if a.menuBar.IsOpen() {
+	if a.screen.Menu().IsOpen() {
 		switch msg := msg.(type) {
 		case tea.KeyPressMsg:
 			return a.handleMenuBarKey(msg), true
@@ -246,18 +246,18 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 		return a.dashboardPress(msg), true
 	case tea.MouseClickMsg:
 		// A click is an action of its own: a pending Esc is dropped.
-		a.prefixes.DropEsc()
+		a.screen.Prefixes().DropEsc()
 		m := msg.Mouse()
 		switch {
-		case m.Y == a.height-1:
+		case m.Y == a.screenHeight()-1:
 			return a.dashboardFunctionKeyClick(m.X), true
 		case m.Y == 0 && m.Button == tea.MouseLeft:
 			if i := menubar.TitleIndex(d.model.Menus(nil), m.X); i >= 0 {
-				a.menuBar.OpenAt(d.model.Menus(a.dashboardKey), a.width, i)
+				a.screen.Menu().OpenAt(d.model.Menus(a.dashboardKey), a.screenWidth(), i)
 				a.invalidateView("dashboard menu")
 			} else if x, w := d.model.StateCell(); m.X >= x && m.X < x+w {
 				// The state: the Range menu hangs under it.
-				a.menuBar.OpenAnchored(d.model.Menus(a.dashboardKey), a.width, dashboard.RangeMenu, x+w)
+				a.screen.Menu().OpenAnchored(d.model.Menus(a.dashboardKey), a.screenWidth(), dashboard.RangeMenu, x+w)
 				a.invalidateView("dashboard range popup")
 			}
 			return nil, true
@@ -277,7 +277,7 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 // to the panels, as it did when Esc closed the dashboard at once (ADR 0381).
 func (a *App) dashboardPress(press tea.KeyPressMsg) tea.Cmd {
 	if d, ok := tuikeys.MetaDigit(press); ok {
-		a.prefixes.DropEsc()
+		a.screen.Prefixes().DropEsc()
 		fk, _ := digitFunctionKeyName(d)
 		return a.dashboardKey(fk)
 	}
@@ -288,17 +288,18 @@ func (a *App) dashboardPress(press tea.KeyPressMsg) tea.Cmd {
 		}
 		return a.dashboardKey(key)
 	}
-	a.prefixes.DropEsc()
+	a.screen.Prefixes().DropEsc()
 	if fk, ok := digitFunctionKeyName(key); ok {
 		return a.dashboardKey(fk)
 	}
 	back := a.dashboardKey("esc")
-	if a.menuBar.IsOpen() || (a.modalManager != nil && a.modalManager.IsVisible()) {
+	if a.screen.Menu().IsOpen() || a.screen.Modals().IsVisible() {
 		return back
 	}
 	if !a.dashboardOpen() {
-		_, cmd := a.handleKeyMsg(press, nil)
-		return tea.Batch(back, cmd)
+		// No dialog and no menu are open here, so the screen walks the
+		// key through kc's steps (keyRoute).
+		return tea.Batch(back, a.screen.Update(press))
 	}
 	return tea.Batch(back, a.dashboardPress(press))
 }
@@ -306,10 +307,10 @@ func (a *App) dashboardPress(press tea.KeyPressMsg) tea.Cmd {
 // dashboardEscTimeout steps back when a lone Esc waited out the Esc
 // timeout, unless a dialog or the menu bar opened in the meantime.
 func (a *App) dashboardEscTimeout(msg tuikeys.EscTimeoutMsg) tea.Cmd {
-	if !a.prefixes.Expire(msg) {
+	if !a.screen.Prefixes().Expire(msg) {
 		return nil
 	}
-	if a.menuBar.IsOpen() || (a.modalManager != nil && a.modalManager.IsVisible()) {
+	if a.screen.Menu().IsOpen() || a.screen.Modals().IsVisible() {
 		a.invalidateView("dashboard esc timeout")
 		return nil
 	}
@@ -328,11 +329,11 @@ func (a *App) dashboardKey(key string) tea.Cmd {
 	case "f1":
 		return a.showHelp(help.Dashboard)
 	case "f2":
-		a.menuBar.OpenAt(d.model.Menus(a.dashboardKey), a.width, dashboard.RangeMenu)
+		a.screen.Menu().OpenAt(d.model.Menus(a.dashboardKey), a.screenWidth(), dashboard.RangeMenu)
 		a.invalidateView("dashboard range menu")
 		return nil
 	case "f9":
-		a.menuBar.Open(d.model.Menus(a.dashboardKey), a.width)
+		a.screen.Menu().Open(d.model.Menus(a.dashboardKey), a.screenWidth())
 		a.invalidateView("dashboard menu")
 		return nil
 	}
@@ -342,7 +343,7 @@ func (a *App) dashboardKey(key string) tea.Cmd {
 // dashboardFunctionKeyClick runs the F-key under column x of the bar.
 func (a *App) dashboardFunctionKeyClick(x int) tea.Cmd {
 	bar := a.dashboardBar()
-	i := bar.At(a.width, x)
+	i := bar.At(a.screenWidth(), x)
 	if i < 0 || !bar.Slots[i].Enabled || bar.Slots[i].Label == "" {
 		return nil
 	}
@@ -383,14 +384,14 @@ func (a *App) dashboardBar() tuikeys.Bar {
 	for i, k := range fk {
 		slots[i] = tuikeys.Slot{Key: fmt.Sprintf("%2d", i+1), Label: k.Label, Enabled: k.Enabled}
 	}
-	return tuikeys.Bar{Slots: slots, Prefix: a.prefixes.Marker()}
+	return tuikeys.Bar{Slots: slots, Prefix: a.screen.Prefixes().Marker()}
 }
 
 // openDashboardLogs makes w the investigation window and shows the logs
 // of ref: ref selected in the other panel, the panel the dashboard was
 // opened from in Logs mode, following it.
 func (a *App) openDashboardLogs(ref models.ObjectRef, w investigation.Window) tea.Cmd {
-	from := a.activePanel
+	from := a.activeIndex()
 	a.window = w
 	cmds := a.applyWindow()
 	cmds = append(cmds, a.openObjectRef(a.dash.conn, from, ref, ""))
@@ -432,8 +433,8 @@ func (a *App) revisionNote(e *models.UsageEvent) tea.Cmd {
 // openDashboardObject shows ref in Commander: in the other panel, which
 // takes the focus.
 func (a *App) openDashboardObject(ref models.ObjectRef) tea.Cmd {
-	idx := 1 - a.activePanel
-	cmd := a.openObjectRef(a.dash.conn, a.activePanel, ref, "")
+	idx := 1 - a.activeIndex()
+	cmd := a.openObjectRef(a.dash.conn, a.activeIndex(), ref, "")
 	a.setActivePanel(idx, "dashboard open object")
 	return cmd
 }
@@ -468,17 +469,17 @@ func (d *dashboardState) stopEngine() {
 
 // dashboardScreen is the dashboard and its key bar, without dialogs.
 func (a *App) dashboardScreen() string {
-	bottom := a.dashboardBar().Render(a.width)
+	bottom := a.dashboardBar().Render(a.screenWidth())
 	if a.toast.Visible() && !a.toastOnCommandLine() {
-		bottom = a.toast.View(a.width)
+		bottom = a.toast.View(a.screenWidth())
 	}
 	return a.overlayMenuBar(a.dash.model.View() + "\n" + bottom)
 }
 
 func (a *App) renderDashboard() tea.View {
 	content := a.dashboardScreen()
-	if a.modalManager != nil && a.modalManager.IsVisible() {
-		content = viewString(a.modalManager.View())
+	if a.screen.Modals().IsVisible() {
+		content = viewString(a.screen.Modals().View())
 	}
 	v := viewWithCursor(content, nil)
 	v.AltScreen = true

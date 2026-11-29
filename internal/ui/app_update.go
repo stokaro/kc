@@ -44,10 +44,10 @@ func keepsCachedView(msg tea.Msg) bool {
 }
 
 func (a *App) updateTerminal(msg tea.Msg, reason string) tea.Cmd {
-	if a.terminal == nil {
+	if a.screen.Shell() == nil {
 		return nil
 	}
-	cmd := a.terminal.Update(msg)
+	cmd := a.screen.Shell().Update(msg)
 	a.invalidateView(reason)
 	a.invalidateTerminalArea(reason)
 	return cmd
@@ -229,48 +229,21 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 	case tea.WindowSizeMsg:
 		msg.Width = max(40, msg.Width)
 		msg.Height = max(5, msg.Height)
-
-		sizeChanged := msg.Width != a.width || msg.Height != a.height
-		if sizeChanged {
-			a.width = msg.Width
-			a.height = msg.Height
-			a.menuBar.SetHeight(msg.Height)
-			a.invalidateView("window resize")
-			a.invalidateFunctionBar("window resize")
-			a.invalidateTerminalArea("window resize")
-		}
-
-		if a.terminal != nil {
-			// Reserve space for status bar (1 line)
-			// Terminal gets the remaining space
-			terminalMsg := tea.WindowSizeMsg{
-				Width:  msg.Width,
-				Height: msg.Height - 1,
-			}
-			if cmd := a.updateTerminal(terminalMsg, "window resize"); cmd != nil {
-				cmds = append(cmds, cmd)
-			}
-		}
-
-		if sizeChanged {
-			if resizeCmds := a.resizePanelsForCurrentLayout(); len(resizeCmds) > 0 {
-				cmds = append(cmds, resizeCmds...)
-			}
-			// The dialogs last: the help window draws the panels at the
-			// new size behind it.
-			a.modalManager.Resize(a.width, a.height)
-			return a, tea.Batch(cmds...)
-		}
-
-		if !sizeChanged && len(cmds) == 0 {
-			return a, nil
-		}
+		// The screen gives the shell all rows but the key bar's, sizes
+		// the panels and, last, the dialogs: the help window draws the
+		// panels at the new size behind it.
+		cmds = append(cmds, a.screen.Update(msg))
+		a.invalidateView("window resize")
+		a.invalidateFunctionBar("window resize")
+		a.invalidateTerminalArea("window resize")
+		a.logPanelSizes()
+		return a, tea.Batch(cmds...)
 	}
 
 	// Handle modals first. Background messages (background.go) skip them:
 	// dialog results, so they can close their dialog, and the messages of
 	// background wait loops, which would stop if a dialog swallowed one.
-	if a.modalManager.IsVisible() && !pastModal {
+	if a.screen.Modals().IsVisible() && !pastModal {
 		switch {
 		case tuiapp.IsBackground(msg):
 			// Fall through to the main switch.
@@ -297,7 +270,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 				}
 				targetIdx := m.PanelIndex
 				if targetIdx < 0 || targetIdx > 1 {
-					targetIdx = a.activePanel
+					targetIdx = a.activeIndex()
 				}
 				closedBySubMsg := false
 				if m.SetPanelMode && m.Accept {
@@ -314,7 +287,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 					targetPercent := clampPercent(m.PanelWidthPercent)
 					subCmds = append(subCmds, a.setPanelWidthPercent(targetIdx, targetPercent)...)
 					if m.SaveDefault {
-						left, right := a.leftPanelWidthPercent, a.rightPanelWidthPercent
+						left, right := a.screen.Split(), 100-a.screen.Split()
 						a.cfg.Panel.Width.LeftPercent = left
 						a.cfg.Panel.Width.RightPercent = right
 						subCmds = append(subCmds, a.saveDefaults(func(c *appconfig.Config) {
@@ -404,7 +377,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			case ResourcesOptionsChangedMsg:
 				var saveCmd tea.Cmd
 				if m.SaveDefault {
-					saveTypes := a.typeProfileSaver(a.activePanel, m)
+					saveTypes := a.typeProfileSaver(a.activeIndex(), m)
 					// Persist current dialog values to config defaults
 					change := func(c *appconfig.Config) {
 						if m.HasInclude {
@@ -423,7 +396,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 				}
 				if m.Accept {
 					// Apply to active panel only; do not persist
-					if a.activePanel == 0 {
+					if a.activeIndex() == 0 {
 						ctxTable, cancelTable := context.WithTimeout(a.ctx, panelContextTimeout)
 						a.leftPanel.SetTableMode(ctxTable, m.TableMode)
 						cancelTable()
@@ -445,7 +418,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 						a.applyResourceOptions(a.rightPanel)
 					}
 					// Refresh only the active panel's folder
-					if a.activePanel == 0 && a.leftNav != nil {
+					if a.activeIndex() == 0 && a.leftNav != nil {
 						ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
 						if rf, ok := a.leftNav.Current().(interface{ Refresh() }); ok {
 							rf.Refresh()
@@ -457,7 +430,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 						a.leftPanel.RefreshFolder(ctxRefresh)
 						cancelRefresh()
 					}
-					if a.activePanel == 1 && a.rightNav != nil {
+					if a.activeIndex() == 1 && a.rightNav != nil {
 						ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
 						if rf, ok := a.rightNav.Current().(interface{ Refresh() }); ok {
 							rf.Refresh()
@@ -497,7 +470,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 					change(a.cfg)
 					saveCmd = a.saveDefaults(change)
 				}
-				if a.activePanel == 0 {
+				if a.activeIndex() == 0 {
 					ctxPanel, cancelPanel := context.WithTimeout(a.ctx, panelContextTimeout)
 					a.leftPanel.SetTableMode(ctxPanel, m.TableMode)
 					a.leftPanel.SetColumnsMode(ctxPanel, m.Columns)
@@ -540,7 +513,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 				return a, saveCmd
 			case CommandOptionsChangedMsg:
 				panel := a.activePanelRef()
-				panelIdx := a.activePanel
+				panelIdx := a.activeIndex()
 				if panel != nil {
 					ctxPanel, cancelPanel := context.WithTimeout(a.ctx, panelContextTimeout)
 					if cmd := panel.SetCommandWatchInterval(ctxPanel, m.WatchInterval); cmd != nil {
@@ -558,20 +531,16 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 				}
 				return a, tea.Batch(cmds...)
 			}
-			cmd := a.modalManager.Update(msg)
-			a.modalManager.RefitActive()
-			cmds = append(cmds, cmd)
+			// The screen hands the message to the top dialog, and other
+			// messages than keys to the shell too (process output), so the
+			// shell line under a window stays current.
+			cmds = append(cmds, a.screen.Update(msg))
 			// The dialog may have changed (a key moved the selection); the
 			// cached screen must not outlive that, or the change shows only
 			// with the next unrelated message.
 			a.invalidateView("modal update")
-			// While a modal is open, still forward non-key messages to the
-			// terminal (process output, window size). Background is snapshotted,
-			// so this stays light and keeps the 2-line terminal fresh.
-			if _, isKey := msg.(tea.KeyMsg); !isKey && a.terminal != nil {
-				if tcmd := a.updateTerminal(msg, "modal forward"); tcmd != nil {
-					cmds = append(cmds, tcmd)
-				}
+			if _, isKey := msg.(tea.KeyMsg); !isKey {
+				a.invalidateTerminalArea("modal forward")
 			}
 			return a, tea.Batch(cmds...)
 		}
@@ -737,16 +706,10 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		a.invalidateView("selection changed")
 		return a, tea.Batch(cmds...)
 	case panelcontent.BackgroundMsg:
-		// Delivered to both panels directly: behind a dialog or the full
-		// screen terminal the default route would drop it, and the widget
-		// would wait for it forever.
-		ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
-		for idx := range 2 {
-			if panel := a.panelByIndex(idx); panel != nil {
-				cmds = append(cmds, panel.DeliverBackground(ctx, msg))
-			}
-		}
-		cancel()
+		// The screen delivers it to the widgets of both panels: behind a
+		// dialog or the full-screen terminal the default route would drop
+		// it, and the widget would wait for it forever.
+		cmds = append(cmds, a.screen.Update(msg))
 		a.invalidateView("panel content loaded")
 		return a, tea.Batch(cmds...)
 	case PanelModeSelectedMsg:
@@ -810,12 +773,13 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		a.refreshPanelAfterEdit(msg.target.panelIdx)
 		return a, nil
 	case tuikeys.EscTimeoutMsg:
-		// The Esc prefix waited out its timeout with no key.
-		a.prefixes.Expire(msg)
-		return a, nil
+		// The Esc prefix waited out its timeout with no key; the screen
+		// ends it.
+		return a, a.screen.Update(msg)
 	case EscTimeoutMsg:
-		// A dialog's Esc timeout after the dialog closed.
-		return a, nil
+		// A dialog's Esc timeout after the dialog closed; the screen drops
+		// it.
+		return a, a.screen.Update(msg)
 	case readErrorMsg:
 		var toast tea.Cmd
 		if a.toastLogger != nil {
@@ -851,7 +815,8 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		return a, a.watchDiscovery()
 
 	case tea.KeyMsg:
-		return a.handleKeyMsg(msg, cmds)
+		// The screen walks a key press through kc's steps (keyRoute).
+		return a, tea.Batch(append(cmds, a.screen.Update(msg))...)
 	case panelOriginMsg:
 		return a, a.handlePanelOrigin(msg)
 	case models.ConfirmRequest:
@@ -925,20 +890,8 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		}
 		return a, a.ShowInfo(msg.text, 2*time.Second)
 	case tea.PasteMsg:
-		// Paste goes where typing goes: the focused command widget, or the shell.
-		if a.interactiveCommandActive() {
-			panel := a.activePanelRef()
-			model, cmd := panel.Update(msg)
-			if idx, ok := a.panelIndexFor(panel); ok {
-				if idx == 0 {
-					a.leftPanel = updatedModel(a.leftPanel, model)
-				} else {
-					a.rightPanel = updatedModel(a.rightPanel, model)
-				}
-			}
-			return a, tea.Batch(append(cmds, cmd)...)
-		}
-		return a, tea.Batch(append(cmds, a.updateTerminal(msg, "paste"))...)
+		// Paste goes where typing goes (paste).
+		return a, tea.Batch(append(cmds, a.screen.Update(msg))...)
 	case commandExitMsg:
 		if msg.OnExit == appconfig.CommandExitRestore || msg.OnExit == appconfig.CommandExitClose {
 			if panel := a.panelByIndex(msg.PanelIdx); panel != nil {
@@ -954,123 +907,13 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		return a, tea.Batch(cmds...)
 
 	default:
-		if mm, ok := msg.(tea.MouseMsg); ok {
-			// The open menu bar takes every mouse event until it closes.
-			if a.menuBar.IsOpen() {
-				return a, tea.Batch(append(cmds, a.handleMenuBarMouse(mm))...)
-			}
-			if a.showTerminal {
-				m := mm.Mouse()
-				if m.Y == a.height-1 {
-					if rel, ok := mm.(tea.MouseReleaseMsg); ok && rel.Mouse().Button == tea.MouseLeft {
-						a.showTerminal = false
-						a.terminal.SetShowPanels(true)
-						a.invalidateView("terminal bar click exit")
-					}
-					return a, nil
-				}
-				if cmd := a.updateTerminal(mm, "terminal mouse"); cmd != nil {
-					cmds = append(cmds, cmd)
-				}
-				return a, tea.Batch(cmds...)
-			}
-			m := mm.Mouse()
-			if m.Y < a.menuBarRows() {
-				return a, tea.Batch(append(cmds, a.handleIdleMenuBarMouse(mm))...)
-			}
-			if m.Button == tea.MouseLeft {
-				// Take both halves of a click on a scope label: a press
-				// that reached the panel without its release would leave
-				// the panel tracking a click and swallowing the next one.
-				switch mm.(type) {
-				case tea.MouseClickMsg:
-					if a.scopeLabelAt(m) {
-						return a, nil
-					}
-				case tea.MouseReleaseMsg:
-					if cmd, hit := a.handleScopeClick(m); hit {
-						return a, cmd
-					}
-				}
-			}
-			if m.Y == a.commandLineY() {
-				if rel, ok := mm.(tea.MouseReleaseMsg); ok && rel.Mouse().Button == tea.MouseLeft && a.commandLineCopyHit(m.X) {
-					return a, a.copyPanelCommand()
-				}
-				return a, nil
-			}
-			if m.Y == a.height-1 {
-				if rel, ok := mm.(tea.MouseReleaseMsg); ok && rel.Mouse().Button == tea.MouseLeft {
-					if cmd := a.handleFunctionKeyClick(m.X); cmd != nil {
-						return a, cmd
-					}
-				}
-				return a, nil
-			}
-			if a.interactiveCommandActive() {
-				panel := a.activePanelRef()
-				if panel != nil {
-					model, cmd := panel.Update(mm)
-					if panelIdx, ok := a.panelIndexFor(panel); ok {
-						switch panelIdx {
-						case 0:
-							a.leftPanel = updatedModel(a.leftPanel, model)
-						case 1:
-							a.rightPanel = updatedModel(a.rightPanel, model)
-						}
-					}
-					if cmd != nil {
-						cmds = append(cmds, cmd)
-					}
-					return a, tea.Batch(cmds...)
-				}
-			}
-			if d, handled := a.dispatchPanelMouse(mm); handled {
-				cmd, panel, panelMsg, panelIdx := d.cmd, d.panel, d.msg, d.panelIdx
-				if cmd != nil {
-					cmds = append(cmds, cmd)
-				}
-				// A double click enters the list's row. Another mode, such
-				// as Info with its own clickable rows, hides the list, so a
-				// double click there must not enter a row nobody sees.
-				if panelMsg.Intent == PanelMouseClick && panelMsg.Button == tea.MouseLeft && panel != nil && panel.Mode() == PanelModeList {
-					ctxSel, cancelSel := context.WithTimeout(a.ctx, panelContextTimeout)
-					selectionID := panel.currentSelectionID(ctxSel)
-					cancelSel()
-					if selectionID != "" {
-						now := time.Now()
-						timeout := a.cfg.Input.Mouse.DoubleClickTimeout.Duration
-						if timeout <= 0 {
-							timeout = 300 * time.Millisecond
-						}
-						if a.lastClickRowID == selectionID && a.lastClickPanel == panelIdx && now.Sub(a.lastClickTime) <= timeout {
-							a.lastClickTime = time.Time{}
-							a.lastClickRowID = ""
-							ctxEnter, cancelEnter := context.WithTimeout(a.ctx, panelContextTimeout)
-							enterCmd := panel.Enter(ctxEnter)
-							cancelEnter()
-							if enterCmd != nil {
-								return a, enterCmd
-							}
-						} else {
-							a.lastClickTime = now
-							a.lastClickPanel = panelIdx
-							a.lastClickRowID = selectionID
-						}
-					}
-				}
-				return a, tea.Batch(cmds...)
-			}
-			return a, tea.Batch(cmds...)
-		}
-		if !a.showTerminal {
-			if panelCmds := a.updatePanelsWithMsg(msg); len(panelCmds) > 0 {
-				cmds = append(cmds, panelCmds...)
-				a.invalidateView("panel update msg")
-			}
-		}
-		if cmd := a.updateTerminal(msg, ""); cmd != nil {
-			cmds = append(cmds, cmd)
+		// The screen routes the mouse (mouse) and hands the rest to both
+		// panels, unless the terminal is full screen, and to the shell.
+		cmds = append(cmds, a.screen.Update(msg))
+		if _, isMouse := msg.(tea.MouseMsg); !isMouse {
+			// The panels or the shell may draw something else now.
+			a.invalidateView("")
+			a.invalidateTerminalArea("")
 		}
 	}
 
@@ -1078,6 +921,105 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		return a, nil
 	}
 	return a, tea.Batch(cmds...)
+}
+
+// mouse routes a mouse event at the panels (tuiapp.Options.Mouse): the open
+// menu bar takes every event, the full-screen terminal every event above
+// its key bar; the menu bar row, the scope labels, the command line and
+// the function key bar take their clicks; a command widget that holds the
+// keys gets the rest, and otherwise the panel under the pointer gets the
+// focus and the event, and a double click enters the list's row.
+//
+//nolint:gocognit,gocyclo,nestif // kc's mouse routing, one branch per area of the screen
+func (a *App) mouse(mm tea.MouseMsg) (tea.Cmd, bool) {
+	// The open menu bar takes every mouse event until it closes.
+	if a.screen.Menu().IsOpen() {
+		return a.handleMenuBarMouse(mm), true
+	}
+	if a.screen.ShellFull() {
+		m := mm.Mouse()
+		if m.Y == a.screenHeight()-1 {
+			if rel, ok := mm.(tea.MouseReleaseMsg); ok && rel.Mouse().Button == tea.MouseLeft {
+				a.screen.SetShellFull(false)
+				a.invalidateView("terminal bar click exit")
+			}
+			return nil, true
+		}
+		return a.updateTerminal(mm, "terminal mouse"), true
+	}
+	m := mm.Mouse()
+	if m.Y < a.menuBarRows() {
+		return a.handleIdleMenuBarMouse(mm), true
+	}
+	if m.Button == tea.MouseLeft {
+		// Take both halves of a click on a scope label: a press
+		// that reached the panel without its release would leave
+		// the panel tracking a click and swallowing the next one.
+		switch mm.(type) {
+		case tea.MouseClickMsg:
+			if a.scopeLabelAt(m) {
+				return nil, true
+			}
+		case tea.MouseReleaseMsg:
+			if cmd, hit := a.handleScopeClick(m); hit {
+				return cmd, true
+			}
+		}
+	}
+	if m.Y == a.commandLineY() {
+		if rel, ok := mm.(tea.MouseReleaseMsg); ok && rel.Mouse().Button == tea.MouseLeft && a.commandLineCopyHit(m.X) {
+			return a.copyPanelCommand(), true
+		}
+		return nil, true
+	}
+	if m.Y == a.screenHeight()-1 {
+		if rel, ok := mm.(tea.MouseReleaseMsg); ok && rel.Mouse().Button == tea.MouseLeft {
+			if cmd := a.handleFunctionKeyClick(m.X); cmd != nil {
+				return cmd, true
+			}
+		}
+		return nil, true
+	}
+	if a.interactiveCommandActive() {
+		if panel := a.activePanelRef(); panel != nil {
+			_, cmd := panel.Update(mm)
+			return cmd, true
+		}
+	}
+	if d, handled := a.dispatchPanelMouse(mm); handled {
+		cmd, panel, panelMsg, panelIdx := d.cmd, d.panel, d.msg, d.panelIdx
+		// A double click enters the list's row. Another mode, such
+		// as Info with its own clickable rows, hides the list, so a
+		// double click there must not enter a row nobody sees.
+		if panelMsg.Intent == PanelMouseClick && panelMsg.Button == tea.MouseLeft && panel != nil && panel.Mode() == PanelModeList {
+			ctxSel, cancelSel := context.WithTimeout(a.ctx, panelContextTimeout)
+			selectionID := panel.currentSelectionID(ctxSel)
+			cancelSel()
+			if selectionID != "" {
+				now := time.Now()
+				timeout := a.cfg.Input.Mouse.DoubleClickTimeout.Duration
+				if timeout <= 0 {
+					timeout = 300 * time.Millisecond
+				}
+				if a.lastClickRowID == selectionID && a.lastClickPanel == panelIdx && now.Sub(a.lastClickTime) <= timeout {
+					a.lastClickTime = time.Time{}
+					a.lastClickRowID = ""
+					ctxEnter, cancelEnter := context.WithTimeout(a.ctx, panelContextTimeout)
+					enterCmd := panel.Enter(ctxEnter)
+					cancelEnter()
+					if enterCmd != nil {
+						return enterCmd, true
+					}
+				} else {
+					a.lastClickTime = now
+					a.lastClickPanel = panelIdx
+					a.lastClickRowID = selectionID
+				}
+			}
+		}
+		return cmd, true
+	}
+	return nil, true
 }
 
 // panelMouseDispatch is what dispatchPanelMouse did with a mouse event.
@@ -1137,7 +1079,7 @@ func (a *App) dispatchPanelMouse(msg tea.MouseMsg) (panelMouseDispatch, bool) {
 	default:
 		return panelMouseDispatch{panelIdx: panelIdx}, false
 	}
-	if panelIdx != a.activePanel {
+	if panelIdx != a.activeIndex() {
 		a.setActivePanel(panelIdx, "panel mouse focus")
 	}
 	model, cmd := panel.Update(panelMsg)

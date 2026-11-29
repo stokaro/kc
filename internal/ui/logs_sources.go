@@ -384,14 +384,14 @@ func plural(n int, one, many string) string {
 // showLogsSourcesModal opens the sources dialog over a merged logs viewer.
 // The viewer stays drawn, and keeps streaming, behind it.
 func (a *App) showLogsSourcesModal(v *LogsViewer, sel *logSelection) tea.Cmd {
-	if a.modalManager == nil || v == nil || sel == nil {
+	if v == nil || sel == nil {
 		return nil
 	}
-	behind := a.modalManager.Active()
+	behind := a.screen.Modals().Active()
 	d := newLogsSourcesDialog(v, sel, func() { a.hideModalName(logsSourcesModalName) })
 	modal := NewModal("Log sources", d)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(logsSourcesModalName, modal)
+	a.screen.Modals().Register(logsSourcesModalName, modal)
 	background := ""
 	if behind != nil {
 		background = viewString(behind.View())

@@ -55,7 +55,7 @@ func newConfigApp(t *testing.T, p string) *App {
 // toast the app shows for the result.
 func saveObjectsDefaults(t *testing.T, app *App) showToastMsg {
 	t.Helper()
-	app.modalManager.Show("view_options")
+	app.screen.Modals().Show("view_options")
 	_, cmd := app.Update(ObjectOptionsChangedMsg{TableMode: "fit", Columns: "wide", ObjectsOrder: "-creation", SaveDefault: true})
 	saved, ok := findMsg[configSavedMsg](runCmd(cmd))
 	if !ok {
@@ -134,7 +134,7 @@ func TestPanelWidthSaveAndSessionNotice(t *testing.T) {
 	p := filepath.Join(t.TempDir(), "config.yaml")
 	app := newConfigApp(t, p)
 
-	app.modalManager.Show("view_options")
+	app.screen.Modals().Show("view_options")
 	_, cmd := app.Update(ViewOptionsCommittedMsg{PanelIndex: 0, SetPanelWidth: true, PanelWidthPercent: 33, Accept: true, Close: true})
 	msgs := runCmd(cmd)
 	if notice, ok := findMsg[showToastMsg](msgs); !ok || !notice.Info || notice.Text != sessionOnlyNotice {
@@ -147,7 +147,7 @@ func TestPanelWidthSaveAndSessionNotice(t *testing.T) {
 		t.Fatalf("Enter wrote %s", p)
 	}
 
-	app.modalManager.Show("view_options")
+	app.screen.Modals().Show("view_options")
 	_, cmd = app.Update(ViewOptionsCommittedMsg{PanelIndex: 0, SetPanelWidth: true, PanelWidthPercent: 66, SaveDefault: true})
 	if _, ok := findMsg[configSavedMsg](runCmd(cmd)); !ok {
 		t.Fatal("C-s did not save the panel width")

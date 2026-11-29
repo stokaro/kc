@@ -24,7 +24,7 @@ import (
 func windowText(t *testing.T, a *App) []string {
 	t.Helper()
 	screen := strings.Split(dialogScreen(t, a), "\n")
-	m := a.modalManager.Active()
+	m := a.screen.Modals().Active()
 	if m == nil {
 		t.Fatal("no windowed dialog open")
 	}
@@ -87,18 +87,18 @@ func TestScaleConfirmationShowsTheWholeCommandAt80x24(t *testing.T) {
 			t.Parallel()
 			a := newTransferApp(t)
 			a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-			a.activePanel = panel
+			a.screen.SetFocus(panel)
 			deliver(t, a, []tea.Msg{workloadStepMsg{change: scaleChangeFor(t, 2), ask: true, kubeContext: "kind-dev"}})
 			input := words(windowText(t, a))
 			if !strings.Contains(input, "Replicas for web: 2") {
 				t.Fatalf("the value dialog does not offer the current count:\n%s", input)
 			}
-			if content := viewString(a.modalManager.Active().Content().(interface{ View() tea.View }).View()); !strings.Contains(content, dialog.Normal().Mark.Render("2")) {
+			if content := viewString(a.screen.Modals().Active().Content().(interface{ View() tea.View }).View()); !strings.Contains(content, dialog.Normal().Mark.Render("2")) {
 				t.Fatalf("the prefilled count is not drawn selected: %q", content)
 			}
 
 			deliver(t, a, pressDialog(t, a, keyText("3"), keyEnter))
-			if top := a.modalManager.TopName(); top != workloadConfirmModal {
+			if top := a.screen.Modals().TopName(); top != workloadConfirmModal {
 				t.Fatalf("dialog on top = %q, want the Scale confirmation", top)
 			}
 			rows := windowText(t, a)
@@ -115,7 +115,7 @@ func TestScaleConfirmationShowsTheWholeCommandAt80x24(t *testing.T) {
 			if strings.Contains(text, "HorizontalPodAutoscaler") {
 				t.Errorf("an HPA note though no HPA targets web:\n%s", strings.Join(rows, "\n"))
 			}
-			if m := a.modalManager.Active(); m.Drawn().Width <= a.width/2-2 {
+			if m := a.screen.Modals().Active(); m.Drawn().Width <= a.screenWidth()/2-2 {
 				t.Errorf("the confirmation is %d columns wide, no wider than its panel", m.Drawn().Width)
 			}
 		})
@@ -147,7 +147,7 @@ func TestScaleToTheCurrentCountDoesNotConfirm(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	deliver(t, a, []tea.Msg{workloadStepMsg{change: scaleChangeFor(t, 2), ask: true, kubeContext: "kind-dev"}})
 	deliver(t, a, pressDialog(t, a, keyEnter))
-	if top := a.modalManager.TopName(); top != workloadInputModal {
+	if top := a.screen.Modals().TopName(); top != workloadInputModal {
 		t.Fatalf("dialog on top = %q, want the value dialog to stay", top)
 	}
 	if text := words(windowText(t, a)); !strings.Contains(text, "web already has 2 replicas") {
@@ -221,7 +221,7 @@ func TestFilterDialogWrapsItsHint(t *testing.T) {
 			a.Update(tea.WindowSizeMsg{Width: 120, Height: 36})
 			model := NewRowFilterModel(panel, "app=web")
 			modal := NewModal("Filter", model)
-			a.modalManager.Register(rowFilterModal, modal)
+			a.screen.Modals().Register(rowFilterModal, modal)
 			a.configureModalWindow(modal, panel, "", 50, 7)
 			a.showModal(rowFilterModal)
 			rows := windowText(t, a)

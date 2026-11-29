@@ -47,10 +47,10 @@ func busyTestApp(t *testing.T) *App {
 	t.Helper()
 	app, _ := readOnlyTestApp(t, true)
 	modal := NewModal("Dialog", newNodeActionMenu(nodeTarget{nodes: []string{"a"}}))
-	app.modalManager.Register("busy_test_dialog", modal)
+	app.screen.Modals().Register("busy_test_dialog", modal)
 	app.showModal("busy_test_dialog")
-	if app.modalManager.TopName() != "busy_test_dialog" {
-		t.Fatalf("dialog not open: top %q", app.modalManager.TopName())
+	if app.screen.Modals().TopName() != "busy_test_dialog" {
+		t.Fatalf("dialog not open: top %q", app.screen.Modals().TopName())
 	}
 	return app
 }
@@ -75,8 +75,8 @@ func TestBusyResultPassesAnOpenDialog(t *testing.T) {
 			if app.busy.Active() {
 				t.Error("the spinner is still on after the work finished")
 			}
-			if app.modalManager.TopName() != "busy_test_dialog" {
-				t.Errorf("the dialog closed: top %q", app.modalManager.TopName())
+			if app.screen.Modals().TopName() != "busy_test_dialog" {
+				t.Errorf("the dialog closed: top %q", app.screen.Modals().TopName())
 			}
 		})
 	}
@@ -86,7 +86,7 @@ func TestBusyResultPassesAnOpenDialog(t *testing.T) {
 // messages skip it.
 func TestBusyBypassLeavesOtherMessagesToTheDialog(t *testing.T) {
 	app := busyTestApp(t)
-	menu := app.modalManager.Window("busy_test_dialog").Content().(*nodeActionMenuModel)
+	menu := app.screen.Modals().Window("busy_test_dialog").Content().(*nodeActionMenuModel)
 	app.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
 	if menu.selected != 1 {
 		t.Fatalf("Down went past the dialog: selected %d", menu.selected)
@@ -98,13 +98,13 @@ func TestBusyBypassLeavesOtherMessagesToTheDialog(t *testing.T) {
 func TestDrainOptionsGetTheBusyResult(t *testing.T) {
 	app, _ := readOnlyTestApp(t, true)
 	app.showDrainOptions(nodeTarget{nodes: []string{"a"}, env: nodeaction.Env{}})
-	form := app.modalManager.Window(nodeOptionsModal).Content().(*drainOptionsModel)
+	form := app.screen.Modals().Window(nodeOptionsModal).Content().(*drainOptionsModel)
 	_, cmd := app.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	runApp(t, app, cmd, 100)
 	if form.checking || !strings.Contains(form.err, "pod lister") {
 		t.Fatalf("checking %v, err %q: the prepared drain did not reach the form", form.checking, form.err)
 	}
-	if app.modalManager.TopName() != nodeOptionsModal {
-		t.Errorf("top dialog = %q, want the options", app.modalManager.TopName())
+	if app.screen.Modals().TopName() != nodeOptionsModal {
+		t.Errorf("top dialog = %q, want the options", app.screen.Modals().TopName())
 	}
 }

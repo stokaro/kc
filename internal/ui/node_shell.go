@@ -101,7 +101,7 @@ func (a *App) handleNodeShellStarted(msg nodeShellStartedMsg) tea.Cmd {
 	}
 	status := fmt.Sprintf("Node shell on %s, pod %s/%s (privileged). exit or C-] ends it and deletes the pod.",
 		msg.req.Node, msg.pod.Namespace, msg.pod.Name)
-	view, err := newExecView(a.width, a.height, status)
+	view, err := newExecView(a.screenWidth(), a.screenHeight(), status)
 	if err != nil {
 		sess := &nodeShellSession{client: msg.conn.client, pod: msg.pod}
 		return tea.Batch(a.ShowToast("Node shell: "+err.Error(), 5*time.Second), a.deleteNodeShellPod(sess))

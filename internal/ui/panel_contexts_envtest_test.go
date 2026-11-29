@@ -76,8 +76,8 @@ func newTwoClusters(t *testing.T) *twoClusters {
 	app.cancel()
 	app.ctx, app.cancel = context.WithCancel(t.Context())
 	t.Cleanup(app.cancel)
-	app.width, app.height = 120, 30
-	model, _ := app.Update(tea.WindowSizeMsg{Width: app.width, Height: app.height})
+	setScreenSize(app, 120, 30)
+	model, _ := app.Update(tea.WindowSizeMsg{Width: app.screenWidth(), Height: app.screenHeight()})
 	app = model.(*App)
 	app.cfg.ReadOnly = appconfig.ReadOnlyConfig{Contexts: []string{"*prod*"}}
 	app.clPool = kccluster.NewPool(time.Minute, 0)

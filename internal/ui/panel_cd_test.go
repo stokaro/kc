@@ -33,7 +33,7 @@ func cdWebApp(t *testing.T) (a *App, web, db *closeCountingFolder) {
 		t.Fatalf("panel path = %s, want /web", got)
 	}
 	a.leftPanel.SelectByRowID(t.Context(), "a")
-	a.handleKeyMsg(tea.KeyPressMsg{Code: tea.KeyInsert}, nil)
+	a.screen.Update(tea.KeyPressMsg{Code: tea.KeyInsert})
 	assertPanelAt(t, a, "/web", "b", []string{"a"})
 	return a, web, db
 }
@@ -42,7 +42,7 @@ func cdWebApp(t *testing.T) (a *App, web, db *closeCountingFolder) {
 func cdOnShellLine(t *testing.T, a *App, line string) tea.Cmd {
 	t.Helper()
 	typeOnShellLine(a, line)
-	_, cmd := a.handleKeyMsg(tea.KeyPressMsg{Code: tea.KeyEnter}, nil)
+	cmd := a.screen.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	return cmd
 }
 

@@ -62,7 +62,7 @@ func pinApp(t *testing.T, mode PanelViewMode) (*App, map[string]*models.ObjectRo
 	ctx := t.Context()
 	a := NewApp()
 	t.Cleanup(a.cancel)
-	a.width, a.height = 120, 30
+	setScreenSize(a, 120, 30)
 	pods := map[string]*models.ObjectRow{"web": pinPod("web", "uid-web"), "api": pinPod("api", "uid-api")}
 	folder := modeltesting.NewStaticFolder("pods", []table.Column{{Title: " Name"}}, []table.Row{pods["web"], pods["api"]})
 	a.leftNav = navui.NewNavigator(folder)
@@ -73,7 +73,7 @@ func pinApp(t *testing.T, mode PanelViewMode) (*App, map[string]*models.ObjectRo
 	a.syncPanelWithNavigator(1)
 	a.leftPanel.SelectByRowID(ctx, "web")
 	a.setPanelMode(ctx, a.rightPanel, mode, "test")
-	a.activePanel = 0
+	a.screen.SetFocus(0)
 	return a, pods
 }
 

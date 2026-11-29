@@ -10,8 +10,7 @@ import (
 
 func TestCtrlOneCyclesLeftPanelMode(t *testing.T) {
 	app := NewApp()
-	app.width = 80
-	app.height = 24
+	setScreenSize(app, 80, 24)
 
 	if app.leftPanel.Mode() != PanelModeList {
 		t.Fatalf("expected left panel to start in list mode")
@@ -27,8 +26,7 @@ func TestCtrlOneCyclesLeftPanelMode(t *testing.T) {
 
 func TestCtrlTwoCyclesRightPanelMode(t *testing.T) {
 	app := NewApp()
-	app.width = 80
-	app.height = 24
+	setScreenSize(app, 80, 24)
 
 	if app.rightPanel.Mode() != PanelModeList {
 		t.Fatalf("expected right panel to start in list mode")
@@ -44,8 +42,7 @@ func TestCtrlTwoCyclesRightPanelMode(t *testing.T) {
 
 func TestCtrlCycleSkipsHiddenPanel(t *testing.T) {
 	app := NewApp()
-	app.width = 80
-	app.height = 24
+	setScreenSize(app, 80, 24)
 
 	// Hide right panel
 	_ = app.setPanelWidthPercent(1, 100)
@@ -74,7 +71,7 @@ func TestCtrlCycleSkipsHiddenPanel(t *testing.T) {
 func TestCtrlTwoOffersCommandOnlyAfterACommand(t *testing.T) {
 	app := NewApp()
 	t.Cleanup(app.cancel)
-	app.width, app.height = 80, 24
+	setScreenSize(app, 80, 24)
 	ctrl2 := tea.KeyPressMsg{Code: '2', Text: "2", Mod: tea.ModCtrl}
 	step := func() PanelViewMode {
 		t.Helper()

@@ -43,7 +43,7 @@ var (
 func TestF9OpensMenuBar(t *testing.T) {
 	app := newMenuTestApp(t)
 	app = feedMenu(app, keyF9)
-	if !app.menuBar.IsOpen() {
+	if !app.screen.Menu().IsOpen() {
 		t.Fatal("F9 did not open the menu bar")
 	}
 	line := topLine(app)
@@ -51,7 +51,7 @@ func TestF9OpensMenuBar(t *testing.T) {
 		t.Fatalf("top line = %q", line)
 	}
 	app = feedMenu(app, keyEsc)
-	if app.menuBar.IsOpen() {
+	if app.screen.Menu().IsOpen() {
 		t.Fatal("Esc did not close the menu bar")
 	}
 	// The visible bar (the default) stays; the hidden one goes away.
@@ -72,16 +72,16 @@ func TestF9OpensMenuBar(t *testing.T) {
 func TestEscNineOpensMenuBar(t *testing.T) {
 	app := newMenuTestApp(t)
 	app = feedMenu(app, keyEsc, tea.KeyPressMsg{Code: '9', Text: "9"})
-	if !app.menuBar.IsOpen() {
+	if !app.screen.Menu().IsOpen() {
 		t.Fatal("Esc 9 did not open the menu bar")
 	}
 }
 
 func TestF9DoesNothingInFullscreenTerminal(t *testing.T) {
 	app := newMenuTestApp(t)
-	app.showTerminal = true
+	app.screen.SetShellFull(true)
 	app.openMenuBar(-1)
-	if app.menuBar.IsOpen() {
+	if app.screen.Menu().IsOpen() {
 		t.Fatal("menu bar opened over the fullscreen terminal")
 	}
 }
@@ -136,7 +136,7 @@ func TestMenuBarRunsSwapPanels(t *testing.T) {
 	left, right := app.leftPanel, app.rightPanel
 	// F9, C (Command), S (Swap panels).
 	app = feedMenu(app, keyF9, tea.KeyPressMsg{Code: 'c', Text: "c"}, tea.KeyPressMsg{Code: 's', Text: "s"})
-	if app.menuBar.IsOpen() {
+	if app.screen.Menu().IsOpen() {
 		t.Fatal("menu bar still open after running an entry")
 	}
 	if app.leftPanel != right || app.rightPanel != left {
@@ -201,10 +201,10 @@ func TestMenuBarMouse(t *testing.T) {
 	if pull < 0 {
 		t.Fatal("no PullDn slot in the function key bar")
 	}
-	x := tuikeys.Starts(len(keys), app.width)[pull]
-	app = feedMenu(app, tea.MouseClickMsg{X: x, Y: app.height - 1, Button: tea.MouseLeft},
-		tea.MouseReleaseMsg{X: x, Y: app.height - 1, Button: tea.MouseLeft})
-	if !app.menuBar.IsOpen() {
+	x := tuikeys.Starts(len(keys), app.screenWidth())[pull]
+	app = feedMenu(app, tea.MouseClickMsg{X: x, Y: app.screenHeight() - 1, Button: tea.MouseLeft},
+		tea.MouseReleaseMsg{X: x, Y: app.screenHeight() - 1, Button: tea.MouseLeft})
+	if !app.screen.Menu().IsOpen() {
 		t.Fatal("click on PullDn did not open the menu bar")
 	}
 
@@ -212,15 +212,15 @@ func TestMenuBarMouse(t *testing.T) {
 	cmdX := strings.Index(topLine(app), "Command")
 	app = feedMenu(app, tea.MouseClickMsg{X: cmdX, Y: 0, Button: tea.MouseLeft},
 		tea.MouseReleaseMsg{X: cmdX, Y: 0, Button: tea.MouseLeft})
-	if !app.menuBar.IsOpen() || app.menuBar.Current() != menuCommand {
-		t.Fatalf("open=%t menu=%d, want Command open", app.menuBar.IsOpen(), app.menuBar.Current())
+	if !app.screen.Menu().IsOpen() || app.screen.Menu().Current() != menuCommand {
+		t.Fatalf("open=%t menu=%d, want Command open", app.screen.Menu().IsOpen(), app.screen.Menu().Current())
 	}
 
 	// A click on "Swap panels" runs it.
 	left := app.leftPanel
-	bx, by, _, _ := app.menuBar.DropdownBounds()
+	bx, by, _, _ := app.screen.Menu().DropdownBounds()
 	row := -1
-	for i, it := range app.menuBar.Items() {
+	for i, it := range app.screen.Menu().Items() {
 		if it.Text() == "Swap panels" {
 			row = i
 		}
@@ -231,13 +231,13 @@ func TestMenuBarMouse(t *testing.T) {
 	y := by + 1 + row
 	app = feedMenu(app, tea.MouseClickMsg{X: bx + 2, Y: y, Button: tea.MouseLeft},
 		tea.MouseReleaseMsg{X: bx + 2, Y: y, Button: tea.MouseLeft})
-	if app.menuBar.IsOpen() || app.rightPanel != left {
-		t.Fatalf("open=%t swapped=%t, want closed and swapped", app.menuBar.IsOpen(), app.rightPanel == left)
+	if app.screen.Menu().IsOpen() || app.rightPanel != left {
+		t.Fatalf("open=%t swapped=%t, want closed and swapped", app.screen.Menu().IsOpen(), app.rightPanel == left)
 	}
 
 	// A click outside closes the bar and does not reach the panels.
 	app = feedMenu(app, keyF9, tea.MouseClickMsg{X: 90, Y: 20, Button: tea.MouseLeft})
-	if app.menuBar.IsOpen() {
+	if app.screen.Menu().IsOpen() {
 		t.Fatal("click outside did not close the menu bar")
 	}
 }
@@ -247,10 +247,10 @@ func TestShowModalClosesMenuBar(t *testing.T) {
 	app = feedMenu(app, keyF9)
 	// Options > Left panel options opens a dialog.
 	app = feedMenu(app, tea.KeyPressMsg{Code: 'o', Text: "o"}, tea.KeyPressMsg{Code: 'l', Text: "l"})
-	if app.menuBar.IsOpen() {
+	if app.screen.Menu().IsOpen() {
 		t.Fatal("menu bar still open")
 	}
-	if !app.modalManager.IsVisible() {
+	if !app.screen.Modals().IsVisible() {
 		t.Fatal("Left panel options did not open a dialog")
 	}
 }
@@ -258,8 +258,8 @@ func TestShowModalClosesMenuBar(t *testing.T) {
 func TestF2OpensUserMenuNotOptions(t *testing.T) {
 	app := newMenuTestApp(t)
 	app = feedMenu(app, tea.KeyPressMsg{Code: tea.KeyF2})
-	if app.modalManager.IsVisible() {
-		if _, ok := app.modalManager.Active().Content().(*ViewOptionsModel); ok {
+	if app.screen.Modals().IsVisible() {
+		if _, ok := app.screen.Modals().Active().Content().(*ViewOptionsModel); ok {
 			t.Fatal("F2 opened panel options; it is the user menu now")
 		}
 	}
@@ -271,11 +271,11 @@ func TestMenuBarLocalFiles(t *testing.T) {
 	// F9, R (Right), E (Local files): the right panel lists the local
 	// filesystem in List mode and the entry carries the mark.
 	app = feedMenu(app, keyF9, tea.KeyPressMsg{Code: 'r', Text: "r"}, tea.KeyPressMsg{Code: 'e', Text: "e"})
-	if app.menuBar.IsOpen() {
+	if app.screen.Menu().IsOpen() {
 		t.Fatal("menu bar still open after Local files")
 	}
-	if app.activePanel != 1 {
-		t.Fatalf("active panel = %d, want the right panel", app.activePanel)
+	if app.activeIndex() != 1 {
+		t.Fatalf("active panel = %d, want the right panel", app.activeIndex())
 	}
 	if mode := app.panelByIndex(1).Mode(); mode != PanelModeList {
 		t.Fatalf("right panel mode = %v, want List", mode)

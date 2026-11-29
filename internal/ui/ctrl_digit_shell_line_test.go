@@ -12,7 +12,7 @@ func newPipedTerminalApp(t *testing.T) *App {
 	t.Helper()
 	app := NewApp()
 	t.Cleanup(app.cancel)
-	app.width, app.height = 80, 24
+	setScreenSize(app, 80, 24)
 	attachShell(t, app)
 	return app
 }
@@ -28,7 +28,7 @@ func TestCtrlDigitStaysOffTheShellLine(t *testing.T) {
 		if got := app.rightPanel.Mode(); got != mode {
 			t.Fatalf("right panel mode = %v, want %v", got, mode)
 		}
-		if line, ok := app.terminal.Line(); !ok || line != "" {
+		if line, ok := app.screen.Shell().Line(); !ok || line != "" {
 			t.Fatalf("in %v, shell line = %q (known %v), want empty", mode, line, ok)
 		}
 		if !app.panelKeysFree() {
@@ -43,14 +43,14 @@ func TestErasedShellLineFreesPanelKeys(t *testing.T) {
 	t.Parallel()
 	app := newPipedTerminalApp(t)
 	app.Update(tea.KeyPressMsg{Code: 'k', Text: "k"})
-	if line, _ := app.terminal.Line(); line != "k" {
+	if line, _ := app.screen.Shell().Line(); line != "k" {
 		t.Fatalf("shell line = %q, want k", line)
 	}
 	if app.panelKeysFree() {
 		t.Fatal("panel keys must wait while the shell line has text")
 	}
 	app.Update(tea.KeyPressMsg{Code: tea.KeyBackspace})
-	if line, ok := app.terminal.Line(); !ok || line != "" {
+	if line, ok := app.screen.Shell().Line(); !ok || line != "" {
 		t.Fatalf("after Backspace, shell line = %q (known %v), want empty", line, ok)
 	}
 	if !app.panelKeysFree() {

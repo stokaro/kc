@@ -96,7 +96,7 @@ func TestPanelLogsOptionsRoundTrip(t *testing.T) {
 func logsPanelApp(t *testing.T) (*App, *logswidget.Widget) {
 	t.Helper()
 	app := NewApp()
-	app.width, app.height = 120, 40
+	setScreenSize(app, 120, 40)
 	// The pod is under the left cursor: the dialog's commit makes the
 	// follower follow that row again.
 	pods := newLateFolder()
@@ -119,7 +119,7 @@ func logsPanelApp(t *testing.T) (*App, *logswidget.Widget) {
 
 func viewOptionsContent(t *testing.T, app *App) *ViewOptionsModel {
 	t.Helper()
-	modal := app.modalManager.Window("view_options")
+	modal := app.screen.Modals().Window("view_options")
 	if modal == nil || !modal.IsVisible() {
 		t.Fatal("the View Options dialog is not open")
 	}
@@ -166,7 +166,7 @@ func TestF2InLogsModeChangesStreamOptions(t *testing.T) {
 	if app.rightPanel.Mode() != PanelModeLogs {
 		t.Fatalf("panel mode = %v, want Logs", app.rightPanel.Mode())
 	}
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatal("the dialog stays open after Enter")
 	}
 	if app.viewerOptionsTarget != nil {
@@ -194,7 +194,7 @@ func TestF2InLogsModeSwitchesPanelMode(t *testing.T) {
 
 func TestF2KeyInLogsModeOpensOptions(t *testing.T) {
 	app, _ := logsPanelApp(t)
-	app.activePanel = 1
+	app.screen.SetFocus(1)
 	ctx := t.Context()
 	app.rightPanel.invokeActionIfAllowed(ctx, PanelActionMenu)
 	m := viewOptionsContent(t, app)
@@ -217,7 +217,7 @@ func TestF2KeyInLogsModeOpensOptions(t *testing.T) {
 
 func TestF2InListModeKeepsPanelDialog(t *testing.T) {
 	app := NewApp()
-	app.width, app.height = 120, 40
+	setScreenSize(app, 120, 40)
 	app.showViewOptionsModalForPanel(app.rightPanel)
 	m := viewOptionsContent(t, app)
 	if hasOption(m, viewOptionLogsTail) || hasOption(m, viewOptionViewerTheme) {

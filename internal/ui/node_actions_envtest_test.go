@@ -117,11 +117,11 @@ func TestNodeActionsEnvtest(t *testing.T) {
 	}
 
 	// M-n opens the menu on the node list.
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	if _, cmd := app.Update(tea.KeyPressMsg(tea.Key{Code: 'n', Mod: tea.ModAlt})); cmd != nil {
 		_ = cmd
 	}
-	if m := app.modalManager.Active(); m == nil || !app.modalManager.IsVisible() {
+	if m := app.screen.Modals().Active(); m == nil || !app.screen.Modals().IsVisible() {
 		t.Fatalf("M-n did not open the node actions menu")
 	} else if _, isMenu := m.Content().(*nodeActionMenuModel); !isMenu {
 		t.Fatalf("active modal content = %T, want the node actions menu", m.Content())

@@ -53,13 +53,13 @@ func TestMenuBarVisibleLayout(t *testing.T) {
 			if got := app.menuBarRows(); got != tc.menuRows {
 				t.Fatalf("menuBarRows() = %d, want %d", got, tc.menuRows)
 			}
-			want := app.height - 1 - tc.menuRows - app.inlineTerminalHeight() - app.commandLineHeight()
+			want := app.screenHeight() - 1 - tc.menuRows - app.inlineTerminalHeight() - app.commandLineHeight()
 			if got := app.panelsHeight(); got != want {
 				t.Fatalf("panelsHeight() = %d, want %d", got, want)
 			}
 			lines := screenLines(app)
-			if len(lines) != app.height {
-				t.Fatalf("view has %d lines, want %d", len(lines), app.height)
+			if len(lines) != app.screenHeight() {
+				t.Fatalf("view has %d lines, want %d", len(lines), app.screenHeight())
 			}
 			if got := strings.HasPrefix(lines[0], idleBarPrefix); got != tc.visible {
 				t.Fatalf("top line %q, bar drawn = %t, want %t", lines[0], got, tc.visible)
@@ -71,7 +71,7 @@ func TestMenuBarVisibleLayout(t *testing.T) {
 			if !strings.HasPrefix(lines[bottom], "└") {
 				t.Fatalf("line %d = %q, want the bottom border of the panels", bottom, lines[bottom])
 			}
-			if app.menuBar.IsOpen() {
+			if app.screen.Menu().IsOpen() {
 				t.Fatal("the visible bar must not open a menu by itself")
 			}
 		})
@@ -88,7 +88,7 @@ func TestMenuBarVisibleFollowsDefaultConfig(t *testing.T) {
 func TestMenuBarHiddenInFullscreenTerminal(t *testing.T) {
 	app := newLayoutTestApp(t, true)
 	app = feedMenu(app, tea.KeyPressMsg{Code: 'o', Mod: tea.ModCtrl})
-	if !app.showTerminal {
+	if !app.screen.ShellFull() {
 		t.Fatal("C-o did not show the terminal")
 	}
 	if got := app.menuBarRows(); got != 0 {
@@ -121,13 +121,13 @@ func TestClickOnIdleMenuBarTitle(t *testing.T) {
 			app = feedMenu(app, tea.MouseClickMsg{X: x, Y: 0, Button: tea.MouseLeft},
 				tea.MouseReleaseMsg{X: x, Y: 0, Button: tea.MouseLeft})
 			if tc.want < 0 {
-				if app.menuBar.IsOpen() {
+				if app.screen.Menu().IsOpen() {
 					t.Fatal("click between titles opened the menu bar")
 				}
 				return
 			}
-			if !app.menuBar.Dropped() || app.menuBar.Current() != tc.want {
-				t.Fatalf("dropped=%t menu=%d, want menu %d dropped down", app.menuBar.Dropped(), app.menuBar.Current(), tc.want)
+			if !app.screen.Menu().Dropped() || app.screen.Menu().Current() != tc.want {
+				t.Fatalf("dropped=%t menu=%d, want menu %d dropped down", app.screen.Menu().Dropped(), app.screen.Menu().Current(), tc.want)
 			}
 		})
 	}
@@ -138,7 +138,7 @@ func TestClickOnTopRowWithBarHiddenGoesToPanel(t *testing.T) {
 	x := strings.Index(idleBarPrefix, "Options")
 	app = feedMenu(app, tea.MouseClickMsg{X: x, Y: 0, Button: tea.MouseLeft},
 		tea.MouseReleaseMsg{X: x, Y: 0, Button: tea.MouseLeft})
-	if app.menuBar.IsOpen() {
+	if app.screen.Menu().IsOpen() {
 		t.Fatal("a click on the panel border opened the hidden menu bar")
 	}
 }
@@ -158,7 +158,7 @@ func TestPanelRowClickWithMenuBar(t *testing.T) {
 				lines := screenLines(app)
 				row := -1
 				for y, l := range lines {
-					leftHalf := string([]rune(l)[:min(len([]rune(l)), app.width/2)])
+					leftHalf := string([]rune(l)[:min(len([]rune(l)), app.screenWidth()/2)])
 					if strings.Contains(leftHalf, target) {
 						row = y
 						break
@@ -186,7 +186,7 @@ func TestScopeLabelRowFollowsMenuBar(t *testing.T) {
 			t.Fatalf("visible=%t: line %d = %q, want the bottom border", visible, bottom, lines[bottom])
 		}
 		// Every column of another row misses the scope labels.
-		for x := range app.width {
+		for x := range app.screenWidth() {
 			if _, hit := app.scopeHitAt(tea.Mouse{X: x, Y: bottom - 1}); hit != "" {
 				t.Fatalf("visible=%t: scope label %q hit on row %d, above the bottom border", visible, hit, bottom-1)
 			}
@@ -198,7 +198,7 @@ func TestPanelModalStaysUnderMenuBar(t *testing.T) {
 	for _, visible := range []bool{true, false} {
 		app := newLayoutTestApp(t, visible)
 		app = feedMenu(app, keyF9, tea.KeyPressMsg{Code: 'o', Text: "o"}, tea.KeyPressMsg{Code: 'l', Text: "l"})
-		modal := app.modalManager.Active()
+		modal := app.screen.Modals().Active()
 		if modal == nil {
 			t.Fatalf("visible=%t: Left panel options did not open a dialog", visible)
 		}
@@ -236,7 +236,7 @@ func TestOptionsMenuTogglesMenuBarVisible(t *testing.T) {
 	// F9, Options, Menu bar visible.
 	app = feedMenu(app, keyF9, tea.KeyPressMsg{Code: 'o', Text: "o"})
 	cmd := app.handleMenuBarKey(tea.KeyPressMsg{Code: 'm', Text: "m"})
-	if app.menuBar.IsOpen() {
+	if app.screen.Menu().IsOpen() {
 		t.Fatal("menu bar still open after the entry ran")
 	}
 	if app.menuBarVisible() || app.cfg.Layout.MenuBarVisible {
@@ -260,7 +260,7 @@ func TestOptionsMenuTogglesMenuBarVisible(t *testing.T) {
 
 	// F9 still opens the hidden bar; the entry turns it back on.
 	app = feedMenu(app, keyF9, tea.KeyPressMsg{Code: 'o', Text: "o"})
-	for _, it := range app.menuBar.Items() {
+	for _, it := range app.screen.Menu().Items() {
 		if it.Text() == "Menu bar visible" && it.Checked {
 			t.Fatal("Menu bar visible checked while the bar is off")
 		}

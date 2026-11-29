@@ -184,8 +184,8 @@ func (a *App) askStopDiagnostic(run *diagnosticRun) tea.Cmd {
 		return nil
 	}}
 	modal := NewModal("Diagnostic", model)
-	a.modalManager.Register(diagnosticStopModal, modal)
-	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(inner.Size()))
+	a.screen.Modals().Register(diagnosticStopModal, modal)
+	a.configureModalWindowFunc(modal, a.activeIndex(), "", a.contentWindow(inner.Size()))
 	a.showModal(diagnosticStopModal)
 	return nil
 }
@@ -301,9 +301,9 @@ func (a *App) showDiagnosticReport(title, body string) tea.Cmd {
 	view.SetWrapMode(false)
 	modal := NewModal(title, view)
 	modal.SetMode(ModalModeFullscreen)
-	modal.SetDimensions(a.width, a.height)
+	modal.SetDimensions(a.screenWidth(), a.screenHeight())
 	modal.SetEsc(tuimodal.EscTimeout)
-	a.modalManager.Register(diagnosticReportModal, modal)
+	a.screen.Modals().Register(diagnosticReportModal, modal)
 	a.showModal(diagnosticReportModal)
 	return nil
 }

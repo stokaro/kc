@@ -25,7 +25,7 @@ func TestF3ViewerQClosesAndSpacePages(t *testing.T) {
 	}
 	a := newLocalPanelApp(t, dir, "notes.txt")
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if !a.modalManager.IsVisible() {
+	if !a.screen.Modals().IsVisible() {
 		t.Fatal("F3 opened no viewer")
 	}
 	if !strings.Contains(a.View().Content, "line 000") {
@@ -36,7 +36,7 @@ func TestF3ViewerQClosesAndSpacePages(t *testing.T) {
 		t.Fatalf("Space did not page down:\n%s", view)
 	}
 	a.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
-	if a.modalManager.IsVisible() {
+	if a.screen.Modals().IsVisible() {
 		t.Fatal("q did not close the viewer")
 	}
 }

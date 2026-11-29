@@ -112,9 +112,9 @@ func TestDrainPreparedKeepsOptionsOnRefusal(t *testing.T) {
 	app, _ := readOnlyTestApp(t, true)
 	target := nodeTarget{nodes: []string{"a"}}
 	app.showDrainOptions(target)
-	form, ok := app.modalManager.Window(nodeOptionsModal).Content().(*drainOptionsModel)
+	form, ok := app.screen.Modals().Window(nodeOptionsModal).Content().(*drainOptionsModel)
 	if !ok {
-		t.Fatalf("options content = %T", app.modalManager.Window(nodeOptionsModal).Content())
+		t.Fatalf("options content = %T", app.screen.Modals().Window(nodeOptionsModal).Content())
 	}
 	before := form.height
 	msg, ok := pressNode(t, form, "enter").(nodeDrainOptionsMsg)
@@ -122,8 +122,8 @@ func TestDrainPreparedKeepsOptionsOnRefusal(t *testing.T) {
 		t.Fatalf("Enter = %#v", msg)
 	}
 	_ = app.handleNodeActionMsg(nodeDrainPreparedMsg{err: refusal(), form: form})
-	if app.modalManager.TopName() != nodeOptionsModal {
-		t.Fatalf("top dialog = %q after a refusal, want the options", app.modalManager.TopName())
+	if app.screen.Modals().TopName() != nodeOptionsModal {
+		t.Fatalf("top dialog = %q after a refusal, want the options", app.screen.Modals().TopName())
 	}
 	if form.height <= before {
 		t.Errorf("form height %d, was %d: the window must grow for the pods", form.height, before)
@@ -131,14 +131,14 @@ func TestDrainPreparedKeepsOptionsOnRefusal(t *testing.T) {
 
 	app.hideModalName(nodeOptionsModal)
 	_ = app.handleNodeActionMsg(nodeDrainPreparedMsg{action: &nodeaction.DrainAction{}, form: form})
-	if app.modalManager.IsVisible() {
-		t.Fatalf("a drain prepared after the options closed opened %q", app.modalManager.TopName())
+	if app.screen.Modals().IsVisible() {
+		t.Fatalf("a drain prepared after the options closed opened %q", app.screen.Modals().TopName())
 	}
 
 	app.showDrainOptions(target)
-	form = app.modalManager.Window(nodeOptionsModal).Content().(*drainOptionsModel)
+	form = app.screen.Modals().Window(nodeOptionsModal).Content().(*drainOptionsModel)
 	_ = app.handleNodeActionMsg(nodeDrainPreparedMsg{action: &nodeaction.DrainAction{}, form: form})
-	if app.modalManager.TopName() != nodeConfirmModal {
-		t.Fatalf("top dialog = %q for a prepared drain, want the red confirmation", app.modalManager.TopName())
+	if app.screen.Modals().TopName() != nodeConfirmModal {
+		t.Fatalf("top dialog = %q for a prepared drain, want the red confirmation", app.screen.Modals().TopName())
 	}
 }

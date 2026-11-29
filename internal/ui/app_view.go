@@ -34,83 +34,79 @@ func (a *App) View() tea.View {
 	if a.dashboardOpen() {
 		return a.renderDashboard()
 	}
-	if view, cursor, ok := a.mainViewCache.get(); ok {
-		v := viewWithCursor(view, cursor)
-		v.AltScreen = true
-		v.MouseMode = tea.MouseModeCellMotion
-		return v
+	view, cursor, ok := a.mainViewCache.get()
+	if !ok {
+		view, cursor = a.screenView()
+		a.mainViewCache.set(view, cursor)
 	}
-	// In fullscreen terminal mode, only show terminal
-	if a.showTerminal {
-		terminalView, terminalCursor := a.renderTerminalView()
-		a.mainViewCache.set(terminalView, terminalCursor)
-		v := viewWithCursor(terminalView, terminalCursor)
-		v.AltScreen = true
-		v.MouseMode = tea.MouseModeCellMotion
-		return v
+	v := viewWithCursor(view, cursor)
+	v.AltScreen = true
+	v.MouseMode = tea.MouseModeCellMotion
+	return v
+}
+
+// screenView draws the screen (tuiapp.Screen.View): the full-screen
+// terminal, the top dialog with the command menu's arrow over it, or the
+// panels (mainFrame) with the open menu bar over them. kc's view cache
+// decides when to draw, so the screen draws afresh.
+func (a *App) screenView() (string, *tea.Cursor) {
+	a.screen.Invalidate()
+	v := a.screen.View()
+	if a.screen.ShellFull() {
+		if a.interactiveCommandActive() {
+			// A panel command holds the keys; no cursor blinks in the
+			// shell.
+			return v.Content, nil
+		}
+		return v.Content, v.Cursor
 	}
+	content := v.Content
+	if a.screen.Modals().IsVisible() {
+		content = a.commandMenuArrow(content)
+	}
+	return content, v.Cursor
+}
 
-	// In normal mode, show main view
-	mainView, mainCursor := a.renderMainView()
-
-	// Overlay modal if visible
-	//nolint:nestif // draws the command menu arrow over the modal; the cases depend on each other
-	if a.modalManager.IsVisible() {
-		modalView := a.modalManager.View()
-		modalCursor := modalView.Cursor
-		modalContent := viewString(modalView)
-
-		// If command menu is active, draw an external arrow toward the target panel namespace.
-		if a.activeCommandSelector != nil && a.modalManager.Active() != nil {
-			if win, ok := a.modalManager.Active().WindowPosition(); ok {
-				winX, winY, winW := win.X, win.Y, win.Width
-				if a.activeCommandSelector.SelectedIsNamespaced() {
-					row := a.activeCommandSelector.SelectedRow()
-					leftArrow := "\u25c0"  // ◀
-					rightArrow := "\u25b6" // ▶
-					arrowHead := rightArrow
-					arrowText := fmt.Sprintf("\u2500\u2500\u2500\u2500\u2500\u2500\u2500(ns: %s)\u2500\u2500\u2500\u2500\u2500\u2500\u2500%s", a.activeCommandSelector.TargetNamespace(), arrowHead)
-					arrowView := lipgloss.NewStyle().
+// commandMenuArrow draws, while the command menu is open, an arrow from its
+// window toward the panel whose namespace the selected command takes.
+//
+//nolint:nestif // the cases depend on each other
+func (a *App) commandMenuArrow(modalContent string) string {
+	// If command menu is active, draw an external arrow toward the target panel namespace.
+	if a.activeCommandSelector != nil && a.screen.Modals().Active() != nil {
+		if win, ok := a.screen.Modals().Active().WindowPosition(); ok {
+			winX, winY, winW := win.X, win.Y, win.Width
+			if a.activeCommandSelector.SelectedIsNamespaced() {
+				row := a.activeCommandSelector.SelectedRow()
+				leftArrow := "\u25c0"  // ◀
+				rightArrow := "\u25b6" // ▶
+				arrowHead := rightArrow
+				arrowText := fmt.Sprintf("\u2500\u2500\u2500\u2500\u2500\u2500\u2500(ns: %s)\u2500\u2500\u2500\u2500\u2500\u2500\u2500%s", a.activeCommandSelector.TargetNamespace(), arrowHead)
+				arrowView := lipgloss.NewStyle().
+					Background(lipgloss.Blue).
+					Foreground(lipgloss.Color(uistyles.ColorOrange)).
+					Bold(true).
+					Render(arrowText)
+				// Position: to the right of the window, aligned with the selected row.
+				dx := winX + winW
+				if a.activeCommandSelector.TargetLeft() {
+					arrowHead = leftArrow
+					arrowText = fmt.Sprintf("%s\u2500\u2500\u2500\u2500\u2500\u2500\u2500(ns: %s)\u2500\u2500\u2500\u2500\u2500\u2500\u2500", arrowHead, a.activeCommandSelector.TargetNamespace())
+					arrowView = lipgloss.NewStyle().
 						Background(lipgloss.Blue).
 						Foreground(lipgloss.Color(uistyles.ColorOrange)).
 						Bold(true).
 						Render(arrowText)
-					// Position: to the right of the window, aligned with the selected row.
-					dx := winX + winW
-					if a.activeCommandSelector.TargetLeft() {
-						arrowHead = leftArrow
-						arrowText = fmt.Sprintf("%s\u2500\u2500\u2500\u2500\u2500\u2500\u2500(ns: %s)\u2500\u2500\u2500\u2500\u2500\u2500\u2500", arrowHead, a.activeCommandSelector.TargetNamespace())
-						arrowView = lipgloss.NewStyle().
-							Background(lipgloss.Blue).
-							Foreground(lipgloss.Color(uistyles.ColorOrange)).
-							Bold(true).
-							Render(arrowText)
-						dx = winX - lipgloss.Width(arrowText) - 1
-					}
-					dy := winY + 1 + row
-					if dx < a.width && dx >= 0 {
-						modalContent = overlay.Composite(arrowView, modalContent, overlay.Top, overlay.Left, dx, dy)
-					}
+					dx = winX - lipgloss.Width(arrowText) - 1
+				}
+				dy := winY + 1 + row
+				if dx < a.screenWidth() && dx >= 0 {
+					modalContent = overlay.Composite(arrowView, modalContent, overlay.Top, overlay.Left, dx, dy)
 				}
 			}
 		}
-
-		a.mainViewCache.set(modalContent, modalCursor)
-		v := viewWithCursor(modalContent, modalCursor)
-		v.AltScreen = true
-		v.MouseMode = tea.MouseModeCellMotion
-		return v
 	}
-
-	if a.menuBar.IsOpen() {
-		// The menu bar owns the keyboard; no cursor blinks under it.
-		mainView, mainCursor = a.overlayMenuBar(mainView), nil
-	}
-	a.mainViewCache.set(mainView, mainCursor)
-	v := viewWithCursor(mainView, mainCursor)
-	v.AltScreen = true
-	v.MouseMode = tea.MouseModeCellMotion
-	return v
+	return modalContent
 }
 
 // screenWithoutDialogs renders what View shows when no dialog is open.
@@ -122,25 +118,31 @@ func (a *App) screenWithoutDialogs() string {
 		return viewString(a.renderNodeShell())
 	case a.dashboardOpen():
 		return a.dashboardScreen()
-	case a.showTerminal:
+	case a.screen.ShellFull():
 		view, _ := a.renderTerminalView()
 		return view
 	}
 	view, _ := a.renderMainView()
-	if a.menuBar.IsOpen() {
+	if a.screen.Menu().IsOpen() {
 		view = a.overlayMenuBar(view)
 	}
 	return view
 }
 
-// renderMainView renders the main two-panel view in tui's layout: the
-// visible menu bar, the panels, the configuration error bar and the
-// command line, the shell line, and the function key bar with the busy
-// marker over the middle.
+// renderMainView renders the main two-panel view in tui's layout
+// (mainFrame).
 func (a *App) renderMainView() (string, *tea.Cursor) {
 	layout := a.layout()
+	return layout.Render(a.mainFrame(layout))
+}
+
+// mainFrame is kc's frame at the panels in layout (tuiapp.Options.Frame):
+// the visible menu bar, the panels, the configuration error bar and the
+// command line, the shell line, and the function key bar with the busy
+// marker over the middle.
+func (a *App) mainFrame(layout tuiapp.Layout) tuiapp.Frame {
 	panelHeight := layout.DrawHeight()
-	leftPanelWidth, rightPanelWidth := a.panelWidthsFor(a.width)
+	leftPanelWidth, rightPanelWidth := a.panelWidths()
 	// A panel alone on screen says how to bring the other back.
 	a.showFullWidth(leftPanelWidth, rightPanelWidth)
 
@@ -168,10 +170,10 @@ func (a *App) renderMainView() (string, *tea.Cursor) {
 	}
 
 	if leftPanelWidth > 0 {
-		frame.Left = renderPanel(a.leftPanel, leftPanelWidth, a.activePanel == 0)
+		frame.Left = renderPanel(a.leftPanel, leftPanelWidth, a.activeIndex() == 0)
 	}
 	if rightPanelWidth > 0 {
-		frame.Right = renderPanel(a.rightPanel, rightPanelWidth, a.activePanel == 1)
+		frame.Right = renderPanel(a.rightPanel, rightPanelWidth, a.activeIndex() == 1)
 	}
 	if layout.Shell > 0 {
 		frame.Shell, frame.ShellCursor = a.renderTerminalArea()
@@ -185,7 +187,7 @@ func (a *App) renderMainView() (string, *tea.Cursor) {
 		frame.Extra = append(frame.Extra, a.renderCommandLine())
 	}
 	frame.Over = a.busy.View()
-	return layout.Render(frame)
+	return frame
 }
 
 // renderTerminalArea renders the inline shell area in the main view
@@ -196,7 +198,7 @@ func (a *App) renderTerminalArea() (string, *tea.Cursor) {
 		}
 		return view, cursor
 	}
-	terminalView := a.terminal.View()
+	terminalView := a.screen.Shell().View()
 	terminalContent := viewString(terminalView)
 	cur := terminalView.Cursor
 	if a.interactiveCommandActive() {
@@ -210,11 +212,11 @@ func (a *App) renderTerminalArea() (string, *tea.Cursor) {
 // renderTerminalView renders the full-screen terminal view, with the key
 // bar on the last row.
 func (a *App) renderTerminalView() (string, *tea.Cursor) {
-	tv := a.terminal.View()
+	tv := a.screen.Shell().View()
 	if a.interactiveCommandActive() {
 		tv.Cursor = nil
 	}
-	return tuiapp.FullScreen(tv, a.renderToggleMessage(), a.height)
+	return tuiapp.FullScreen(tv, a.renderToggleMessage(), a.screenHeight())
 }
 
 // renderFunctionKeys renders the function key bar
@@ -229,13 +231,13 @@ func (a *App) renderFunctionKeys() string {
 // handling share it so the slots they compute always match.
 func (a *App) functionBarState() functionBarState {
 	state := functionBarState{
-		Width:        a.width,
+		Width:        a.screenWidth(),
 		ToastActive:  a.toast.Visible() && !a.toastOnCommandLine(),
 		ToastText:    a.toast.Text(),
 		ToastInfo:    a.toast.Info(),
-		ShowTerminal: a.showTerminal,
-		ActivePanel:  a.activePanel,
-		Prefix:       a.prefixes.Marker(),
+		ShowTerminal: a.screen.ShellFull(),
+		ActivePanel:  a.activeIndex(),
+		Prefix:       a.screen.Prefixes().Marker(),
 	}
 	if panel := a.activePanelRef(); panel != nil {
 		state.PanelHasCommandFocus = panel.HasCommandFocus()
@@ -243,8 +245,8 @@ func (a *App) functionBarState() functionBarState {
 		state.Capabilities = a.capabilitiesForPanel(panel)
 		state.PanelMode = panel.Mode()
 	}
-	if a.terminal != nil {
-		state.TerminalHasInput = a.terminal.HasInput()
+	if a.screen.Shell() != nil {
+		state.TerminalHasInput = a.screen.Shell().HasInput()
 	}
 	return state
 }
@@ -256,17 +258,16 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 	if a.toast.Visible() && !a.toastOnCommandLine() {
 		return nil
 	}
-	if !a.showTerminal {
+	if !a.screen.ShellFull() {
 		if p := a.activePanelRef(); p != nil && p.HasCommandFocus() {
 			return nil
 		}
 	}
-	if a.showTerminal {
-		if (tuikeys.Bar{Slots: compactFunctionKeys(functionBarState{ShowTerminal: true})}).At(a.width, x) < 0 {
+	if a.screen.ShellFull() {
+		if (tuikeys.Bar{Slots: compactFunctionKeys(functionBarState{ShowTerminal: true})}).At(a.screenWidth(), x) < 0 {
 			return nil
 		}
-		a.showTerminal = false
-		a.terminal.SetShowPanels(true)
+		a.screen.SetShellFull(false)
 		a.invalidateView("function bar return to panels")
 		a.invalidateFunctionBar("terminal exit")
 		a.invalidateTerminalArea("terminal exit")
@@ -314,7 +315,7 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 	case functionKeyQuit:
 		return a.requestQuit()
 	case functionKeyFocus:
-		if a.terminal == nil || a.terminal.HasInput() {
+		if a.screen.Shell() == nil || a.screen.Shell().HasInput() {
 			return nil
 		}
 		ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
@@ -326,5 +327,5 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 
 // renderToggleMessage renders the key bar shown under the fullscreen terminal.
 func (a *App) renderToggleMessage() string {
-	return tuikeys.Bar{Slots: compactFunctionKeys(functionBarState{ShowTerminal: true})}.Render(a.width)
+	return tuikeys.Bar{Slots: compactFunctionKeys(functionBarState{ShowTerminal: true})}.Render(a.screenWidth())
 }

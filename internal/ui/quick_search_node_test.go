@@ -59,7 +59,7 @@ func TestNodeActionsAfterQuickSearch(t *testing.T) {
 			a.rightPanel.UseFolder(t.Context(), true)
 			a.syncPanelWithNavigator(0)
 			a.syncPanelWithNavigator(1)
-			a.activePanel = 0
+			a.screen.SetFocus(0)
 			enter(t, a, "nodes")
 			// The cursor starts on "/..", which is not a node.
 			a.leftPanel.SelectByRowID(t.Context(), "__back__")
@@ -79,7 +79,7 @@ func TestNodeActionsAfterQuickSearch(t *testing.T) {
 				t.Errorf("the panel's selection is %q after the search, want demo-worker", sel.ID)
 			}
 			_, cmd := a.Update(tea.KeyPressMsg{Code: 'n', Mod: tea.ModAlt})
-			if m := a.modalManager.Active(); m == nil || !m.IsVisible() {
+			if m := a.screen.Modals().Active(); m == nil || !m.IsVisible() {
 				var toast any
 				if cmd != nil {
 					toast = cmd()

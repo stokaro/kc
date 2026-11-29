@@ -56,7 +56,7 @@ func newViewApp(t *testing.T, path string) (*App, *viewFolder) {
 	a.rightPanel.UseFolder(t.Context(), true)
 	a.syncPanelWithNavigator(0)
 	a.syncPanelWithNavigator(1)
-	a.activePanel = 0
+	a.screen.SetFocus(0)
 	return a, pods
 }
 
@@ -73,7 +73,7 @@ func TestSavedViewRoundTrip(t *testing.T) {
 
 	a.Update(tea.KeyPressMsg{Code: '\\', Mod: tea.ModCtrl})
 	hotlistPicker(t, a).Update(tea.KeyPressMsg{Code: tea.KeyF2})
-	if m := a.modalManager.Window(viewNameModalKey); m == nil || !m.IsVisible() {
+	if m := a.screen.Modals().Window(viewNameModalKey); m == nil || !m.IsVisible() {
 		t.Fatalf("F2 did not ask for a name")
 	}
 	a.Update(viewNameMsg{Panel: 0, Entry: -1, Name: "payments failures", Confirm: true, Close: true})

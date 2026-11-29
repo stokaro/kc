@@ -76,10 +76,10 @@ func shellHookRoot() (string, error) {
 // updateShell handles the messages of the shell's lifecycle. They pass
 // every dialog: a shell that ended is replaced whatever is open.
 func (a *App) updateShell(msg tea.Msg) (tea.Cmd, bool) {
-	if a.terminal == nil {
+	if a.screen.Shell() == nil {
 		return nil, false
 	}
-	cmd, ev, ok := a.terminal.Lifecycle(msg)
+	cmd, ev, ok := a.screen.Shell().Lifecycle(msg)
 	if !ok {
 		return nil, false
 	}
@@ -93,7 +93,7 @@ func (a *App) updateShell(msg tea.Msg) (tea.Cmd, bool) {
 func (a *App) shellEvent(ev shell.Event) tea.Cmd {
 	var cmds []tea.Cmd
 	if e := ev.Exit; e != nil {
-		if a.showTerminal {
+		if a.screen.ShellFull() {
 			// exit in the full-screen shell returns to the panels, where
 			// the notice shows on the key bar line.
 			cmds = append(cmds, a.toggleTerminal())
@@ -106,8 +106,8 @@ func (a *App) shellEvent(ev shell.Event) tea.Cmd {
 	}
 	// In the full-screen terminal the output is in view; under the panels
 	// a notice says how the command ended.
-	if d := ev.Done; d != nil && !a.showTerminal {
-		text, failed := shellDoneText(*d, a.width)
+	if d := ev.Done; d != nil && !a.screen.ShellFull() {
+		text, failed := shellDoneText(*d, a.screenWidth())
 		if failed {
 			cmds = append(cmds, a.ShowToast(text, 8*time.Second))
 		} else {

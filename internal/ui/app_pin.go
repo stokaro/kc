@@ -64,7 +64,7 @@ func (a *App) updatePin(msg tea.Msg) (tea.Cmd, bool) {
 // followerPanel is the panel C-x p and C-x f act on: the active panel
 // when it shows Describe, Manifest, Logs or Info, else the other one.
 func (a *App) followerPanel() (int, *Panel, bool) {
-	for _, idx := range []int{a.activePanel, 1 - a.activePanel} {
+	for _, idx := range []int{a.activeIndex(), 1 - a.activeIndex()} {
 		if p := a.panelByIndex(idx); p != nil && followerMode(p.Mode()) {
 			return idx, p, true
 		}
@@ -356,15 +356,15 @@ func (a *App) showWindowDialog() tea.Cmd {
 			return windowResultMsg(res)
 		},
 	})
-	m := a.modalManager.Window(windowModalKey)
+	m := a.screen.Modals().Window(windowModalKey)
 	if m == nil {
 		m = NewModal("Investigation window", modal)
 		m.SetEsc(tuimodal.EscOnce)
-		a.modalManager.Register(windowModalKey, m)
+		a.screen.Modals().Register(windowModalKey, m)
 	} else {
 		m.SetContent(modal)
 	}
-	a.configureModalWindow(m, a.activePanel, "", 60, 8)
+	a.configureModalWindow(m, a.activeIndex(), "", 60, 8)
 	a.showModal(windowModalKey)
 	return nil
 }

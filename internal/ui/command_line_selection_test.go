@@ -39,8 +39,8 @@ func TestCommandLineFollowsTheSelectedRow(t *testing.T) {
 	a.rightNav = nav.NewNavigator(mkFolder("right"))
 	a.leftPanel.UseFolder(ctx, true)
 	a.leftPanel.SetFolder(ctx, folder, false)
-	a.activePanel = 0
-	a.width = 100
+	a.screen.SetFocus(0)
+	setScreenSize(a, 100, a.screenHeight())
 
 	a.leftPanel.SelectByRowID(ctx, "section")
 	if line := a.panelCommandLine(); line.Label != "Command" || line.Show != "kubectl get pods -n web" {

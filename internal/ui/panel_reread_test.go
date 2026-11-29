@@ -159,7 +159,7 @@ func TestRereadGoesToFullScreenTerminal(t *testing.T) {
 	a := newLocalPanelApp(t, dir, "a.txt")
 	folder := a.leftPanel.Folder()
 	before := folder.Len(t.Context())
-	a.showTerminal = true
+	a.screen.SetShellFull(true)
 	writeFiles(t, dir, "b.txt")
 
 	// In the full-screen terminal C-r is the shell's history search.
@@ -189,12 +189,12 @@ func TestRereadMenuEntry(t *testing.T) {
 	if entry.Shortcut != "C-r" || entry.Disabled {
 		t.Fatalf("Reread entry: shortcut %q, disabled %v", entry.Shortcut, entry.Disabled)
 	}
-	a.activePanel = 1
+	a.screen.SetFocus(1)
 	toast := findToast(entry.Run())
 	if toast == nil || toast.Text != "Reread" {
 		t.Fatalf("toast = %+v, want Reread", toast)
 	}
-	if a.activePanel != 0 {
+	if a.activeIndex() != 0 {
 		t.Fatal("the Left menu entry did not act on the left panel")
 	}
 	if !strings.Contains(a.View().Content, "b.txt") {
@@ -216,10 +216,10 @@ func TestRereadF3ViewerKeepsScroll(t *testing.T) {
 	}
 	a := newLocalPanelApp(t, dir, "notes.txt")
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if !a.modalManager.IsVisible() {
+	if !a.screen.Modals().IsVisible() {
 		t.Fatal("F3 opened no viewer")
 	}
-	view, ok := a.modalManager.Window("yaml_viewer").Content().(*TextViewer)
+	view, ok := a.screen.Modals().Window("yaml_viewer").Content().(*TextViewer)
 	if !ok {
 		t.Fatal("the F3 modal holds no text viewer")
 	}
@@ -249,7 +249,7 @@ func TestRereadF3ViewerKeepsScroll(t *testing.T) {
 	if got, _ := view.inner.Position(); got != offset {
 		t.Fatalf("position = %d after the reread, want %d", got, offset)
 	}
-	if !a.modalManager.IsVisible() {
+	if !a.screen.Modals().IsVisible() {
 		t.Fatal("the reread closed the viewer")
 	}
 }

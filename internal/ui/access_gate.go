@@ -171,7 +171,7 @@ func gateChecksForItem(item models.Item) []access.Check {
 // needs for gating. It reads only the cache on the update goroutine; the
 // reviews run in the returned command.
 func (a *App) accessPrefetchCmd() tea.Cmd {
-	if a == nil || a.ctx == nil || a.showTerminal {
+	if a == nil || a.ctx == nil || a.screen.ShellFull() {
 		return nil
 	}
 	panel := a.activePanelRef()

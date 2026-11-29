@@ -10,32 +10,27 @@ import (
 	tuikeys "github.com/stokaro/kc/tui/keys"
 )
 
-// handleKeyMsg walks a key press through tui's order of the screen
-// (tuiapp.Route) with kc's steps. currentCmds are the commands Update
-// queued before the key; the steps that ran them before still do.
-func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, tea.Cmd) {
-	press, isPress := msg.(tea.KeyPressMsg)
-	if !isPress {
-		return a, nil
-	}
-	cmds := currentCmds
-	route := tuiapp.Route{
+// keyRoute is kc's walk of a key press at the panels
+// (tuiapp.Options.Route): tui's order of the screen with kc's steps. The
+// screen hands the keys to the top dialog before it walks the route.
+func (a *App) keyRoute(screen tuiapp.Route) tuiapp.Route {
+	return tuiapp.Route{
 		// The key after C-x completes or cancels the prefix, whatever it
 		// is, and so does the key after Esc; the Keys step learns whether
 		// this key follows an Esc prefix.
-		Prefixes: &a.prefixes,
+		Prefixes: screen.Prefixes,
 		// The full-screen terminal (C-o) takes every key but C-o, as mc's
 		// subshell does: Tab, C-u, Meta keys and Esc reach the shell as
 		// they arrived, and kc has no Esc prefix there (ADR 0376).
 		Shell: func(press tea.KeyPressMsg) (tea.Cmd, bool) {
-			if !a.showTerminal {
+			if !a.screen.ShellFull() {
 				return nil, false
 			}
-			return tea.Batch(append(cmds, a.fullScreenTerminalKey(press))...), true
+			return a.fullScreenTerminalKey(press), true
 		},
 		// The open menu bar takes every key until it closes.
 		Menu: func(press tea.KeyPressMsg) (tea.Cmd, bool) {
-			if !a.menuBar.IsOpen() {
+			if !a.screen.Menu().IsOpen() {
 				return nil, false
 			}
 			return a.handleMenuBarKey(press), true
@@ -46,7 +41,7 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 			if !a.interactiveCommandActive() {
 				return nil, false
 			}
-			return tea.Batch(append(cmds, a.updateActivePanel(press))...), true
+			return a.updateActivePanel(press), true
 		},
 		Search: a.quickSearchKey,
 		CtrlX:  a.handleCtrlXKey,
@@ -57,35 +52,27 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 			// Typed text on the shell line takes every key but a short
 			// list, so the shell's line editor gets Tab, C-u, C-w, C-r and
 			// the Meta keys.
-			if cmd, ok := a.shellLineKey(press); ok {
-				return tea.Batch(append(cmds, cmd)...), true
-			}
-			return nil, false
+			return a.shellLineKey(press)
 		},
 		Keys: a.panelKeys,
 		Panel: func(press tea.KeyPressMsg) (tea.Cmd, bool) {
 			if !a.shouldRouteToPanel(press.String()) {
 				return nil, false
 			}
-			return tea.Batch(append(cmds, a.updateActivePanel(press))...), true
+			return a.updateActivePanel(press), true
 		},
 		// The first key typed at the panels starts the shell line. A
 		// character macOS types for Option and a letter says once that
 		// Option does not send Meta here.
 		Type: func(press tea.KeyPressMsg) tea.Cmd {
-			cmds = append(cmds, a.optionMetaHint(press))
-			if cmd := a.updateTerminal(press, "panel routed to terminal"); cmd != nil {
-				cmds = append(cmds, cmd)
-			}
-			return tea.Batch(cmds...)
+			return tea.Batch(a.optionMetaHint(press), a.updateTerminal(press, "panel routed to terminal"))
 		},
 	}
-	return a, route.Key(press)
 }
 
 // updateActivePanel gives press to the active panel.
 func (a *App) updateActivePanel(press tea.KeyPressMsg) tea.Cmd {
-	if a.activePanel == 0 {
+	if a.activeIndex() == 0 {
 		model, cmd := a.leftPanel.Update(press)
 		a.leftPanel = updatedModel(a.leftPanel, model)
 		return cmd
@@ -107,7 +94,7 @@ func (a *App) quickSearchKey(press tea.KeyPressMsg) (tea.Cmd, bool) {
 		// "other types" would.
 		p.StopQuickSearch()
 		a.invalidateView("quick search open hidden type")
-		return a.openHiddenType(a.activePanel, e), true
+		return a.openHiddenType(a.activeIndex(), e), true
 	}
 	handled := p.QuickSearchKey(press)
 	a.invalidateView("quick search")
@@ -167,7 +154,7 @@ func (a *App) panelKeys(press tea.KeyPressMsg, esc bool) (tea.Cmd, bool) {
 			return a.openOverview(), true
 		}
 	case "alt+w":
-		if resizeCmds := a.cyclePanelWidth(a.activePanel); len(resizeCmds) > 0 {
+		if resizeCmds := a.cyclePanelWidth(a.activeIndex()); len(resizeCmds) > 0 {
 			return tea.Batch(resizeCmds...), true
 		}
 		return nil, true
@@ -181,8 +168,7 @@ func (a *App) panelKeys(press tea.KeyPressMsg, esc bool) (tea.Cmd, bool) {
 		return nil, true
 
 	case "ctrl+u":
-		a.swapPanels()
-		return nil, true
+		return a.swapPanels(), true
 
 	case "alt+l":
 		return a.toggleLocalPanel(), true
@@ -315,7 +301,7 @@ func (a *App) panelKeys(press tea.KeyPressMsg, esc bool) (tea.Cmd, bool) {
 				return nil, true
 			}
 		case "w":
-			if resizeCmds := a.cyclePanelWidth(a.activePanel); len(resizeCmds) > 0 {
+			if resizeCmds := a.cyclePanelWidth(a.activeIndex()); len(resizeCmds) > 0 {
 				return tea.Batch(resizeCmds...), true
 			}
 			return nil, true
@@ -342,7 +328,7 @@ func (a *App) panelKeys(press tea.KeyPressMsg, esc bool) (tea.Cmd, bool) {
 	// C-x starts a two-key command, as in mc. With typed text on the shell
 	// line, shellLineKey gave it to the shell above.
 	if press.String() == ctrlXPrefixKey {
-		a.prefixes.ArmCtrlX()
+		a.screen.Prefixes().ArmCtrlX()
 		return nil, true
 	}
 	if press.String() == portForwardKey {
@@ -351,7 +337,7 @@ func (a *App) panelKeys(press tea.KeyPressMsg, esc bool) (tea.Cmd, bool) {
 	// C-r rereads the panel, as in mc. The shell gets it in the full-screen
 	// terminal and while the shell line has typed text (history search).
 	if press.String() == rereadKey {
-		return a.rereadPanel(a.activePanel), true
+		return a.rereadPanel(a.activeIndex()), true
 	}
 	switch press.String() {
 	case ownersKey:
@@ -382,7 +368,7 @@ func (a *App) fullScreenTerminalKey(press tea.KeyPressMsg) tea.Cmd {
 // shellLineTyped reports whether the shell line under the panels holds
 // typed text, so the shell's line editor has the keyboard.
 func (a *App) shellLineTyped() bool {
-	return a.terminal != nil && a.terminal.HasInput()
+	return a.screen.Shell() != nil && a.screen.Shell().HasInput()
 }
 
 // shellLineKey gives press to the shell while the shell line holds typed
@@ -396,7 +382,7 @@ func (a *App) shellLineKey(press tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, false
 	}
 	// An Esc prefix armed on the empty line before a paste ends here.
-	a.prefixes.DropEsc()
+	a.screen.Prefixes().DropEsc()
 	switch press.String() {
 	case "enter":
 		if cmd, ok := a.interceptShellCd(); ok {
@@ -405,7 +391,7 @@ func (a *App) shellLineKey(press tea.KeyPressMsg) (tea.Cmd, bool) {
 		fallthrough
 	case "ctrl+c":
 		cmd := a.updateTerminal(press, "shell line ended")
-		a.terminal.ClearTyped()
+		a.screen.Shell().ClearTyped()
 		return cmd, true
 	}
 	return a.updateTerminal(press, "shell line key"), true
@@ -428,23 +414,18 @@ func shellLineKeepsKey(press tea.KeyPressMsg) bool {
 
 // toggleTerminal switches between the panels and the fullscreen terminal
 // (C-o, mc's "Switch panels on/off").
+//
+// The screen drops an Esc prefix armed at the panels, keeps the shell
+// focused for typing, starts a shell for the full-screen terminal when
+// none runs (Terminal.StartNow) and gives the panels the room the layout
+// leaves them.
 func (a *App) toggleTerminal() tea.Cmd {
-	a.showTerminal = !a.showTerminal
-	// An Esc prefix armed at the panels does not carry over.
-	a.prefixes.DropEsc()
-	a.terminal.SetShowPanels(!a.showTerminal)
+	cmd := a.screen.ToggleShell()
 	a.invalidateView("ctrl+o toggle terminal")
 	a.invalidateFunctionBar("terminal toggle")
 	a.invalidateTerminalArea("terminal toggle")
-	// Always keep terminal focused for typing
-	a.terminal.Focus()
-	var cmds []tea.Cmd
-	if a.showTerminal {
-		// C-o with no shell running starts one (Terminal.StartNow).
-		cmds = append(cmds, a.terminal.StartNow())
-	}
-	cmds = append(cmds, a.resizePanelsForCurrentLayout()...)
-	return tea.Batch(cmds...)
+	a.logPanelSizes()
+	return cmd
 }
 
 // shouldRouteToPanel reports whether a key typed at the panels, with an
@@ -465,7 +446,7 @@ func (a *App) shouldRouteToPanel(key string) bool {
 }
 
 func (a *App) interactiveCommandActive() bool {
-	if a.showTerminal {
+	if a.screen.ShellFull() {
 		return false
 	}
 	if p := a.activePanelRef(); p != nil && p.HasCommandFocus() {

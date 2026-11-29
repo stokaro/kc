@@ -125,7 +125,7 @@ func TestPanelAndCommandLineDrawWhileTheMapperBlocks(t *testing.T) {
 				p.UseFolder(dctx, true)
 				p.SetFolder(dctx, folder, true)
 				view := ansi.Strip(p.Render(dctx, 100, 20, true))
-				a := &App{ctx: ctx, leftPanel: p, width: 120}
+				a := withScreen(t, &App{ctx: ctx, leftPanel: p}, 120, 24)
 				done <- drawn{folder: folder, panel: view, line: a.renderCommandLine()}
 			}()
 			var d drawn
