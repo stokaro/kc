@@ -45,6 +45,10 @@ type pendingConfirmation struct {
 	// conn is the connection of the row the action came from; a follow
 	// up (the node shell) runs there.
 	conn *panelConn
+	// shown is the confirmation the dialog shows. The answer uses it and
+	// does not ask the action again: the node shell picks a new pod name
+	// on each call, and the shell must start the pod the dialog named.
+	shown models.Confirmation
 }
 
 // showConfirm opens a red dialog for action, a row of conn, and remembers
@@ -87,6 +91,7 @@ func (a *App) showConfirmation(c models.Confirmation, pending *pendingConfirmati
 	}
 	modal := NewModal("Confirm", model)
 	modal.SetDanger(true)
+	pending.shown = c
 	a.pendingConfirm = pending
 	a.screen.Modals().Register("confirm_action", modal)
 	a.configureModalWindowFunc(modal, a.activeIndex(), "", a.contentWindow(model.Size()))
@@ -127,12 +132,6 @@ func (a *App) handleConfirmResult(msg confirmResultMsg) tea.Cmd {
 	return nil
 }
 
-// confirmedActionName names a confirmed action in messages: its dialog
-// title without the question mark ("Start a debug helper").
-func confirmedActionName(action models.ConfirmedAction) string {
-	return confirmationName(action.Confirmation())
-}
-
 // confirmationName names the action a confirmation asks for, for the
 // read-only refusal.
 func confirmationName(c models.Confirmation) string {
@@ -142,18 +141,13 @@ func confirmationName(c models.Confirmation) string {
 	return "This action"
 }
 
-// name names the pending action, for the read-only refusal.
 // local reports whether the pending action changes only kc's own state.
 func (p *pendingConfirmation) local() bool {
-	return p.row != nil && p.row.Confirmation().Local
+	return p.row != nil && p.shown.Local
 }
 
+// name names the pending action, for the read-only refusal: its dialog
+// title without the question mark ("Start a debug helper").
 func (p *pendingConfirmation) name() string {
-	switch {
-	case p.row != nil:
-		return confirmedActionName(p.row)
-	case p.cluster != nil:
-		return confirmationName(p.cluster.Confirmation())
-	}
-	return "This action"
+	return confirmationName(p.shown)
 }
