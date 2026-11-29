@@ -11,6 +11,7 @@ import (
 
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/portforward"
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 func gvr(group, version, resource string) schema.GroupVersionResource {
@@ -123,7 +124,7 @@ func TestPortForwardKeyNeedsATarget(t *testing.T) {
 	if !ok || msg.err == nil {
 		t.Fatalf("message = %#v, want a plan error", msg)
 	}
-	if !passesModal(portForwardStartedMsg{}) || !passesModal(portForwardInputMsg{}) || !passesModal(portForwardPlanMsg{}) {
+	if !tuiapp.IsBackground(portForwardStartedMsg{}) || !tuiapp.IsBackground(portForwardInputMsg{}) || !tuiapp.IsBackground(portForwardPlanMsg{}) {
 		t.Fatal("port forward messages must reach the app behind a dialog")
 	}
 }

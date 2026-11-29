@@ -59,6 +59,13 @@ func (m pagedSearchMsg) PagedTarget() *PagedWidget { return m.w }
 func (m pagedScanMsg) PagedTarget() *PagedWidget   { return m.w }
 func (m pagedTickMsg) PagedTarget() *PagedWidget   { return m.w }
 
+// Background makes block reads, search results and ticks reach their
+// viewer when a dialog covers it (app.Background).
+func (pagedBlockMsg) Background()  {}
+func (pagedSearchMsg) Background() {}
+func (pagedScanMsg) Background()   {}
+func (pagedTickMsg) Background()   {}
+
 const (
 	// pagedTickInterval redraws the progress of a search or a line count.
 	pagedTickInterval = 150 * time.Millisecond

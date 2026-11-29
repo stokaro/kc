@@ -8,6 +8,7 @@ import (
 
 	models "github.com/stokaro/kc/internal/models"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 // contentSpyWidget stands in for a Describe or Manifest widget: it records
@@ -123,7 +124,7 @@ func TestFolderDirtyRefreshesContentWidgets(t *testing.T) {
 
 func TestBackgroundResultsPassDialogs(t *testing.T) {
 	t.Parallel()
-	if !passesModal(spyBackgroundMsg{}) {
+	if !tuiapp.IsBackground(spyBackgroundMsg{}) {
 		t.Fatalf("background results must reach widgets behind a dialog")
 	}
 	app := NewApp()

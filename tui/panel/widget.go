@@ -99,6 +99,10 @@ type RereadDoneMsg struct {
 	Note string
 }
 
+// Background makes the report of a reread reach the program when a dialog
+// covers the panel (app.Background).
+func (RereadDoneMsg) Background() {}
+
 // NothingToReread is the note of a reread with nothing selected to read.
 const NothingToReread = "Nothing to reread"
 

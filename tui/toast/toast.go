@@ -25,6 +25,15 @@ type ShowMsg struct {
 // TickMsg ends a shown toast when its time is up.
 type TickMsg struct{}
 
+// Background makes a toast show whatever covers the screen
+// (app.Background), as kc shows an error behind a dialog.
+func (ShowMsg) Background() {}
+
+// Background makes the timer of a toast run behind a dialog
+// (app.Background); otherwise a toast shown before the dialog opened
+// never went away.
+func (TickMsg) Background() {}
+
 // Show returns a command that shows text as an error for ttl.
 func Show(text string, ttl time.Duration) tea.Cmd {
 	return func() tea.Msg { return ShowMsg{Text: text, TTL: ttl} }

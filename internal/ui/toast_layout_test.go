@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
+
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 // A toast replaces the function key bar, so the panels keep their rows and
@@ -21,7 +23,7 @@ func TestToastDoesNotMovePanels(t *testing.T) {
 }
 
 func TestToastMessagesPassDialogs(t *testing.T) {
-	if !passesModal(showToastMsg{}) || !passesModal(toastTickMsg{}) {
+	if !tuiapp.IsBackground(showToastMsg{}) || !tuiapp.IsBackground(toastTickMsg{}) {
 		t.Fatalf("toast messages must reach the app while a dialog is open")
 	}
 }

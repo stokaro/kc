@@ -12,6 +12,7 @@ import (
 
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/workloadaction"
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 // fakeWorkloadChange counts its runs. fakeAsker wraps it to ask for a
@@ -109,7 +110,7 @@ func deliver(t *testing.T, app *App, msgs []tea.Msg) []tea.Msg {
 			rest = append(rest, msg)
 			continue
 		}
-		if !passesModal(msg) {
+		if !tuiapp.IsBackground(msg) {
 			t.Fatalf("%T does not pass an open dialog", msg)
 		}
 		msgs = append(msgs, collect(app.handleWorkloadMsg(wm))...)

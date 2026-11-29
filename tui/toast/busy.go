@@ -63,6 +63,21 @@ type BusyResultMsg struct {
 	Msg tea.Msg
 }
 
+// Background makes the busy messages reach the program whatever covers
+// the screen (app.Background): a dialog that opened over the work did not
+// ask for them, and a swallowed tick or result stopped the marker for
+// good.
+func (BusyShowMsg) Background() {}
+
+// Background: see BusyShowMsg.Background.
+func (BusyTickMsg) Background() {}
+
+// Background: see BusyShowMsg.Background.
+func (BusyDoneMsg) Background() {}
+
+// Background: see BusyShowMsg.Background.
+func (BusyResultMsg) Background() {}
+
 // Run returns a command that runs work in the background and shows the
 // marker when work takes longer than delay. When work returns, the
 // marker goes away and its message comes back as a BusyResultMsg. label

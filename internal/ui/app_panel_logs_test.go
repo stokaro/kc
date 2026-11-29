@@ -11,6 +11,7 @@ import (
 	models "github.com/stokaro/kc/internal/models"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	logswidget "github.com/stokaro/kc/internal/ui/panelcontent/logs"
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 func TestPanelModeOrderHasLogsAfterManifest(t *testing.T) {
@@ -31,7 +32,7 @@ func TestPanelModeOrderHasLogsAfterManifest(t *testing.T) {
 	if !found {
 		t.Fatal("Logs mode is not registered on the panels")
 	}
-	if !passesModal(logsMsgOf(t, app)) {
+	if !tuiapp.IsBackground(logsMsgOf(t, app)) {
 		t.Fatal("Logs widget messages must pass an open dialog")
 	}
 }

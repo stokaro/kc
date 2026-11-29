@@ -76,6 +76,21 @@ version's heading.
   (`MarkGroup`), quick search, `Notice` for a folder that lists nothing and
   the stale alert, and `Hooks` for the program's Enter rows, links, row
   names, keys, folder options and wording.
+- `app`, the two-panel screen, formerly part of kc's App: `Screen` holds two
+  panels, the focus, the dialog stack, the F9 menu bar, the shell and the
+  toast, takes the program's function key bar, menus and key map through
+  `Options`, and walks each key press through mc's order (`Route`). Its
+  parts also work alone, for a program that keeps the screen's state
+  itself, as kc does: `Layout` and `Frame` draw the screen and size the
+  panels, `FullScreen` draws the shell over the whole screen,
+  `OverlayMenu` and `MenuClick` host the menu bar, and `Split` and
+  `NormalizePercents` share the width between the panels.
+- `app.Background` and `app.IsBackground`: a message that implements
+  `Background` passes the menu bar and the dialogs to its owner. The
+  messages of `toast` (`ShowMsg`, `TickMsg` and the busy messages), the Esc
+  timeout of `keys`, `viewer.CopyRequestMsg`, the viewer's paged reads, the
+  shell's lifecycle and `panel.RereadDoneMsg` implement it;
+  `panel.BackgroundMsg` counts as background too.
 
 ## v0.2.0 - 2026-11-29
 

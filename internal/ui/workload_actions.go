@@ -8,6 +8,7 @@ import (
 
 	"github.com/stokaro/kc/internal/access"
 	"github.com/stokaro/kc/internal/workloadaction"
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 // Workload actions (scale, restart, rollback) run in steps: prepare (read
@@ -19,8 +20,11 @@ import (
 // its input step.
 
 // workloadMessage marks the messages of this flow. They pass an open
-// dialog, since the dialogs of the flow send them.
-type workloadMessage interface{ workloadMessage() }
+// dialog (background.go), since the dialogs of the flow send them.
+type workloadMessage interface {
+	workloadMessage()
+	tuiapp.Background
+}
 
 // workloadStepMsg carries a prepared change. ask is true right after
 // Prepare, when the change may still want a value or a choice. Every step

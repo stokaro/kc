@@ -8,9 +8,8 @@ import (
 
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuiapp "github.com/stokaro/kc/tui/app"
 	"github.com/stokaro/kc/tui/menubar"
-	tuimodal "github.com/stokaro/kc/tui/modal"
-	"github.com/stokaro/kc/tui/overlay"
 )
 
 // Menu bar indexes, in the order mc shows them.
@@ -402,11 +401,7 @@ func (a *App) renderIdleMenuBar() string {
 // the visible bar hit. Every event on the bar row is consumed, as mc does;
 // the release of the click goes to the open bar, which ignores it.
 func (a *App) handleIdleMenuBarMouse(msg tea.MouseMsg) tea.Cmd {
-	m := msg.Mouse()
-	if _, press := msg.(tea.MouseClickMsg); !press || m.Button != tea.MouseLeft {
-		return nil
-	}
-	if i := menubar.TitleIndex(menuBarTitles(), m.X); i >= 0 {
+	if i := tuiapp.MenuClick(menuBarTitles(), msg); i >= 0 {
 		a.openMenuBar(i)
 	}
 	return nil
@@ -435,19 +430,5 @@ func (a *App) toggleMenuBarVisible() tea.Cmd {
 // drop-down anchored under a cell of the screen's own top row
 // (menubar.Bar.OpenAnchored) leaves that row as it is.
 func (a *App) overlayMenuBar(screen string) string {
-	if !a.menuBar.IsOpen() {
-		return screen
-	}
-	a.menuBar.SetWidth(a.width)
-	a.menuBar.SetHeight(a.height)
-	if !a.menuBar.Anchored() {
-		screen = overlay.Composite(a.menuBar.RenderBar(a.width), screen, overlay.Left, overlay.Top, 0, 0)
-	}
-	if !a.menuBar.Dropped() {
-		return screen
-	}
-	x, y, w, h := a.menuBar.DropdownBounds()
-	base := screen
-	screen = overlay.Composite(a.menuBar.RenderDropdown(), screen, overlay.Left, overlay.Top, x, y)
-	return tuimodal.CastShadow(screen, base, x, y, w, h)
+	return tuiapp.OverlayMenu(&a.menuBar, screen, a.width, a.height)
 }

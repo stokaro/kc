@@ -59,6 +59,11 @@ type EscTimeoutMsg struct {
 	seq   uint64
 }
 
+// Background makes the Esc prefix end behind a dialog too
+// (app.Background), so that it cannot take the first key after the
+// dialog closes.
+func (EscTimeoutMsg) Background() {}
+
 // ArmEsc starts the Esc prefix and returns the command that ends it after
 // timeout, unless a key ends it first.
 func (p *Prefixes) ArmEsc(timeout time.Duration) tea.Cmd {

@@ -3,11 +3,11 @@ package ui
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	tuiapp "github.com/stokaro/kc/tui/app"
 	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/overlay"
 	uistyles "github.com/stokaro/kc/tui/styles"
@@ -133,25 +133,18 @@ func (a *App) screenWithoutDialogs() string {
 	return view
 }
 
-// renderMainView renders the main two-panel view
+// renderMainView renders the main two-panel view in tui's layout: the
+// visible menu bar, the panels, the configuration error bar and the
+// command line, the shell line, and the function key bar with the busy
+// marker over the middle.
 func (a *App) renderMainView() (string, *tea.Cursor) {
-	// Calculate dimensions
-	terminalHeight := a.inlineTerminalHeight()
-	// Reserve space for the inline terminal (if visible) and function keys (1)
-	commandHeight := a.commandLineHeight()
-	menuRows := a.menuBarRows()
-	configErrorRows := a.configErrorRows()
-	reserved := menuRows + configErrorRows + terminalHeight + commandHeight + 1
-	panelHeight := max(a.height-reserved, 3)
+	layout := a.layout()
+	panelHeight := layout.DrawHeight()
 	leftPanelWidth, rightPanelWidth := a.panelWidthsFor(a.width)
 	// A panel alone on screen says how to bring the other back.
 	a.showFullWidth(leftPanelWidth, rightPanelWidth)
 
-	var (
-		panelCursor *tea.Cursor
-		panelOrigin int
-	)
-
+	var frame tuiapp.Frame
 	renderPanel := func(panel *Panel, width int, focused bool) string {
 		if width <= 0 {
 			return ""
@@ -163,91 +156,36 @@ func (a *App) renderMainView() (string, *tea.Cursor) {
 		defer cancel()
 		view := panel.Render(ctx, width, panelHeight, focused)
 		if panel == a.activePanelRef() && panel.HasCommandFocus() {
-			panelOrigin = 0
+			frame.PanelX = 0
 			if panel == a.rightPanel && leftPanelWidth > 0 {
-				panelOrigin = leftPanelWidth
+				frame.PanelX = leftPanelWidth
 			}
 			if cur := panel.widgetCursor(ctx); cur != nil {
-				panelCursor = cur
+				frame.PanelCursor = cur
 			}
 		}
 		return view
 	}
 
-	leftPanel := ""
 	if leftPanelWidth > 0 {
-		leftPanel = renderPanel(a.leftPanel, leftPanelWidth, a.activePanel == 0)
+		frame.Left = renderPanel(a.leftPanel, leftPanelWidth, a.activePanel == 0)
 	}
-	rightPanel := ""
 	if rightPanelWidth > 0 {
-		rightPanel = renderPanel(a.rightPanel, rightPanelWidth, a.activePanel == 1)
+		frame.Right = renderPanel(a.rightPanel, rightPanelWidth, a.activePanel == 1)
 	}
-
-	var panels string
-	switch {
-	case leftPanelWidth <= 0:
-		panels = rightPanel
-	case rightPanelWidth <= 0:
-		panels = leftPanel
-	default:
-		panels = lipgloss.JoinHorizontal(
-			lipgloss.Top,
-			leftPanel,
-			rightPanel,
-		)
+	if layout.Shell > 0 {
+		frame.Shell, frame.ShellCursor = a.renderTerminalArea()
 	}
-
-	// Add the inline shell line
-	terminalView := ""
-	var terminalCursor *tea.Cursor
-	if terminalHeight > 0 {
-		terminalView, terminalCursor = a.renderTerminalArea()
+	frame.Keys = a.renderFunctionKeys()
+	if layout.MenuBar {
+		frame.Menu = a.renderIdleMenuBar()
 	}
-
-	// Add function key bar
-	functionKeys := a.renderFunctionKeys()
-	parts := make([]string, 0, 5+configErrorRows)
-	if menuRows > 0 {
-		parts = append(parts, a.renderIdleMenuBar())
+	frame.Extra = a.renderConfigError()
+	if a.commandLineHeight() > 0 {
+		frame.Extra = append(frame.Extra, a.renderCommandLine())
 	}
-	parts = append(parts, panels)
-	parts = append(parts, a.renderConfigError()...)
-	if commandHeight > 0 {
-		parts = append(parts, a.renderCommandLine())
-	}
-	if terminalHeight > 0 {
-		parts = append(parts, terminalView)
-	}
-	parts = append(parts, functionKeys)
-	combinedView := lipgloss.JoinVertical(lipgloss.Left, parts...)
-
-	// Busy overlay: show a small 2x2 ASCII animation centered over the main view
-	if ov := a.busy.View(); ov != "" {
-		combinedView = overlay.Composite(ov, combinedView, overlay.Center, overlay.Center, 0, 0)
-	}
-
-	// Adjust cursor position for the combined view.
-	// Prefer panel cursor when focused; fall back to terminal cursor.
-	if panelCursor != nil {
-		offsetX := panelOrigin + 1
-		offsetY := menuRows + 1
-		adjusted := tea.NewCursor(panelCursor.X+offsetX, panelCursor.Y+offsetY)
-		adjusted.Blink = panelCursor.Blink
-		adjusted.Color = panelCursor.Color
-		adjusted.Shape = panelCursor.Shape
-		return combinedView, adjusted
-	}
-	if terminalCursor != nil {
-		// Calculate the offset: panels height
-		offsetY := menuRows + panelHeight + commandHeight
-		adjustedCursor := tea.NewCursor(terminalCursor.X, terminalCursor.Y+offsetY)
-		adjustedCursor.Blink = terminalCursor.Blink
-		adjustedCursor.Color = terminalCursor.Color
-		adjustedCursor.Shape = terminalCursor.Shape
-		return combinedView, adjustedCursor
-	}
-
-	return combinedView, nil
+	frame.Over = a.busy.View()
+	return layout.Render(frame)
 }
 
 // renderTerminalArea renders the inline shell area in the main view
@@ -269,47 +207,14 @@ func (a *App) renderTerminalArea() (string, *tea.Cursor) {
 	return view, cursor
 }
 
-// renderTerminalView renders the full-screen terminal view
+// renderTerminalView renders the full-screen terminal view, with the key
+// bar on the last row.
 func (a *App) renderTerminalView() (string, *tea.Cursor) {
-	// Get terminal view
 	tv := a.terminal.View()
-	terminalView := viewString(tv)
-	terminalCursor := tv.Cursor
 	if a.interactiveCommandActive() {
-		terminalCursor = nil
+		tv.Cursor = nil
 	}
-
-	// Compose with a one-line toggle message at the bottom. To ensure it's visible,
-	// clamp the terminal content to a.height-1 lines.
-	toggleMsg := a.renderToggleMessage()
-	lines := strings.Split(terminalView, "\n")
-	maxTerm := max(a.height-1, 1)
-	if len(lines) > maxTerm {
-		lines = lines[:maxTerm]
-	} else if len(lines) < maxTerm {
-		// pad with empty lines to keep layout stable
-		pad := make([]string, maxTerm-len(lines))
-		lines = append(lines, pad...)
-	}
-	clamped := strings.Join(lines, "\n")
-	combinedView := lipgloss.JoinVertical(lipgloss.Left, clamped, toggleMsg)
-
-	// Adjust cursor position so it never overlaps the toggle message
-	if terminalCursor != nil {
-		cy := terminalCursor.Y
-		if cy >= maxTerm {
-			cy = maxTerm - 1
-		}
-		if cy < 0 {
-			cy = 0
-		}
-		adjusted := tea.NewCursor(terminalCursor.X, cy)
-		adjusted.Blink = terminalCursor.Blink
-		adjusted.Color = terminalCursor.Color
-		adjusted.Shape = terminalCursor.Shape
-		return combinedView, adjusted
-	}
-	return combinedView, nil
+	return tuiapp.FullScreen(tv, a.renderToggleMessage(), a.height)
 }
 
 // renderFunctionKeys renders the function key bar

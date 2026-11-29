@@ -18,6 +18,7 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	nav "github.com/stokaro/kc/internal/navigation"
 	"github.com/stokaro/kc/internal/podfs"
+	tuiapp "github.com/stokaro/kc/tui/app"
 )
 
 // transferFS is a container filesystem session for the copy tests.
@@ -256,7 +257,7 @@ func TestToggleLocalPanel(t *testing.T) {
 
 func TestTransferMessagesPassModals(t *testing.T) {
 	for _, msg := range []tea.Msg{transferChoiceMsg{}, transferCancelMsg{}, transferCloseMsg{}, transferTickMsg{}, transferDoneMsg{}} {
-		if !passesModal(msg) {
+		if !tuiapp.IsBackground(msg) {
 			t.Errorf("%T is swallowed by an open dialog", msg)
 		}
 	}

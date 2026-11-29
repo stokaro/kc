@@ -61,6 +61,7 @@ for Windows, but nothing tests them there.
 | [`nav`](https://pkg.go.dev/github.com/stokaro/kc/tui/nav) | The stack of folders a panel has entered, a walk back to a place along row IDs, and a history of places generic over the program's location type. |
 | [`shell`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell) | The embedded subshell behind C-o: the user's shell on a pty, full screen or as the shell line under the panels, the commands it runs and how they ended, restarts after an exit, and handing the terminal to another program. |
 | [`shell/hook`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell/hook) | Startup scripts that make bash, zsh, sh and fish report the exit status of each command. |
+| [`app`](https://pkg.go.dev/github.com/stokaro/kc/tui/app) | The two-panel screen: the menu bar row, two panels, the shell line and the function key bar, the focus, mc's order of key handling, the menu bar and the dialogs over the panels, and messages that reach their owner behind a dialog (`Background`). |
 | [`cmd/bubbleheadless`](https://pkg.go.dev/github.com/stokaro/kc/tui/cmd/bubbleheadless) | A headless terminal that runs a program and takes keys and screenshots, for tests. |
 
 Each library package has runnable examples on pkg.go.dev.
@@ -142,10 +143,9 @@ go get github.com/stokaro/kc/tui@v0.1.0
 
 ## Next
 
-More of kc's interface moves into this module, as
+The last step of
 [ADR 0431](https://github.com/stokaro/kc/blob/main/docs/adr/0431-tui-module.md)
-plans it: the two-panel screen. An example
-program, a two-panel file browser, comes last. Until then,
+is an example program, a two-panel file browser. Until then,
 [kc](https://github.com/stokaro/kc) is the program that shows how the
 packages fit together.
 
