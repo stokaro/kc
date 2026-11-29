@@ -66,7 +66,7 @@ def check(root):
         root / name
         for name in (
             "AGENTS.md", "CLAUDE.md", "CONTRIBUTING.md",
-            "internal/table/AGENTS.md", "tui/AGENTS.md", "docs/agent-workflow.md",
+            "tui/table/AGENTS.md", "tui/AGENTS.md", "docs/agent-workflow.md",
         )
     ]
     skill_root = root / ".agents/skills"

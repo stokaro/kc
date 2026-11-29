@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	crclient "sigs.k8s.io/controller-runtime/pkg/client"
 
-	"github.com/stokaro/kc/internal/table"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // TestOverviewRowsKeepTheirStateInANarrowPane renders /overview in the

@@ -7,8 +7,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // markTestApp lists "..", web-0, web-1, api-0 and db-0 in the left panel.

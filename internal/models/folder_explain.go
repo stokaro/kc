@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/stokaro/kc/internal/explain"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // ExplainTarget is implemented by rows that name an API type, so the UI

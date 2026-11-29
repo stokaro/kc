@@ -7,8 +7,8 @@ import (
 	models "github.com/stokaro/kc/internal/models"
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
 	navui "github.com/stokaro/kc/internal/navigation"
-	"github.com/stokaro/kc/internal/table"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // TestPanelModeShowsOtherPanelSelection checks that a panel switched to

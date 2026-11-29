@@ -13,7 +13,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/logmux"
-	"github.com/stokaro/kc/internal/ui/dialog"
+	"github.com/stokaro/kc/tui/dialog"
 )
 
 // logsSourcesKey opens the sources dialog of a merged logs viewer (see

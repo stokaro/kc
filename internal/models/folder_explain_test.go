@@ -10,7 +10,7 @@ import (
 
 	"github.com/stokaro/kc/internal/explain"
 	"github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 const explainDoc = `{"components":{"schemas":{

@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/stokaro/kc/internal/logview"
-	"github.com/stokaro/kc/internal/ui/viewer"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 // letter is a plain key press, as a terminal reports a typed letter.

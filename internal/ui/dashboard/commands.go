@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/stokaro/kc/internal/ui/menubar"
+	"github.com/stokaro/kc/tui/menubar"
 )
 
 // rangeKey is the prefix of the keys the Range menu runs: "range:15m".

@@ -14,7 +14,7 @@ import (
 
 	"github.com/stokaro/kc/internal/helm"
 	"github.com/stokaro/kc/internal/helm/helmtest"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 const helmTestManifest = `---

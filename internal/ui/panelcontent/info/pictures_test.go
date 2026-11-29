@@ -19,8 +19,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	models "github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	"github.com/stokaro/kc/tui/kittygfx"
 )
 
 // Cell size the fake terminal reports: a Retina terminal at about 14

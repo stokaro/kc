@@ -10,7 +10,7 @@ import (
 
 	"github.com/stokaro/kc/internal/logview"
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/viewer"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 // feedLogs hands lines to v as the stream reader would, in one message.

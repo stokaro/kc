@@ -88,7 +88,7 @@
 - Selector line: visible when focused; moves only when previously selected row disappears, then clamps to next (or previous if no next).
 - Dynamic content: optimized for frequent updates; diff minimally and preserve scroll/cursor.
 - Selection: toggle with `C-t` or `Insert`; selected rows render with selection style.
-- Reusability: component is self-contained under `internal/table` with a clear public API.
+- Reusability: component is self-contained under `tui/table` with a clear public API.
 - Styling: highly customizable borders and header (including none and vertical column separators) using Bubble Tea v2 + lipgloss; sensible defaults fully overridable.
 
 ## Viewer Search

@@ -6,7 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // ObjectOptionsModel controls object list display options (table mode, columns, order).

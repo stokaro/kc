@@ -55,6 +55,8 @@ go build -o kc ./cmd/kc    # or build a binary
 
 Or install with Go 1.27 or later: `go install github.com/stokaro/kc/cmd/kc@latest` for the latest release, or `@main` for the current development version.
 
+`@latest` and a release tag such as `@v1.0.0` always install. `@main` can fail for a while: kc's interface library is the module `github.com/stokaro/kc/tui` in the same repository, and when `main` uses a tui change that has no tui tag yet, `go install` cannot find it. It works again after the next tui tag. A clone builds either way, because the repository's `go.work` uses tui from the same commit.
+
 ## Check the installed version
 
 `kc --version` and `kc version --client` print the kc version, the client-go version, the commit and the build date. They do not read a kubeconfig or contact a cluster. `kc version` also asks the current cluster for its version, as `kubectl version` does, and fails when it cannot reach one.

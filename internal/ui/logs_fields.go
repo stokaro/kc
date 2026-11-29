@@ -10,8 +10,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/logview"
-	"github.com/stokaro/kc/internal/ui/dialog"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/dialog"
 )
 
 // Keys of the record actions in the logs viewer (see

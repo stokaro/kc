@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/manifestdiff"
-	"github.com/stokaro/kc/internal/ui/viewer"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 // compareSnapshot holds the two manifests a comparison was computed from.

@@ -11,7 +11,7 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
 	nav "github.com/stokaro/kc/internal/navigation"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 var podsGVRForTest = schema.GroupVersionResource{Version: "v1", Resource: "pods"}

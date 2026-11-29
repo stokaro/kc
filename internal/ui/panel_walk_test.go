@@ -14,7 +14,7 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
 	navui "github.com/stokaro/kc/internal/navigation"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // lateFolder is a folder whose rows arrive after it is shown, as with an

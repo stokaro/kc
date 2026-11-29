@@ -9,7 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/stokaro/kc/internal/ui/dialog"
+	"github.com/stokaro/kc/tui/dialog"
 )
 
 // CopyToLocalResultMsg captures the outcome of the copy dialog.

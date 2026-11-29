@@ -7,7 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // placeholderWidget renders a static message for modes that aren't implemented yet.

@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	models "github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 type sortableFolder struct {

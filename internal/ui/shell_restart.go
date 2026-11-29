@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -13,7 +14,7 @@ import (
 	bubbleterm "github.com/taigrr/bubbleterm"
 	"github.com/taigrr/bubbleterm/emulator"
 
-	"github.com/stokaro/kc/internal/shellhook"
+	shellhook "github.com/stokaro/kc/tui/shell/hook"
 )
 
 // The embedded shell does not end kc (#375, docs/adr/0375-keep-kc-when-its-
@@ -163,7 +164,7 @@ func (h shellHook) apply(cmd *exec.Cmd) {
 	if !h.on {
 		return
 	}
-	root, err := shellhook.DefaultRoot()
+	root, err := shellHookRoot()
 	shell := shellhook.Unknown
 	if err == nil {
 		shell, err = shellhook.Prepare(cmd, root)
@@ -176,6 +177,15 @@ func (h shellHook) apply(cmd *exec.Cmd) {
 	default:
 		h.log.Info("shell integration", "shell", string(shell), "args", cmd.Args[1:])
 	}
+}
+
+// shellHookRoot is where kc keeps the hook's startup files: ~/.kc/shell.
+func shellHookRoot() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(home, ".kc", "shell"), nil
 }
 
 // ptySize is the window size kc gives the shell's pty, with the cell size

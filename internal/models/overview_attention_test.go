@@ -11,8 +11,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	crclient "sigs.k8s.io/controller-runtime/pkg/client"
 
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/pkg/appconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // reportFolder is /overview over a fixed report: the engine is closed, so

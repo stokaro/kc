@@ -14,9 +14,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/help"
-	"github.com/stokaro/kc/internal/overlay"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/overlay"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // modalEscSeq numbers the Esc sequences of all modals, so a timeout ends

@@ -8,7 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stokaro/kc/internal/ui/dialog"
+	"github.com/stokaro/kc/tui/dialog"
 )
 
 // DeleteConfirmMsg signals the result of the delete confirmation dialog.

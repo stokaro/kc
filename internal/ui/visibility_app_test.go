@@ -11,10 +11,10 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/internal/visibility"
 	"github.com/stokaro/kc/pkg/appconfig"
 	"github.com/stokaro/kc/pkg/kubeconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // newVisibilityApp returns an app in context kind-dev with a saved "app"

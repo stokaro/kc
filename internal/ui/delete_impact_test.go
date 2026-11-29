@@ -15,7 +15,7 @@ import (
 
 	kccluster "github.com/stokaro/kc/internal/cluster"
 	models "github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 var gvrNamespaces = schema.GroupVersionResource{Version: "v1", Resource: "namespaces"}

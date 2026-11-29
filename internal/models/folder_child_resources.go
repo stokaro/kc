@@ -8,8 +8,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
 
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/internal/tablecache"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // NewChildResourcesFolder creates a folder that lists resources of childGVR

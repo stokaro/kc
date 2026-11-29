@@ -13,8 +13,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/stokaro/kc/internal/pagedfile"
-	table "github.com/stokaro/kc/internal/table"
+	"github.com/stokaro/kc/tui/pagedfile"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // LocalPathPrefix starts the panel path of a local directory, so it never

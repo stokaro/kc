@@ -12,8 +12,8 @@ import (
 
 	"github.com/stokaro/kc/internal/investigation"
 	models "github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/menubar"
 	logswidget "github.com/stokaro/kc/internal/ui/panelcontent/logs"
+	"github.com/stokaro/kc/tui/menubar"
 )
 
 // Keys after C-x (docs/adr/0187-pin-freeze-window.md).

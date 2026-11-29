@@ -4,7 +4,7 @@ import (
 	"strings"
 
 	"github.com/stokaro/kc/internal/nodeshell"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // nodeShellEnabled reports whether the node shell is turned on for the

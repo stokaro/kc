@@ -15,8 +15,8 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/dialog"
 	"github.com/stokaro/kc/internal/workloadaction"
+	"github.com/stokaro/kc/tui/dialog"
 )
 
 // windowText is the text inside the frame of the open dialog, one string

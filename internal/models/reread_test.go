@@ -11,8 +11,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	table "github.com/stokaro/kc/internal/table"
 	kctesting "github.com/stokaro/kc/internal/testing"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // These tests are white-box: they count the loads and watch starts of the

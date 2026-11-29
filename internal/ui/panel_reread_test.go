@@ -10,8 +10,8 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/menubar"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	"github.com/stokaro/kc/tui/menubar"
 )
 
 var rereadKeyPress = tea.KeyPressMsg{Code: 'r', Mod: tea.ModCtrl}

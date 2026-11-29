@@ -15,4 +15,13 @@ version's heading.
 ### Added
 
 - The module, its package comment and a test that keeps kc, Kubernetes and
-  controller-runtime out of its dependencies. It has no API yet.
+  controller-runtime out of its dependencies.
+- The packages that kc used from `internal/` and that were already free of kc
+  and Kubernetes, with their API unchanged: `table` (the windowed big table and
+  its demo), `overlay`, `pagedfile`, `styles`, `dialog`, `menubar`, `viewer`,
+  `kittygfx` and `panel/reload`.
+- `shell/hook`, the OSC 133 status hook for bash, zsh, sh and fish, formerly
+  kc's `shellhook`. `DefaultRoot` is gone: the program passes the directory
+  for the startup files to `Prepare`.
+- `cmd/bubbleheadless`, the headless terminal driver for tests and
+  screenshots.

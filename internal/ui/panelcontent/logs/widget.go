@@ -25,7 +25,7 @@ import (
 	"github.com/stokaro/kc/internal/logview"
 	models "github.com/stokaro/kc/internal/models"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
-	"github.com/stokaro/kc/internal/ui/viewer"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 // DefaultDebounce is how long the selection must rest on a row before its

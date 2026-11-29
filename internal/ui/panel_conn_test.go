@@ -10,9 +10,9 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
 	navui "github.com/stokaro/kc/internal/navigation"
-	"github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/pkg/appconfig"
 	"github.com/stokaro/kc/pkg/kubeconfig"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // testContext is a kubeconfig context of a file that is never read; each

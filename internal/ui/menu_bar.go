@@ -7,9 +7,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/overlay"
-	"github.com/stokaro/kc/internal/ui/menubar"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/menubar"
+	"github.com/stokaro/kc/tui/overlay"
 )
 
 // Menu bar indexes, in the order mc shows them.

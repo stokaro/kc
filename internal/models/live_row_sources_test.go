@@ -10,8 +10,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	schema "k8s.io/apimachinery/pkg/runtime/schema"
 
-	table "github.com/stokaro/kc/internal/table"
 	kctesting "github.com/stokaro/kc/internal/testing"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // waitLines waits until src serves want rows, reading as a repaint does.

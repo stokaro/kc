@@ -9,8 +9,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/table"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // Reusing mocks from panel_capabilities_test.go (copying here for self-containment)

@@ -15,8 +15,8 @@ import (
 	"github.com/stokaro/kc/internal/access"
 	kccluster "github.com/stokaro/kc/internal/cluster"
 	models "github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/pkg/appconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // markedConfigMap is a configmap row of namespace team that F8 can delete:

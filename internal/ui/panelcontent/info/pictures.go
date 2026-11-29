@@ -12,8 +12,8 @@ import (
 
 	models "github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/ui/chart"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	"github.com/stokaro/kc/tui/kittygfx"
 )
 
 // With images on (Options.Images), Info draws its bars as Grafana bar

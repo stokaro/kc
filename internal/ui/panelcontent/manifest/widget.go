@@ -11,8 +11,8 @@ import (
 
 	models "github.com/stokaro/kc/internal/models"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
-	"github.com/stokaro/kc/internal/ui/panelcontent/reload"
-	"github.com/stokaro/kc/internal/ui/viewer"
+	"github.com/stokaro/kc/tui/panel/reload"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 // Widget renders resource manifests using the shared viewer widget. The

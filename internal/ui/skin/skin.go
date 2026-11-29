@@ -14,7 +14,7 @@ import (
 
 	yaml "sigs.k8s.io/yaml"
 
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // DefaultName is the built-in skin kc uses when none is configured.

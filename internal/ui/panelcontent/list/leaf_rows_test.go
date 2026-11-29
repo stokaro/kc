@@ -6,7 +6,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	models "github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 func TestDecorateRowMarksLeaves(t *testing.T) {

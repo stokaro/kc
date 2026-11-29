@@ -4,7 +4,7 @@ import (
 	"context"
 	"io"
 
-	"github.com/stokaro/kc/internal/pagedfile"
+	"github.com/stokaro/kc/tui/pagedfile"
 )
 
 // FileView is what F3 shows of a file. A small file comes whole in Body

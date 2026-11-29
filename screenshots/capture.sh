@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Captures the screenshots in this folder: creates a throwaway kind cluster,
 # seeds it with docs/demo/seed.yaml and screenshots/seed.yaml, drives kc
-# through cmd/bubbleheadless at a fixed size and writes one color PNG per
+# through tui/cmd/bubbleheadless at a fixed size and writes one color PNG per
 # scene. See screenshots/README.md. The cluster and driver functions are in
 # docs/demo/lib.sh, which docs/demo/record.sh shares.
 #

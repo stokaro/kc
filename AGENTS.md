@@ -13,7 +13,7 @@ Skills live in `.agents/skills/`; `.claude/skills` points to the same files. Rea
 | Kubernetes clients, discovery, cache, scope or actions | [kc-kubernetes](.agents/skills/kc-kubernetes/SKILL.md) |
 | Verifying code changes or investigating unclear failures | [kc-verification](.agents/skills/kc-verification/SKILL.md) |
 
-Read [internal/table/AGENTS.md](internal/table/AGENTS.md) when editing the table, [tui/AGENTS.md](tui/AGENTS.md) under `tui/`. Search `docs/adr` for the relevant decision and follow its replacement when superseded. Locate symbols and representative tests before reading large files; do not load all ADRs.
+Read [tui/table/AGENTS.md](tui/table/AGENTS.md) when editing the table, [tui/AGENTS.md](tui/AGENTS.md) under `tui/`. Search `docs/adr` for the relevant decision and follow its replacement when superseded. Locate symbols and representative tests before reading large files; do not load all ADRs.
 
 ## Invariants
 

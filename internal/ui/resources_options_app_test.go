@@ -10,8 +10,8 @@ import (
 
 	"github.com/stokaro/kc/internal/models"
 	navui "github.com/stokaro/kc/internal/navigation"
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/pkg/appconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 func TestResourcesOptionsChangedMsgAppliesSettings(t *testing.T) {

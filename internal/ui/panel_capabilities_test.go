@@ -8,7 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/table"
+	"github.com/stokaro/kc/tui/table"
 )
 
 type mockFolder struct {

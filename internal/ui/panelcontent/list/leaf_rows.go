@@ -7,8 +7,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	models "github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // displayList decorates folder rows for display. Rows that cannot be entered

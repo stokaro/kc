@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Shared functions of docs/demo/record.sh and screenshots/capture.sh: a
 # throwaway kind cluster (local, or on a Docker host over ssh), the kubectl
-# guard kk, and the functions that drive kc through cmd/bubbleheadless.
+# guard kk, and the functions that drive kc through tui/cmd/bubbleheadless.
 #
 # Source it from bash after setting:
 #   LIB_TAG      prefix of log lines, such as demo
@@ -152,7 +152,7 @@ seed_metrics_server() {
 
 build_kc() {
 	mkdir -p "$WORK/bin"
-	(cd "$REPO" && go build -o "$WORK/bin/kc" ./cmd/kc && go build -o "$WORK/bin/bubbleheadless" ./cmd/bubbleheadless)
+	(cd "$REPO" && go build -o "$WORK/bin/kc" ./cmd/kc && go build -o "$WORK/bin/bubbleheadless" ./tui/cmd/bubbleheadless)
 }
 
 # launch_kc starts kc in the driver in the background, in $LOCAL, with the

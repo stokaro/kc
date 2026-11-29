@@ -12,11 +12,11 @@ import (
 
 	models "github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/ui/dashboard"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
-	"github.com/stokaro/kc/internal/ui/viewer"
 	"github.com/stokaro/kc/internal/workloadaction"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/kittygfx"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 // enqueueCmd appends a command to be executed on the next Update cycle.

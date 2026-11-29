@@ -10,7 +10,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/stokaro/kc/internal/ui/dashboard"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
+	"github.com/stokaro/kc/tui/kittygfx"
 )
 
 // gfxSteps is gfxRun that stops after max messages and also reports

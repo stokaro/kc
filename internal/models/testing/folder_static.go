@@ -5,7 +5,7 @@ import (
 	"strings"
 
 	models "github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // NewStaticFolder builds a BaseFolder populated with the provided rows and columns.

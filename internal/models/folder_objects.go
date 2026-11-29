@@ -19,9 +19,9 @@ import (
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/stokaro/kc/internal/kubeerr"
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/internal/tablecache"
 	"github.com/stokaro/kc/pkg/appconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // ObjectsFolder provides shared scaffolding for object list folders.

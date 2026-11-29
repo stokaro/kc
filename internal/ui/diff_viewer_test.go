@@ -18,7 +18,7 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
 	navui "github.com/stokaro/kc/internal/navigation"
-	"github.com/stokaro/kc/internal/table"
+	"github.com/stokaro/kc/tui/table"
 )
 
 var compareGVR = schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "deployments"}

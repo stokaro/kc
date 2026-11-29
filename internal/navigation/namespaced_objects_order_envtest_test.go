@@ -13,10 +13,10 @@ import (
 
 	kccluster "github.com/stokaro/kc/internal/cluster"
 	"github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
 	kctesting "github.com/stokaro/kc/internal/testing"
 	"github.com/stokaro/kc/internal/testing/kcenvtest"
 	"github.com/stokaro/kc/pkg/appconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 func TestNamespacedObjectsOrderAndAgeEnvtest(t *testing.T) {

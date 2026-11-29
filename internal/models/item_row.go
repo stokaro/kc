@@ -3,7 +3,7 @@ package models
 import (
 	"charm.land/lipgloss/v2"
 
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // RowItem is the minimal table-backed item implementation shared by all rows.
@@ -52,7 +52,7 @@ func (r *RowItem) ID() string      { return r.SimpleRow.ID }
 // Columns returns the row cells, applying any registered hook while keeping the
 // stored SimpleRow slice unchanged for subsequent renders.
 //
-//revive:disable-next-line:function-result-limit the table.Row interface in internal/table fixes these four results
+//revive:disable-next-line:function-result-limit the table.Row interface in tui/table fixes these four results
 func (r *RowItem) Columns() (string, []string, []*lipgloss.Style, bool) {
 	id, cells, styles, ok := r.SimpleRow.Columns()
 	if !ok || r.cellsHook == nil {

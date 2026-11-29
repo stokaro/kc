@@ -9,8 +9,8 @@ import (
 
 	models "github.com/stokaro/kc/internal/models"
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
-	table "github.com/stokaro/kc/internal/table"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // The wheel moves the cursor of a folder list as the arrow keys do: the

@@ -16,7 +16,7 @@ BINARY ?=
 ALL_PACKAGES = ./... ./tui/...
 TEST_PACKAGES = $(if $(PACKAGES),$(PACKAGES),$(ALL_PACKAGES))
 RACE_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./internal/cluster ./internal/tablecache ./internal/logmux ./internal/logresume ./internal/ui/... ./tui/...)
-TUI_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./internal/ui/... ./internal/table ./cmd/bubbleheadless ./tui/...)
+TUI_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./internal/ui/... ./tui/...)
 
 .PHONY: all build test test-unit test-integration test-race test-tui test-headless test-fuzz test-changed test-plan check-agents check-tui check-drift check-modules release-check check-buildinfo tui-release-check vet lint lint-golangci lint-nolintguard lint-fix
 
@@ -52,7 +52,7 @@ test-headless:
 	headless_dir=$$(mktemp -d); \
 	trap 'rm -rf "$$headless_dir"' EXIT; \
 	go build -o "$$headless_dir/kc" ./cmd/kc; \
-	go build -o "$$headless_dir/bubbleheadless" ./cmd/bubbleheadless; \
+	go build -o "$$headless_dir/bubbleheadless" ./tui/cmd/bubbleheadless; \
 	KC_HEADLESS=1 KC_HEADLESS_KC_BINARY="$$headless_dir/kc" \
 		KC_HEADLESS_DRIVER_BINARY="$$headless_dir/bubbleheadless" \
 		KC_SKIP_ENVTEST= KC_REQUIRE_ENVTEST=1 \

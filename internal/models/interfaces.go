@@ -10,8 +10,8 @@ import (
 	crclient "sigs.k8s.io/controller-runtime/pkg/client"
 
 	kccluster "github.com/stokaro/kc/internal/cluster"
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/pkg/appconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // Item matches the navigation item contract. Navigation will alias to this type.
@@ -269,7 +269,7 @@ type BackItem struct{}
 var _ Item = BackItem{}
 var _ Back = BackItem{}
 
-//revive:disable-next-line:function-result-limit the table.Row interface in internal/table fixes these four results
+//revive:disable-next-line:function-result-limit the table.Row interface in tui/table fixes these four results
 func (BackItem) Columns() (string, []string, []*lipgloss.Style, bool) {
 	style := GreenStyle()
 	return "__back__", []string{"/.."}, []*lipgloss.Style{style}, true

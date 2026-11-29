@@ -15,7 +15,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	"github.com/stokaro/kc/internal/ui/dialog"
+	"github.com/stokaro/kc/tui/dialog"
 )
 
 // F4 runs kubectl edit on a pseudo-terminal kc owns (runOnTerminal): kubectl

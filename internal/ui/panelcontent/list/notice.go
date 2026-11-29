@@ -10,7 +10,7 @@ import (
 	kccluster "github.com/stokaro/kc/internal/cluster"
 	"github.com/stokaro/kc/internal/kubeerr"
 	models "github.com/stokaro/kc/internal/models"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // Notice is what a list says instead of looking empty: why it lists
