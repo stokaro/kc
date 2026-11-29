@@ -158,6 +158,14 @@ func (e *twoClusters) openWeb(t *testing.T, idx int) models.Item {
 	for nav.HasBack() {
 		nav.Back()
 	}
+	// The counts of the namespace's type list ask the access reviews
+	// before a user enters a type; the test enters at once, so it asks
+	// first. Without an answer the list reads a namespace cache of the
+	// panel's context, not the panel's own cluster
+	// (docs/adr/0378-access-reviews-off-the-loop.md).
+	if _, err := app.ownConn(idx).cluster().CanListWatchAllNamespaces(ctx, gvrConfigMaps); err != nil {
+		t.Fatalf("the %s panel's access review: %v", panelName(idx), err)
+	}
 	typeID := resourceRowID(e.ns, gvrConfigMaps, true)
 	kctesting.Eventually(t, 15*time.Second, 50*time.Millisecond, func() bool {
 		_, err := navui.GoTo(ctx, nav, []navui.GoToStep{{SelectionID: typeID, Enter: true}})

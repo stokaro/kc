@@ -14,11 +14,13 @@ type NamespacedObjectsFolder struct {
 
 // NewNamespacedObjectsFolder constructs a namespaced objects folder. In a
 // namespace, a user who may not list the type in all namespaces gets a
-// cache limited to that namespace; the folder holds it until Close.
+// cache limited to that namespace; the folder holds it until Close. It
+// runs on the UI goroutine and decides from the access answers the
+// cluster already has (listScopeNow).
 func NewNamespacedObjectsFolder(deps Deps, gvr schema.GroupVersionResource, namespace string, path, verbs []string) *NamespacedObjectsFolder {
 	release := noRelease
 	if namespace != AllNamespaces {
-		deps, _, release = deps.resolveListScope(gvr, namespace)
+		deps, _, release = deps.listScopeNow(gvr, namespace)
 	}
 	folder := &NamespacedObjectsFolder{
 		ObjectsFolder: NewObjectsFolder(deps, gvr, namespace, path, verbs),

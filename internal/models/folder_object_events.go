@@ -46,8 +46,9 @@ type ObjectEventsFolder struct {
 func NewObjectEventsFolder(deps Deps, gvr schema.GroupVersionResource, namespace, name string, path []string) *ObjectEventsFolder {
 	// The Events are read as the namespace's events list reads them: from
 	// a namespace cache when the identity may not list them across
-	// namespaces.
-	scoped, _, release := deps.resolveListScope(ovEventsGVR, namespace)
+	// namespaces. Entering runs on the UI goroutine, so the decision uses
+	// the access answers the cluster already has.
+	scoped, _, release := deps.listScopeNow(ovEventsGVR, namespace)
 	folder := NewObjectsFolder(scoped, ovEventsGVR, namespace, path, nil)
 	folder.setNamespaced(true)
 	folder.setKind("Event")

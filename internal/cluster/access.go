@@ -54,6 +54,31 @@ func (a *ListWatchAccess) InNamespace(ctx context.Context, gvr schema.GroupVersi
 	return a.allowed(ctx, accessKey{gr: gvr.GroupResource(), namespace: namespace})
 }
 
+// KnownAllNamespaces is the answer AllNamespaces would give, from the
+// answers already kept. It never sends a review; known is false until a
+// review answered the question.
+func (a *ListWatchAccess) KnownAllNamespaces(gvr schema.GroupVersionResource) (allowed, known bool) {
+	return a.known(accessKey{gr: gvr.GroupResource()})
+}
+
+// KnownInNamespace is the answer InNamespace would give, from the answers
+// already kept. It never sends a review.
+func (a *ListWatchAccess) KnownInNamespace(gvr schema.GroupVersionResource, namespace string) (allowed, known bool) {
+	return a.known(accessKey{gr: gvr.GroupResource(), namespace: namespace})
+}
+
+// known reads the answer for k without asking: a user who may list and
+// watch everything may list and watch k.
+func (a *ListWatchAccess) known(k accessKey) (allowed, known bool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.all != nil && *a.all {
+		return true, true
+	}
+	allowed, known = a.results[k]
+	return allowed, known
+}
+
 // allowed answers for one key. RBAC rules name groups and resources, not
 // versions, so answers are kept per group and resource.
 func (a *ListWatchAccess) allowed(ctx context.Context, k accessKey) (bool, error) {
