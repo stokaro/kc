@@ -16,6 +16,8 @@ import (
 	crcache "sigs.k8s.io/controller-runtime/pkg/cache"
 	crclient "sigs.k8s.io/controller-runtime/pkg/client"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
+
+	kccluster "github.com/stokaro/kc/internal/cluster"
 )
 
 // The overview follows the controller chain of a pod through any namespaced
@@ -254,7 +256,7 @@ func (w *ownerWatch) read(ctx context.Context, in *overviewInput) bool {
 			in.missing[k.gvr], pending = "loading", true
 			continue
 		case !k.inf.HasSynced():
-			in.missing[k.gvr] = "the cache did not sync (no list or watch permission?)"
+			in.missing[k.gvr] = unsyncedReason(kccluster.InformerError(k.inf), k.at)
 			continue
 		}
 		objs, err := k.list(ctx, w.namespace)
