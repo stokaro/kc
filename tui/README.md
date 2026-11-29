@@ -146,7 +146,7 @@ a GitHub Release named "tui vX.Y.Z" with the changelog section as its notes.
 To use a version:
 
 ```sh
-go get github.com/stokaro/kc/tui@v0.4.0
+go get github.com/stokaro/kc/tui@v0.4.1
 ```
 
 ## Next

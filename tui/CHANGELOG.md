@@ -12,6 +12,8 @@ version's heading.
 
 ## Unreleased
 
+## v0.4.1 - 2026-11-29
+
 ### Fixed
 
 - `app.Screen` no longer hands pasted text and mouse events to the shell
