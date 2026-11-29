@@ -1,10 +1,10 @@
-package navigation
+package nav
 
 import (
 	"context"
 	"fmt"
 
-	"github.com/stokaro/kc/internal/models"
+	"github.com/stokaro/kc/tui/panel"
 )
 
 // GoToStep describes a selection to apply on the current folder and whether to
@@ -17,7 +17,7 @@ type GoToStep struct {
 // GoToResult reports the folders entered while executing GoTo. The list is in
 // the same order as the steps that requested Enter=true.
 type GoToResult struct {
-	Entered []models.Folder
+	Entered []panel.Folder
 }
 
 // ItemNotFoundError reports a GoTo step whose row is not in the folder. The
@@ -32,9 +32,11 @@ func (e *ItemNotFoundError) Error() string {
 
 // GoTo walks the navigator through the provided steps by selecting rows and, if
 // requested, entering the selected row to push a child folder. A step may
-// enter a row the folder knows but hides (see models.ExplicitFinder). It
+// enter a row the folder knows but hides (see panel.ExplicitFinder). It
 // returns an error if any step cannot be satisfied (missing row,
-// non-enterable row, or nil navigator/folder).
+// non-enterable row, or nil navigator/folder); the folders entered before
+// the error stay on the stack and in the result. The error texts start
+// with "navigation:".
 func GoTo(ctx context.Context, nav *Navigator, steps []GoToStep) (GoToResult, error) {
 	var res GoToResult
 	if nav == nil {
@@ -61,7 +63,7 @@ func GoTo(ctx context.Context, nav *Navigator, steps []GoToStep) (GoToResult, er
 		if !ok {
 			return res, &ItemNotFoundError{ID: step.SelectionID}
 		}
-		enterable, ok := item.(models.Enterable)
+		enterable, ok := item.(panel.Enterable)
 		if !ok {
 			return res, fmt.Errorf("navigation: item %q cannot be entered", step.SelectionID)
 		}
@@ -80,13 +82,12 @@ func GoTo(ctx context.Context, nav *Navigator, steps []GoToStep) (GoToResult, er
 }
 
 // lookupStep finds the row a step enters. A step names its row on purpose,
-// so a row the folder knows but does not list (an empty resource type in a
-// root that shows non-empty types only) is entered too.
-func lookupStep(ctx context.Context, folder models.Folder, id string) (models.Item, bool) {
+// so a row the folder knows but does not list is entered too.
+func lookupStep(ctx context.Context, folder panel.Folder, id string) (panel.Item, bool) {
 	if item, ok := folder.ItemByID(ctx, id); ok {
 		return item, true
 	}
-	if ef, ok := folder.(models.ExplicitFinder); ok {
+	if ef, ok := folder.(panel.ExplicitFinder); ok {
 		return ef.ExplicitItemByID(ctx, id)
 	}
 	return nil, false

@@ -33,6 +33,9 @@ version's heading.
   widget's reread), `DirtyObservable` and `Viewable`.
 - `viewer.File`, a file for F3 whole or as a paged source, formerly kc's
   `FileView`.
+- `nav`, formerly kc's navigation: `Navigator` over `panel.Folder`, with
+  checkpoints, `GoTo` along row IDs with `ItemNotFoundError`, and
+  `History[L]`, generic over a location type with an `Equal` method.
 
 ## v0.1.0 - 2026-11-29
 
