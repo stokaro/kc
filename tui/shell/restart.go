@@ -250,6 +250,14 @@ func runShell(gen int, emu *emulator.Emulator, cmd *exec.Cmd, tty *os.File, watc
 		_ = tty.Close()
 		if err != nil {
 			watch.stop()
+			select {
+			case <-emu.Done():
+				// The program closed the terminal before the shell
+				// started; on Linux Start then fails to set the
+				// controlling terminal. Nothing to report or replace.
+				return nil
+			default:
+			}
 			return shellExitedMsg{gen: gen, err: err}
 		}
 		watch.start(cmd.Process.Pid)
