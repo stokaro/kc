@@ -100,6 +100,8 @@ The committed `go.work` (`use . ./tui`) makes local builds and the CI jobs use t
 
 A change to both modules lands in one pull request. Until the next tui tag, kc's `go.mod` may name a tui version without that change. The "kc against its required tui" job then warns, `go install github.com/stokaro/kc/cmd/kc@main` may fail, and `GOWORK=off go mod tidy` fails while kc imports a tui package that the required tag lacks. Tag tui soon after such a change, and at the latest before the next kc release.
 
+A tui fix that adds no API leaves kc building with the old tag, so the build alone does not show it. The same job compares the files of the tui packages kc imports with the required tag (`make check-tui-released`, `scripts/tui-unreleased.py`) and warns when one changed; tests, docs and packages kc does not import do not count. A kc release built then would not have the fix.
+
 - Never require a tui version that is not tagged: `go mod download` in the CI jobs would fail.
 - Run `go get` and `go mod tidy` for kc with `GOWORK=off`. Do not run `go work sync`.
 - Commit `go.work.sum` when the go command writes one.

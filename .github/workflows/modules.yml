@@ -42,6 +42,9 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The tui tag kc requires, for the comparison below.
+          fetch-depth: 0
 
       - uses: actions/setup-go@v7
         with:
@@ -59,3 +62,15 @@ jobs:
           fi
           required="$(GOWORK=off go list -m -f '{{.Version}}' github.com/stokaro/kc/tui 2>/dev/null || true)"
           echo "::warning title=kc needs a newer tui tag::kc does not build with its go.mod alone (required tui version: ${required:-none}). Tag tui and bump kc's requirement before the next kc release; see docs/RELEASING.md."
+
+      # A tui fix that adds no API keeps kc building with the old tag, so
+      # the step above stays quiet while a kc release would lack the fix.
+      # This warns too; it fails only when it cannot compare.
+      - name: Compare the tui files kc builds with to the required tag
+        run: |
+          set -u
+          status=0
+          python3 scripts/tui-unreleased.py --github || status=$?
+          if [ "$status" -gt 1 ]; then
+            exit "$status"
+          fi
