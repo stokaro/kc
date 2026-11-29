@@ -87,6 +87,47 @@ func TestLiveSourceCoalescesEvents(t *testing.T) {
 	}
 }
 
+// An event that arrives while a load runs is not lost: the load that ends
+// after it must not clear the mark, so the list loads once more after the
+// interval (#441).
+func TestLiveSourceKeepsAnEventDuringALoad(t *testing.T) {
+	old := listRefreshInterval
+	listRefreshInterval = 50 * time.Millisecond
+	t.Cleanup(func() { listRefreshInterval = old })
+
+	var loads atomic.Int32
+	started := make(chan struct{}, 4)
+	release := make(chan struct{})
+	src := backgroundSource(t, func(context.Context) ([]table.Row, error) {
+		n := loads.Add(1)
+		if n == 1 {
+			started <- struct{}{}
+			<-release
+		}
+		return oneRow("a"), nil
+	}, func() {})
+
+	ui, cancel := context.WithTimeout(t.Context(), 10*time.Millisecond)
+	src.Len(ui) // starts the first load and gives up waiting
+	cancel()
+	select {
+	case <-started:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the first load did not start")
+	}
+	src.MarkDirty() // the event arrives while the first load runs
+	close(release)
+
+	deadline := time.Now().Add(5 * time.Second)
+	for loads.Load() < 2 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+		src.Len(t.Context())
+	}
+	if n := loads.Load(); n != 2 {
+		t.Fatalf("%d loads, want 2: the event during the first load was lost", n)
+	}
+}
+
 func TestLiveSourcePausedWhileDialogOpen(t *testing.T) {
 	var loads atomic.Int32
 	act := &Activity{}
