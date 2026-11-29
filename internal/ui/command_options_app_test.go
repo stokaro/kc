@@ -44,7 +44,7 @@ func TestCommandOptionsChangedMsgAppliesWatchInterval(t *testing.T) {
 	if got := app.leftPanel.CommandWatchInterval(ctx); got != 2*time.Second {
 		t.Fatalf("expected command watch interval 2s, got %s", got)
 	}
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("command options modal should close after commit")
 	}
 }

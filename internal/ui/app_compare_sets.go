@@ -20,6 +20,7 @@ import (
 	"github.com/stokaro/kc/internal/setdiff"
 	"github.com/stokaro/kc/pkg/appconfig"
 	"github.com/stokaro/kc/pkg/kubeconfig"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 const (
@@ -225,7 +226,7 @@ func (a *App) compareWithContextPicker(whole bool) tea.Cmd {
 	// the one the active panel shows.
 	modal := NewModal("Compare with context", picker)
 	a.modalManager.Register("compare_context_picker", modal)
-	a.configureModalWindow(modal, picker, a.activePanel, "", min(width, 90), min(len(choices)+3, 20))
+	a.configureModalWindow(modal, a.activePanel, "", min(width, 90), min(len(choices)+3, 20))
 	a.modalManager.Show("compare_context_picker")
 	a.invalidateView("compare context picker")
 	return nil
@@ -403,8 +404,7 @@ func (a *App) openPairDiff(row setdiff.Row, msg setCompareMsg) tea.Cmd {
 	modal := NewModal("compare "+row.Key, view)
 	modal.SetMode(ModalModeFullscreen)
 	modal.SetDimensions(a.width, a.height)
-	modal.SetCloseOnSingleEsc(false)
-	modal.SetCloseOnEscTimeout(true)
+	modal.SetEsc(tuimodal.EscTimeout)
 	a.modalManager.Register("compare_lists_diff", modal)
 	a.showModal("compare_lists_diff")
 	return view.Start()

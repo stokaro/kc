@@ -9,6 +9,7 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/pkg/appconfig"
 	"github.com/stokaro/kc/tui/menubar"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 	"github.com/stokaro/kc/tui/overlay"
 )
 
@@ -353,7 +354,7 @@ func (a *App) openMenuBar(i int) {
 	if a.showTerminal {
 		return
 	}
-	a.escPressed = false
+	a.prefixes.DropEsc()
 	if i < 0 {
 		a.menuBar.Open(a.menuBarMenus(), a.width)
 	} else {
@@ -448,5 +449,5 @@ func (a *App) overlayMenuBar(screen string) string {
 	x, y, w, h := a.menuBar.DropdownBounds()
 	base := screen
 	screen = overlay.Composite(a.menuBar.RenderDropdown(), screen, overlay.Left, overlay.Top, x, y)
-	return castShadow(screen, base, x, y, w, h)
+	return tuimodal.CastShadow(screen, base, x, y, w, h)
 }

@@ -161,7 +161,7 @@ func (a *App) openNodeActions() (tea.Cmd, bool) {
 	modal := NewModal("Node actions", menu)
 	a.modalManager.Register(nodeMenuModal, modal)
 	w, h := menu.PreferredSize(a.width, a.height)
-	a.configureModalWindow(modal, menu, a.activePanel, "", w+2, h+2)
+	a.configureModalWindow(modal, a.activePanel, "", w+2, h+2)
 	a.showModal(nodeMenuModal)
 	return nil, true
 }
@@ -261,7 +261,7 @@ func (a *App) showDrainOptions(target nodeTarget) tea.Cmd {
 	modal := NewModal("Drain", form)
 	a.modalManager.Register(nodeOptionsModal, modal)
 	w, h := form.PreferredSize(a.width, a.height)
-	a.configureModalWindow(modal, form, a.activePanel, "", w+2, h+2)
+	a.configureModalWindow(modal, a.activePanel, "", w+2, h+2)
 	a.showModal(nodeOptionsModal)
 	return nil
 }
@@ -282,15 +282,15 @@ func (a *App) prepareDrain(target nodeTarget, opts nodeaction.DrainOptions, form
 // closes them and opens the red dialog. When the options were closed
 // while kc read the pods, the result is dropped.
 func (a *App) drainPrepared(m nodeDrainPreparedMsg) tea.Cmd {
-	modal := a.modalManager.modals[nodeOptionsModal]
-	if m.form == nil || modal == nil || !modal.IsVisible() || modal.content != m.form {
+	modal := a.modalManager.Window(nodeOptionsModal)
+	if m.form == nil || modal == nil || !modal.IsVisible() || modal.Content() != m.form {
 		return nil
 	}
 	if m.err != nil {
 		m.form.checked(m.err)
 		// The pods listed under the options make the form taller.
 		w, h := m.form.PreferredSize(a.width, a.height)
-		a.configureModalWindow(modal, m.form, a.activePanel, "", w+2, h+2)
+		a.configureModalWindow(modal, a.activePanel, "", w+2, h+2)
 		a.invalidateView("drain refused")
 		return nil
 	}
@@ -322,7 +322,7 @@ func (a *App) showNodeConfirm(m *nodeConfirmModel, c models.Confirmation, comman
 	modal := NewModal("Confirm", m)
 	modal.SetDanger(true)
 	a.modalManager.Register(nodeConfirmModal, modal)
-	a.configureModalWindowFunc(modal, m, a.activePanel, "", a.contentWindow(m.size()))
+	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(m.Size()))
 	a.showModal(nodeConfirmModal)
 	return nil
 }
@@ -335,7 +335,7 @@ func (a *App) startDrain(action *nodeaction.DrainAction) tea.Cmd {
 	modal := NewModal("Drain", view)
 	a.modalManager.Register(nodeDrainModal, modal)
 	w, h := view.PreferredSize(a.width, a.height)
-	a.configureModalWindow(modal, view, a.activePanel, "", w+2, h+2)
+	a.configureModalWindow(modal, a.activePanel, "", w+2, h+2)
 	a.showModal(nodeDrainModal)
 
 	ch := make(chan tea.Msg)

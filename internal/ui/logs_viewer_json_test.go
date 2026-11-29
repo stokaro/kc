@@ -290,7 +290,7 @@ func TestAppLogsFilterDialogOverViewer(t *testing.T) {
 	app.showModal("logs_viewer")
 
 	app.Update(altKey('g', false))
-	if top := mm.GetActiveModal(); top == nil || top != mm.modals[logsFilterModalName] {
+	if top := mm.Active(); top == nil || top != mm.Window(logsFilterModalName) {
 		t.Fatal("M-g must open the filter dialog on top of the viewer")
 	}
 	if got := viewString(mm.View()); !strings.Contains(got, "Filter") {
@@ -311,7 +311,7 @@ func TestAppLogsFilterDialogOverViewer(t *testing.T) {
 	} else {
 		app.Update(*res)
 	}
-	if top := mm.GetActiveModal(); top != logs {
+	if top := mm.Active(); top != logs {
 		t.Fatal("Enter must return to the viewer")
 	}
 	if got := v.inner.PlainText(); got != "ERROR b" {

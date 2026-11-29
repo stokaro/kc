@@ -7,6 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	tuikeys "github.com/stokaro/kc/tui/keys"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
@@ -108,26 +109,28 @@ func TestFunctionKeySlotsMatchRenderedLabels(t *testing.T) {
 	const width = 120
 	state := functionBarState{Width: width, Capabilities: PanelCapabilities{HasHelp: true}}
 	keys := panelFunctionKeys(state)
-	plain := []rune(ansi.Strip(renderFunctionKeySlots(keys, width)))
-	starts := functionKeySlotStarts(len(keys), width)
+	bar := panelFunctionBar(state, keys)
+	plain := []rune(ansi.Strip(bar.Render(width)))
+	starts := tuikeys.Starts(len(keys), width)
 	for i, k := range keys {
-		if got := functionKeyAt(len(keys), width, starts[i]); got != i {
+		if got := bar.At(width, starts[i]); got != i {
 			t.Fatalf("slot %d (%s): click at its start maps to %d", i, k.Key, got)
 		}
-		if got := functionKeyAt(len(keys), width, starts[i+1]-1); got != i {
+		if got := bar.At(width, starts[i+1]-1); got != i {
 			t.Fatalf("slot %d (%s): click at its end maps to %d", i, k.Key, got)
 		}
 		if !strings.HasPrefix(string(plain[starts[i]:]), k.Key+k.Label) {
 			t.Fatalf("slot %d: expected %q at column %d, got %q", i, k.Key+k.Label, starts[i], string(plain[starts[i]:starts[i+1]]))
 		}
 	}
-	if got := functionKeyAt(len(keys), width, width); got != -1 {
+	if got := bar.At(width, width); got != -1 {
 		t.Fatalf("click past the bar should map to no key, got %d", got)
 	}
 }
 
 func TestFunctionBarNumbersRightAligned(t *testing.T) {
-	plain := ansi.Strip(renderFunctionKeySlots(panelFunctionKeys(functionBarState{Width: 200}), 200))
+	state := functionBarState{Width: 200}
+	plain := ansi.Strip(panelFunctionBar(state, panelFunctionKeys(state)).Render(200))
 	for _, want := range []string{" 1Help", " 2Menu", " 9PullDn", "10Quit"} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("expected %q in bar, got %q", want, plain)

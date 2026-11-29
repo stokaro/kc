@@ -15,7 +15,9 @@ import (
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	"github.com/stokaro/kc/internal/workloadaction"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/kittygfx"
+	tuitoast "github.com/stokaro/kc/tui/toast"
 	"github.com/stokaro/kc/tui/viewer"
 )
 
@@ -34,7 +36,7 @@ func (a *App) enqueueCmd(cmd tea.Cmd) {
 // Every other message redraws.
 func keepsCachedView(msg tea.Msg) bool {
 	switch msg.(type) {
-	case nil, BusyShowMsg, BusyTickMsg, BusyHideMsg, busyDoneMsg, toastTickMsg:
+	case nil, tuitoast.BusyShowMsg, tuitoast.BusyTickMsg, busyDoneMsg, toastTickMsg:
 		return true
 	}
 	return false
@@ -44,8 +46,7 @@ func (a *App) updateTerminal(msg tea.Msg, reason string) tea.Cmd {
 	if a.terminal == nil {
 		return nil
 	}
-	model, cmd := a.terminal.Update(msg)
-	a.terminal = updatedModel(a.terminal, model)
+	cmd := a.terminal.Update(msg)
 	a.invalidateView(reason)
 	a.invalidateTerminalArea(reason)
 	return cmd
@@ -61,15 +62,15 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			return a, cmd
 		}
 	}
-	// The shell's lifecycle passes every dialog (shell_restart.go).
+	// The shell's lifecycle passes every dialog (shell.go).
 	if cmd, handled := a.updateShell(msg); handled {
 		return a, cmd
 	}
 	// The result of a withBusy command goes to the main switch even when a
 	// dialog is open: the dialog did not ask for it, and it would be lost.
 	pastModal := false
-	if r, ok := msg.(busyResultMsg); ok {
-		msg, pastModal = r.msg, true
+	if r, ok := msg.(tuitoast.BusyResultMsg); ok {
+		msg, pastModal = r.Msg, true
 	}
 	a.syncActivity()
 	defer a.syncActivity()
@@ -256,7 +257,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			}
 			// The dialogs last: the help window draws the panels at the
 			// new size behind it.
-			a.resizeModals()
+			a.modalManager.Resize(a.width, a.height)
 			return a, tea.Batch(cmds...)
 		}
 
@@ -266,7 +267,7 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 	}
 
 	// Handle modals first
-	if a.modalManager.IsModalVisible() && !pastModal {
+	if a.modalManager.IsVisible() && !pastModal {
 		switch {
 		case passesModal(msg):
 			// Fall through to the main switch.
@@ -554,9 +555,8 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 				}
 				return a, tea.Batch(cmds...)
 			}
-			model, cmd := a.modalManager.Update(msg)
-			a.modalManager = updatedModel(a.modalManager, model)
-			a.refitActiveModal()
+			cmd := a.modalManager.Update(msg)
+			a.modalManager.RefitActive()
 			cmds = append(cmds, cmd)
 			// The dialog may have changed (a key moved the selection); the
 			// cached screen must not outlive that, or the change shows only
@@ -575,39 +575,14 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 	}
 
 	switch msg := msg.(type) {
-	case BusyShowMsg:
-		if msg.token == a.busyToken {
-			a.busyActive = true
-			a.busyFrame = 0
-			a.invalidateView("busy show")
-			return a, tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return BusyTickMsg{} })
-		}
-		return a, nil
-	case BusyTickMsg:
-		if a.busyActive {
-			a.busyFrame = (a.busyFrame + 1) % 10
-			a.invalidateView("busy tick")
-			return a, tea.Tick(100*time.Millisecond, func(time.Time) tea.Msg { return BusyTickMsg{} })
-		}
-		return a, nil
-	case BusyHideMsg:
-		if msg.token == a.busyToken {
-			a.busyActive = false
-			a.invalidateView("busy hide")
-		}
-		return a, nil
+	case tuitoast.BusyShowMsg:
+		return a, a.updateBusy(msg, "busy show")
+	case tuitoast.BusyTickMsg:
+		return a, a.updateBusy(msg, "busy tick")
 	case busyDoneMsg:
-		if msg.token == a.busyToken {
-			a.busyActive = false
-			a.busyToken++
-			a.invalidateView("busy done")
-		}
-		// Re-dispatch the original message for normal handling, past any
-		// open dialog (see busyResultMsg).
-		if msg.msg == nil {
-			return a, nil
-		}
-		return a, func() tea.Msg { return busyResultMsg(msg) }
+		// The marker passes the result on as a BusyResultMsg, which goes
+		// past any open dialog (see above).
+		return a, a.updateBusy(msg, "busy done")
 	case explainLoadedMsg:
 		return a, a.handleExplainLoaded(msg)
 	case netpolLoadedMsg:
@@ -615,30 +590,24 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 	case configSavedMsg:
 		return a, a.handleConfigSaved(msg)
 	case showToastMsg:
-		a.logMessage(msg.text, msg.info, time.Now())
-		a.toastActive = true
-		a.toastText = msg.text
-		a.toastInfo = msg.info
-		a.toastUntil = time.Now().Add(msg.ttl)
+		tick, _ := a.toast.Update(msg)
 		a.invalidateView("toast show")
 		a.invalidateFunctionBar("toast show")
 		var cmds []tea.Cmd
 		if resizeCmds := a.resizePanelsForCurrentLayout(); len(resizeCmds) > 0 {
 			cmds = append(cmds, resizeCmds...)
 		}
-		cmds = append(cmds, tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return toastTickMsg{} }))
+		cmds = append(cmds, tick)
 		return a, tea.Batch(cmds...)
 	case toastTickMsg:
-		if a.toastActive {
-			if !time.Now().After(a.toastUntil) {
-				return a, tea.Tick(250*time.Millisecond, func(time.Time) tea.Msg { return toastTickMsg{} })
-			}
-			a.toastActive = false
-			a.invalidateView("toast hide")
-			a.invalidateFunctionBar("toast hide")
-			if resizeCmds := a.resizePanelsForCurrentLayout(); len(resizeCmds) > 0 {
-				return a, tea.Batch(resizeCmds...)
-			}
+		tick, hidden := a.toast.Update(msg)
+		if !hidden {
+			return a, tick
+		}
+		a.invalidateView("toast hide")
+		a.invalidateFunctionBar("toast hide")
+		if resizeCmds := a.resizePanelsForCurrentLayout(); len(resizeCmds) > 0 {
+			return a, tea.Batch(resizeCmds...)
 		}
 		return a, nil
 	case localEditFinishedMsg:
@@ -837,9 +806,9 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 		// panel shows stale rows.
 		a.refreshPanelAfterEdit(msg.target.panelIdx)
 		return a, nil
-	case escPrefixTimeoutMsg:
+	case tuikeys.EscTimeoutMsg:
 		// The Esc prefix waited out its timeout with no key.
-		a.endEscPrefix(msg)
+		a.prefixes.Expire(msg)
 		return a, nil
 	case EscTimeoutMsg:
 		// A dialog's Esc timeout after the dialog closed.
@@ -1228,7 +1197,7 @@ func passesModal(msg tea.Msg) bool {
 		// Panel content keeps loading behind a dialog; a dropped result
 		// would leave the widget waiting for it.
 		return true
-	case escPrefixTimeoutMsg:
+	case tuikeys.EscTimeoutMsg:
 		// The panels' Esc prefix ends behind a dialog too, so it cannot
 		// take the first key after the dialog closes.
 		return true
@@ -1272,7 +1241,7 @@ func passesModal(msg tea.Msg) bool {
 		// The editor and the check after it run after the configuration
 		// file dialog closed; another dialog may be open by then.
 		return true
-	case BusyShowMsg, BusyTickMsg, BusyHideMsg, busyDoneMsg:
+	case tuitoast.BusyShowMsg, tuitoast.BusyTickMsg, busyDoneMsg:
 		// The spinner and the result of withBusy work belong to the app.
 		// A dialog that kept or opened over the work swallowed them: the
 		// spinner stopped and the result never arrived.

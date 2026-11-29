@@ -10,6 +10,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	tuikeys "github.com/stokaro/kc/tui/keys"
 )
 
 func newMenuTestApp(t *testing.T) *App {
@@ -199,7 +201,7 @@ func TestMenuBarMouse(t *testing.T) {
 	if pull < 0 {
 		t.Fatal("no PullDn slot in the function key bar")
 	}
-	x := functionKeySlotStarts(len(keys), app.width)[pull]
+	x := tuikeys.Starts(len(keys), app.width)[pull]
 	app = feedMenu(app, tea.MouseClickMsg{X: x, Y: app.height - 1, Button: tea.MouseLeft},
 		tea.MouseReleaseMsg{X: x, Y: app.height - 1, Button: tea.MouseLeft})
 	if !app.menuBar.IsOpen() {
@@ -248,7 +250,7 @@ func TestShowModalClosesMenuBar(t *testing.T) {
 	if app.menuBar.IsOpen() {
 		t.Fatal("menu bar still open")
 	}
-	if !app.modalManager.IsModalVisible() {
+	if !app.modalManager.IsVisible() {
 		t.Fatal("Left panel options did not open a dialog")
 	}
 }
@@ -256,8 +258,8 @@ func TestShowModalClosesMenuBar(t *testing.T) {
 func TestF2OpensUserMenuNotOptions(t *testing.T) {
 	app := newMenuTestApp(t)
 	app = feedMenu(app, tea.KeyPressMsg{Code: tea.KeyF2})
-	if app.modalManager.IsModalVisible() {
-		if _, ok := app.modalManager.GetActiveModal().content.(*ViewOptionsModel); ok {
+	if app.modalManager.IsVisible() {
+		if _, ok := app.modalManager.Active().Content().(*ViewOptionsModel); ok {
 			t.Fatal("F2 opened panel options; it is the user menu now")
 		}
 	}

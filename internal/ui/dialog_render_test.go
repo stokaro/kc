@@ -102,7 +102,7 @@ func TestOpenDialogsAreDrawn(t *testing.T) {
 				modal := NewModal("Drain", view)
 				a.modalManager.Register(nodeDrainModal, modal)
 				w, h := view.PreferredSize(a.width, a.height)
-				a.configureModalWindow(modal, view, a.activePanel, "", w+2, h+2)
+				a.configureModalWindow(modal, a.activePanel, "", w+2, h+2)
 				a.showModal(nodeDrainModal)
 				a.Update(nodeDrainProgressMsg{view: view, ch: make(chan tea.Msg), p: nodeaction.Progress{Nodes: []nodeaction.NodeProgress{{
 					Node: "kind-worker", Phase: nodeaction.PhaseEvicting, Remaining: 1,

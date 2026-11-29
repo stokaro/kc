@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/access"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 	"github.com/stokaro/kc/tui/styles"
 )
 
@@ -326,9 +327,9 @@ func (a *App) showAccessView() tea.Cmd {
 	}
 
 	modal := NewModal("Access", view)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(accessViewModalName, modal)
-	a.configureModalWindow(modal, view, a.panelIndex(panel), "", 96, len(view.checks)+accessHeaderLines+accessFooterLines+2)
+	a.configureModalWindow(modal, a.panelIndex(panel), "", 96, len(view.checks)+accessHeaderLines+accessFooterLines+2)
 	a.showModal(accessViewModalName)
 	return run(false)
 }

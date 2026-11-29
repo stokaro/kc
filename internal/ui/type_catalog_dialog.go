@@ -12,6 +12,7 @@ import (
 	navui "github.com/stokaro/kc/internal/navigation"
 	"github.com/stokaro/kc/internal/visibility"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // typeCatalogModalKey is the dialog that lists the resource types of a
@@ -119,9 +120,9 @@ func (a *App) showTypeCatalog(idx int, otherOnly bool) tea.Cmd {
 		return nil
 	})
 	modal := NewModal(title, picker)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(typeCatalogModalKey, modal)
-	a.configureModalWindow(modal, picker, idx, "", 84, typeCatalogHeight(len(entries)))
+	a.configureModalWindow(modal, idx, "", 84, typeCatalogHeight(len(entries)))
 	a.showModal(typeCatalogModalKey)
 	return nil
 }

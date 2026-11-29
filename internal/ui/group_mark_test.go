@@ -167,13 +167,13 @@ func TestGroupMarkDialog(t *testing.T) {
 		if len(msgs) != 1 {
 			t.Fatalf("messages %v, want one toast", msgs)
 		}
-		if toast, ok := msgs[0].(showToastMsg); !ok || toast.text != `No unmarked row matches "nothing*"` {
+		if toast, ok := msgs[0].(showToastMsg); !ok || toast.Text != `No unmarked row matches "nothing*"` {
 			t.Fatalf("message %#v", msgs[0])
 		}
 	})
 	t.Run("not outside a list", func(t *testing.T) {
 		app := markTestApp(t)
-		app.leftPanel.mode = PanelModeDescribe
+		app.leftPanel.SetMode(t.Context(), PanelModeDescribe)
 		if sendApp(app, panelcontent.MarkGroupRequest{Mark: true}); app.modalManager.TopName() == markGroupModal {
 			t.Fatal("the dialog opened on a Describe panel")
 		}
@@ -190,6 +190,7 @@ func TestGroupMarkKeysGoToTypedShellLine(t *testing.T) {
 	}
 	shell := attachShell(t, app)
 	typeOnShellLine(app, "kubectl get pods")
+	shell.take()
 	for _, r := range "+-*" {
 		app.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 		if got := shell.take(); got != string(r) {

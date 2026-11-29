@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/stokaro/kc/internal/kubeerr"
-	listwidget "github.com/stokaro/kc/internal/ui/panelcontent/list"
+	listwidget "github.com/stokaro/kc/tui/panel/list"
 )
 
 // noKubeconfigError says that kc has no context to start in because no
@@ -55,7 +55,7 @@ func startNoticeFor(err error, contextName string) listwidget.Notice {
 	if nk, ok := errors.AsType[*noKubeconfigError](err); ok {
 		return listwidget.Notice{Problem: nk.msg, Hint: hintKubeconfig}
 	}
-	n := listwidget.NoticeFor(err)
+	n := listNoticeFor(err)
 	if contextName == "" {
 		// kc could not read its kubeconfig files; no retry key helps.
 		n.Hint = hintKubeconfig

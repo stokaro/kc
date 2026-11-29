@@ -10,6 +10,7 @@ import (
 
 	"github.com/stokaro/kc/internal/hotlist"
 	navui "github.com/stokaro/kc/internal/navigation"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 const (
@@ -246,9 +247,9 @@ func (a *App) showHotlist() tea.Cmd {
 	}
 	picker.emptyText = hotlistEmptyText
 	modal := NewModal(hotlistTitle, picker)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(hotlistModalKey, modal)
-	a.configureModalWindow(modal, picker, idx, "", hotlistWidth, hotlistHeight(len(a.hotlist)))
+	a.configureModalWindow(modal, idx, "", hotlistWidth, hotlistHeight(len(a.hotlist)))
 	a.showModal(hotlistModalKey)
 	return nil
 }
@@ -264,11 +265,11 @@ func hotlistHeight(n int) int { return min(max(n, 4)+3, 20) }
 // dialog to the entries. A change made from a dialog on top of the hotlist
 // (F2 save, F6 rename) shows when that dialog closes.
 func (a *App) refreshHotlistDialog(at int) {
-	modal := a.modalManager.modals[hotlistModalKey]
+	modal := a.modalManager.Window(hotlistModalKey)
 	if modal == nil || !modal.IsVisible() {
 		return
 	}
-	picker, ok := modal.content.(*ScopePickerModel)
+	picker, ok := modal.Content().(*ScopePickerModel)
 	if !ok {
 		return
 	}
@@ -276,7 +277,7 @@ func (a *App) refreshHotlistDialog(at int) {
 	if at >= 0 {
 		picker.selectValue(strconv.Itoa(at))
 	}
-	a.configureModalWindow(modal, picker, a.activePanel, "", hotlistWidth, hotlistHeight(len(a.hotlist)))
+	a.configureModalWindow(modal, a.activePanel, "", hotlistWidth, hotlistHeight(len(a.hotlist)))
 	a.invalidateView("hotlist changed")
 }
 
@@ -306,9 +307,9 @@ func (a *App) showHistoryList() tea.Cmd {
 		return nil
 	})
 	modal := NewModal("History", picker)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(historyModalKey, modal)
-	a.configureModalWindow(modal, picker, idx, "", 70, min(max(len(choices), 4)+3, 20))
+	a.configureModalWindow(modal, idx, "", 70, min(max(len(choices), 4)+3, 20))
 	a.showModal(historyModalKey)
 	return nil
 }

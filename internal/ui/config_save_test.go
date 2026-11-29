@@ -86,7 +86,7 @@ func TestBrokenConfigIsReportedAndNotOverwritten(t *testing.T) {
 	}
 
 	toast := saveObjectsDefaults(t, app)
-	if toast.info || !strings.Contains(toast.text, "session only") || !strings.Contains(toast.text, p) {
+	if toast.Info || !strings.Contains(toast.Text, "session only") || !strings.Contains(toast.Text, p) {
 		t.Fatalf("save toast = %+v, want a refusal naming %s", toast, p)
 	}
 	got, err := os.ReadFile(p)
@@ -114,7 +114,7 @@ func TestSaveDefaultsKeepsCustomCommands(t *testing.T) {
 	}
 
 	toast := saveObjectsDefaults(t, app)
-	if !toast.info || !strings.Contains(toast.text, "Saved") {
+	if !toast.Info || !strings.Contains(toast.Text, "Saved") {
 		t.Fatalf("save toast = %+v, want a saved notice", toast)
 	}
 	cfg, err := appconfig.NewStore(p).Load()
@@ -137,7 +137,7 @@ func TestPanelWidthSaveAndSessionNotice(t *testing.T) {
 	app.modalManager.Show("view_options")
 	_, cmd := app.Update(ViewOptionsCommittedMsg{PanelIndex: 0, SetPanelWidth: true, PanelWidthPercent: 33, Accept: true, Close: true})
 	msgs := runCmd(cmd)
-	if notice, ok := findMsg[showToastMsg](msgs); !ok || !notice.info || notice.text != sessionOnlyNotice {
+	if notice, ok := findMsg[showToastMsg](msgs); !ok || !notice.Info || notice.Text != sessionOnlyNotice {
 		t.Fatalf("Enter showed %+v, want the session-only notice", notice)
 	}
 	if _, ok := findMsg[configSavedMsg](msgs); ok {

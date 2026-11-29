@@ -2,7 +2,6 @@ package ui
 
 import (
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 )
 
 // switchPanels is Tab: it makes the other panel active. When one panel
@@ -46,18 +45,10 @@ func (p *Panel) SetFullWidth(on bool) {
 		return
 	}
 	p.fullWidth = on
-	p.invalidateRenderCache()
-}
-
-// renderFullWidthHint is the first form of the full-width note that fits
-// in room columns of the top border, followed by one border glyph, in the
-// style of the type mark. A form is drawn whole or not at all.
-func renderFullWidthHint(dash string, room int) string {
-	for _, form := range fullWidthHints {
-		text := " " + form + " "
-		if lipgloss.Width(text)+lipgloss.Width(dash) <= room {
-			return typeMarkStyle().Render(text) + dash
-		}
+	if on {
+		p.SetHint(fullWidthHints...)
+	} else {
+		p.SetHint()
 	}
-	return ""
+	p.invalidateRenderCache()
 }

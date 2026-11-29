@@ -67,11 +67,11 @@ func TestViewOptionsModalTargetsPanels(t *testing.T) {
 			a.Update(msg)
 		}
 	}
-	modal := a.modalManager.modals["view_options"]
+	modal := a.modalManager.Window("view_options")
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("view options modal not visible for left panel")
 	}
-	vm, ok := modal.content.(*ViewOptionsModel)
+	vm, ok := modal.Content().(*ViewOptionsModel)
 	if !ok || vm.PanelIndex() != 0 {
 		t.Fatalf("expected left panel index 0 in modal, got %v", vm.PanelIndex())
 	}
@@ -82,11 +82,11 @@ func TestViewOptionsModalTargetsPanels(t *testing.T) {
 			a.Update(msg)
 		}
 	}
-	modal = a.modalManager.modals["view_options"]
+	modal = a.modalManager.Window("view_options")
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("view options modal not visible for right panel")
 	}
-	vm, ok = modal.content.(*ViewOptionsModel)
+	vm, ok = modal.Content().(*ViewOptionsModel)
 	if !ok || vm.PanelIndex() != 1 {
 		t.Fatalf("expected right panel index 1 in modal, got %v", vm.PanelIndex())
 	}

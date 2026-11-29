@@ -46,22 +46,19 @@ import (
 	"github.com/stokaro/kc/internal/promhistory"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	describewidget "github.com/stokaro/kc/internal/ui/panelcontent/describe"
-	listwidget "github.com/stokaro/kc/internal/ui/panelcontent/list"
 	manifestwidget "github.com/stokaro/kc/internal/ui/panelcontent/manifest"
 	"github.com/stokaro/kc/internal/workloadaction"
 	"github.com/stokaro/kc/pkg/appconfig"
 	describe "github.com/stokaro/kc/pkg/describe"
 	"github.com/stokaro/kc/pkg/kubeconfig"
 	tuihelp "github.com/stokaro/kc/tui/help"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/menubar"
+	tuimodal "github.com/stokaro/kc/tui/modal"
+	listwidget "github.com/stokaro/kc/tui/panel/list"
+	tuitoast "github.com/stokaro/kc/tui/toast"
 	viewpkg "github.com/stokaro/kc/tui/viewer"
 )
-
-// EscTimeoutMsg ends the Esc sequence of a dialog when its timeout
-// expires. seq numbers the Esc it was started for, so the timeout of an
-// earlier Esc leaves a newer one alone. The panels' Esc prefix has its own
-// message, escPrefixTimeoutMsg.
-type EscTimeoutMsg struct{ seq uint64 }
 
 // FolderDirtyMsg requests an immediate refresh for the given panel.
 type FolderDirtyMsg struct {
@@ -200,18 +197,14 @@ type App struct {
 	activePanel  int // 0 = left, 1 = right
 	showTerminal bool
 	allResources []schema.GroupVersionKind
-	// escPressed is set while the Esc prefix waits for its key (see
-	// armEscPrefix); escSeq numbers the prefixes, so the timeout of an
-	// earlier one does not end a newer one.
-	escPressed bool
-	escSeq     uint64
+	// prefixes is the Esc or C-x prefix that waits for its key at the
+	// panels and the dashboard (key_prefix.go).
+	prefixes tuikeys.Prefixes
 	// optionHintShown is set once the hint about Option not sending Meta
 	// has been shown (see optionMetaHint).
 	optionHintShown bool
 	// menuBar is the F9 pull-down menu bar (see menu_bar.go).
 	menuBar menubar.Bar
-	// ctrlXPending is set after C-x, the prefix of mc's two-key commands.
-	ctrlXPending bool
 	// Data providers
 	kubeMgr *kubeconfig.Manager
 	clPool  *kccluster.Pool
@@ -247,20 +240,13 @@ type App struct {
 	lastClickTime  time.Time
 	lastClickPanel int
 	lastClickRowID string
-	// Busy spinner state (lightweight, non-intrusive)
-	busyActive bool
-	busyLabel  string
-	busyFrame  int
-	busyToken  int
-	// Toast notification state (auto-dismiss)
-	toastActive bool
-	toastText   string
-	toastInfo   bool
-	toastUntil  time.Time
-	// messages are the toasts the message log keeps, oldest first.
-	messages []loggedMessage
+	// busy is the busy marker of withBusy work.
+	busy tuitoast.Busy
+	// toast is the toast notification (auto-dismiss) and the message log
+	// behind it.
+	toast tuitoast.Toast
 	// Logger that emits toasts on errors with rate limiting
-	toastLogger *ToastLogger
+	toastLogger *tuitoast.Limiter
 
 	// execProcess hands the terminal to an external program, such as the
 	// editor F4 opens on a local file. Tests replace tea.ExecProcess.
@@ -309,7 +295,7 @@ type App struct {
 	mainViewCache         cachedView
 	terminalAreaCache     cachedView
 	activeCommandSelector *CommandSelectorModel
-	commandKeys           commandHotkeys // hotkeys of custom commands; see command_hotkeys.go
+	commandKeys           tuikeys.Map // hotkeys of custom commands; see command_hotkeys.go
 	functionBar           *functionBar
 	// Namespace auto-navigation state
 	// panelScope is each panel's namespace scope (models.AllNamespaces for
@@ -350,8 +336,10 @@ type App struct {
 	// hold; see describeRendererFor.
 	describeRenderers map[string]*describe.Renderer
 	// termWritten is the target the shell's kubeconfig was last written
-	// for; see ensureTermContext.
+	// for, and termEnv the environment of the next shell; see
+	// ensureTermContext.
 	termWritten            string
+	termEnv                []string
 	readErrCh              chan error // read failures from models, shown as red toasts
 	panelNamespace         [2]string
 	namespaceCommandTarget [2]string
@@ -376,7 +364,7 @@ type App struct {
 	relatedCancel context.CancelFunc
 
 	// interrupts is held while kubectl owns the terminal, so the SIGINT
-	// of its C-c does not quit kc; see interrupt_gate.go.
+	// of its C-c does not quit kc; see shell.go.
 	interrupts interruptGate
 }
 
@@ -399,14 +387,12 @@ func NewApp() *App {
 	cfg := appconfig.Default()
 	app := &App{
 		cfg:                    cfg,
-		terminal:               NewTerminal(),
 		execProcess:            tea.ExecProcess,
 		functionBar:            newFunctionBar(),
 		modalManager:           NewModalManager(cfg),
 		activePanel:            0,
 		showTerminal:           false,
 		allResources:           make([]schema.GroupVersionKind, 0),
-		escPressed:             false,
 		viewConfig:             NewViewConfig(),
 		namespaceCreatePanel:   -1,
 		leftPanelWidthPercent:  50,
@@ -419,8 +405,8 @@ func NewApp() *App {
 	app.usage = models.NewUsageMetrics()
 	app.leftPanel = NewPanel("", app.cfg)
 	app.rightPanel = NewPanel("", app.cfg)
-	app.terminal.SetLogger(ctrllog.FromContext(app.ctx).WithName("terminal"))
-	app.toastLogger = NewToastLogger(app, 2*time.Second)
+	app.terminal = newTerminal(app)
+	app.toastLogger = tuitoast.NewLimiter(2 * time.Second)
 	app.leftPanel.SetCommandFocusHandler(func(f bool) tea.Cmd { return app.onCommandFocusChanged(0, f) })
 	app.rightPanel.SetCommandFocusHandler(func(f bool) tea.Cmd { return app.onCommandFocusChanged(1, f) })
 	app.leftPanel.SetMessagePoster(app.postFromPanel(0))
@@ -456,7 +442,7 @@ func NewApp() *App {
 // holds back the panels' commands until the panels open.
 func (a *App) Init() tea.Cmd {
 	cfg := a.cfg
-	a.modalManager.SyncEscTimeout()
+	a.modalManager.SetEscTimeout(cfg.Input.EscTimeout.Duration)
 	leftPercent, rightPercent := normalizePanelWidthPercents(cfg.Panel.Width.LeftPercent, cfg.Panel.Width.RightPercent)
 	a.leftPanelWidthPercent = leftPercent
 	a.rightPanelWidthPercent = rightPercent
@@ -491,7 +477,7 @@ func (a *App) panelCmds() tea.Cmd {
 	// focused here, on the update loop: the shell's emulator changes when
 	// the shell restarts, so no command goroutine may touch it.
 	a.terminal.Focus()
-	a.terminal.SetShellIntegration(a.cfg.Terminal.ShellIntegration)
+	a.terminal.SetHookRoot(a.terminalHookRoot())
 	return tea.Batch(
 		a.loadCommandHotkeys(),
 		a.loadHealthConfig(),
@@ -1145,7 +1131,7 @@ func (a *App) setupModals() {
 	// Namespace creation modal (configured on open)
 	nsModel := NewNamespaceCreateModel()
 	nsModal := NewModal("Create Namespace", nsModel)
-	nsModal.SetCloseOnSingleEsc(true)
+	nsModal.SetEsc(tuimodal.EscOnce)
 	nsModal.SetDanger(true)
 	a.modalManager.Register("namespace_create", nsModal)
 	a.namespaceInput = nsModel
@@ -1153,7 +1139,7 @@ func (a *App) setupModals() {
 	// Delete confirmation modal
 	delModel := NewDeleteConfirmModel()
 	delModal := NewModal("Confirm Delete", delModel)
-	delModal.SetCloseOnSingleEsc(true)
+	delModal.SetEsc(tuimodal.EscOnce)
 	delModal.SetDanger(true)
 	a.modalManager.Register("delete_confirm", delModal)
 	a.deleteConfirm = delModel
@@ -1161,19 +1147,22 @@ func (a *App) setupModals() {
 	// Copy-to-local modal
 	copyModel := NewCopyToLocalModel()
 	copyModal := NewModal("Copy", copyModel)
-	copyModal.SetCloseOnSingleEsc(true)
+	copyModal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register("copy_local", copyModal)
 	a.copyInput = copyModel
 
 	helpWin := newHelpWindow(help.Index)
 	helpModal := NewModal("Help", helpWin)
-	helpModal.SetCloseOnSingleEsc(true)
+	helpModal.SetEsc(tuimodal.EscOnce)
 	helpWin.SetClose(func() tea.Cmd {
 		a.hideModalName(helpModalName)
 		return nil
 	})
 	a.modalManager.Register(helpModalName, helpModal)
-	a.modalManager.SetHelp(modalHelpPage, a.showHelp)
+	a.modalManager.SetHelp(
+		func(name string) bool { return modalHelpPage(name) != "" },
+		func(name string) tea.Cmd { return a.showHelp(modalHelpPage(name)) },
+	)
 	a.helpViewer = helpWin.Viewer
 }
 
@@ -1655,13 +1644,13 @@ func (a *App) showViewOptionsModalForPanel(panel *Panel) tea.Cmd {
 		Command:           cmdConfig,
 	})
 
-	modal := a.modalManager.modals["view_options"]
+	modal := a.modalManager.Window("view_options")
 	if modal == nil {
 		modal = NewModal("View Options", content)
 		a.modalManager.Register("view_options", modal)
 	} else {
 		modal.SetContent(content)
-		modal.title = "View Options"
+		modal.SetTitle("View Options")
 	}
 
 	a.layoutViewOptionsModal(modal, content, panelIdx, "")
@@ -1711,14 +1700,14 @@ func (a *App) showViewerOptionsModal(target viewerOptionsTarget) tea.Cmd {
 		return nil
 	}
 	content := NewViewOptionsModel(a.viewerOptionsConfig(target))
-	modal := a.modalManager.modals["viewer_options"]
+	modal := a.modalManager.Window("viewer_options")
 	if modal == nil {
 		modal = NewModal("Viewer Options", content)
-		modal.SetCloseOnSingleEsc(true)
+		modal.SetEsc(tuimodal.EscOnce)
 		a.modalManager.Register("viewer_options", modal)
 	} else {
 		modal.SetContent(content)
-		modal.title = "Viewer Options"
+		modal.SetTitle("Viewer Options")
 	}
 	modal.SetOnClose(func() tea.Cmd {
 		a.viewerOptionsTarget = nil
@@ -1727,7 +1716,7 @@ func (a *App) showViewerOptionsModal(target viewerOptionsTarget) tea.Cmd {
 	// The viewer behind is drawn live, at the size of the screen: a
 	// snapshot kept its old size after a resize.
 	base := ""
-	behind := a.modalManager.GetActiveModal()
+	behind := a.modalManager.Active()
 	if behind != nil {
 		base = viewString(behind.View())
 	}
@@ -1835,7 +1824,7 @@ func (a *App) applyLogOptions(target viewerOptionsTarget, msg ViewOptionsCommitt
 // layoutViewOptionsModal makes modal the options window for content: half
 // as wide as its panel, at least 36 columns, and as tall as the content.
 func (a *App) layoutViewOptionsModal(modal *Modal, content *ViewOptionsModel, panelIdx int, background string) {
-	a.configureModalWindowFunc(modal, content, panelIdx, background, func() (int, int) {
+	a.configureModalWindowFunc(modal, panelIdx, background, func() (int, int) {
 		leftPanelWidth, rightPanelWidth := a.panelWidths()
 		panelWidth := leftPanelWidth
 		if panelIdx == 1 {
@@ -1887,25 +1876,25 @@ func (a *App) setBackdrop(modal *Modal, background string) {
 	})
 }
 
-// configureModalWindow makes modal a window for content over panel
+// configureModalWindow makes modal a window for its content over panel
 // panelIdx (the screen when negative), sized and placed by fitModalWindow.
 // The fallback size counts for content that does not report its own. A
-// resize fits the window again (resizeModals).
-func (a *App) configureModalWindow(modal *Modal, content any, panelIdx int, background string, fallbackWinW, fallbackWinH int) {
-	a.configureModalWindowFunc(modal, content, panelIdx, background, func() (int, int) { return fallbackWinW, fallbackWinH })
+// resize fits the window again (ModalManager.Resize).
+func (a *App) configureModalWindow(modal *Modal, panelIdx int, background string, fallbackWinW, fallbackWinH int) {
+	a.configureModalWindowFunc(modal, panelIdx, background, func() (int, int) { return fallbackWinW, fallbackWinH })
 }
 
 // configureModalWindowFunc is configureModalWindow for a fallback size
 // that depends on the screen or the panels: fallback runs at each fit, so
 // a resize gives the window the size a dialog opened at the new size gets.
-func (a *App) configureModalWindowFunc(modal *Modal, content any, panelIdx int, background string, fallback func() (winW, winH int)) {
+func (a *App) configureModalWindowFunc(modal *Modal, panelIdx int, background string, fallback func() (winW, winH int)) {
 	modal.SetWindowed(0, 0, background)
 	a.setBackdrop(modal, background)
-	modal.refit = func() {
+	modal.SetRefit(func() {
 		winW, winH := fallback()
-		a.fitModalWindow(modal, content, panelIdx, winW, winH)
-	}
-	modal.refit()
+		a.fitModalWindow(modal, panelIdx, winW, winH)
+	})
+	modal.Refit()
 }
 
 // contentWindow is the fallback window of content that needs w x h cells:
@@ -1916,81 +1905,19 @@ func (a *App) contentWindow(w, h int) func() (winW, winH int) {
 }
 
 // fitModalWindow sizes and places the window of a dialog that belongs to
-// panel panelIdx (or to the screen when it is negative). The dialog may
-// be as wide as the screen: cut to its panel, a confirmation lost the end
-// of its kubectl command (#382). A dialog that fits its panel stays
-// centered over it; a wider one is centered on the screen, as mc centers
-// its dialogs.
-func (a *App) fitModalWindow(modal *Modal, content any, panelIdx, fallbackWinW, fallbackWinH int) {
+// panel panelIdx (or to the screen when it is negative); see
+// modal.Window.Fit.
+func (a *App) fitModalWindow(m *Modal, panelIdx, fallbackWinW, fallbackWinH int) {
 	panelWidth, panelOffset, centered := a.modalPanelMetrics(panelIdx)
-	panelHeight := a.panelsHeight()
-	headerOffset := a.menuBarRows() + panelHeaderOffset
-	maxFrameWidth := max(a.width-4, 6)
-	maxFrameHeight := max(min(panelHeight-2, a.height-4), 6)
-	maxContentWidth := max(1, maxFrameWidth-2)
-	maxContentHeight := max(1, maxFrameHeight-2)
-
-	innerW := max(1, fallbackWinW-2)
-	innerH := max(1, fallbackWinH-2)
-	if fallbackWinW <= 0 || innerW <= 0 {
-		innerW = maxContentWidth
-	}
-	if fallbackWinH <= 0 || innerH <= 0 {
-		innerH = maxContentHeight
-	}
-	if sizer, ok := content.(ModalSizer); ok {
-		if prefW, prefH := sizer.PreferredSize(maxContentWidth, maxContentHeight); prefW > 0 || prefH > 0 {
-			if prefW > 0 {
-				innerW = min(prefW, maxContentWidth)
-			}
-			if prefH > 0 {
-				innerH = min(prefH, maxContentHeight)
-			}
-		}
-	}
-	if innerW > maxContentWidth {
-		innerW = maxContentWidth
-	}
-	if innerH > maxContentHeight {
-		innerH = maxContentHeight
-	}
-	winW := innerW + 2
-	winH := innerH + 2
-	if winW > maxFrameWidth {
-		winW = maxFrameWidth
-		innerW = max(1, winW-2)
-	}
-	if winH > maxFrameHeight {
-		winH = maxFrameHeight
-		innerH = max(1, winH-2)
-	}
-	if setter, ok := content.(interface{ SetDimensions(int, int) }); ok {
-		setter.SetDimensions(innerW, innerH)
-	}
-	modal.SetDimensions(a.width, a.height)
-	modal.winWidth, modal.winHeight = winW, winH
-
-	offsetX := panelOffset + max(0, (panelWidth-winW)/2)
-	if winW > panelWidth-2 {
-		centered = true
-	}
-	panelUsable := max(0, panelHeight-headerOffset-1)
-	offsetY := headerOffset
-	if panelUsable > winH {
-		offsetY += (panelUsable - winH) / 2
-	}
-	if offsetY < headerOffset {
-		offsetY = headerOffset
-	}
-	maxOffsetY := max(0, (a.height-1)-winH)
-	if offsetY > maxOffsetY {
-		offsetY = maxOffsetY
-	}
-	if centered {
-		offsetX = max(0, (a.width-winW)/2)
-		offsetY = min(headerOffset+max(0, (panelHeight-winH)/2), maxOffsetY)
-	}
-	modal.SetWindowOffset(offsetX, offsetY)
+	m.Fit(tuimodal.Area{
+		Width:       a.width,
+		Height:      a.height,
+		PanelX:      panelOffset,
+		PanelWidth:  panelWidth,
+		PanelHeight: a.panelsHeight(),
+		Top:         a.menuBarRows() + panelHeaderOffset,
+		Centered:    centered,
+	}, fallbackWinW, fallbackWinH)
 }
 
 func (a *App) createNamespaceForPanel(panel *Panel) tea.Cmd {
@@ -2019,14 +1946,14 @@ func (a *App) createNamespaceForPanel(panel *Panel) tea.Cmd {
 	}
 	a.namespaceCreatePanel = a.panelIndex(panel)
 	a.namespaceCreateConn = conn
-	modal := a.modalManager.modals["namespace_create"]
+	modal := a.modalManager.Window("namespace_create")
 	if modal == nil {
 		a.namespaceCreatePanel = -1
 		a.namespaceCreateConn = nil
 		return nil
 	}
 	if a.namespaceInput == nil {
-		model, ok := modal.content.(*NamespaceCreateModel)
+		model, ok := modal.Content().(*NamespaceCreateModel)
 		if !ok {
 			return nil
 		}
@@ -2035,7 +1962,7 @@ func (a *App) createNamespaceForPanel(panel *Panel) tea.Cmd {
 	a.namespaceInput.Reset()
 	a.namespaceInput.SetTarget(conn.name(), a.readOnlyFor(conn.name()))
 	modal.SetContent(a.namespaceInput)
-	a.configureModalWindow(modal, a.namespaceInput, a.namespaceCreatePanel, "", 30, 6)
+	a.configureModalWindow(modal, a.namespaceCreatePanel, "", 30, 6)
 	modal.SetOnClose(func() tea.Cmd {
 		a.namespaceInput.Reset()
 		return nil
@@ -2088,12 +2015,12 @@ func (a *App) deleteResourceForPanel(panel *Panel) tea.Cmd {
 // With named, an object whose delete takes others with it, the dialog asks
 // for its name and the returned command counts what goes with it.
 func (a *App) showDeleteDialog(configure func(*DeleteConfirmModel), named *deleteTarget) tea.Cmd {
-	modal := a.modalManager.modals["delete_confirm"]
+	modal := a.modalManager.Window("delete_confirm")
 	if modal == nil {
 		return nil
 	}
 	if a.deleteConfirm == nil {
-		model, ok := modal.content.(*DeleteConfirmModel)
+		model, ok := modal.Content().(*DeleteConfirmModel)
 		if !ok {
 			return nil
 		}
@@ -2106,7 +2033,7 @@ func (a *App) showDeleteDialog(configure func(*DeleteConfirmModel), named *delet
 		count = a.startDeleteImpact(*named)
 	}
 	modal.SetContent(a.deleteConfirm)
-	modal.refit = a.layoutDeleteDialog
+	modal.SetRefit(a.layoutDeleteDialog)
 	a.layoutDeleteDialog()
 	a.setBackdrop(modal, "")
 	modal.SetOnClose(func() tea.Cmd {
@@ -2121,7 +2048,7 @@ func (a *App) showDeleteDialog(configure func(*DeleteConfirmModel), named *delet
 // layoutDeleteDialog sizes the F8 dialog's window to its content, which
 // grows when the count of what goes with the object arrives.
 func (a *App) layoutDeleteDialog() {
-	modal := a.modalManager.modals["delete_confirm"]
+	modal := a.modalManager.Window("delete_confirm")
 	if modal == nil || a.deleteConfirm == nil {
 		return
 	}
@@ -2333,8 +2260,7 @@ func (a *App) showViewerModal(title string, content tea.Model, onClose func()) {
 	modal := NewModal(title, content)
 	modal.SetMode(ModalModeFullscreen)
 	modal.SetDimensions(a.width, a.height)
-	modal.SetCloseOnSingleEsc(false)
-	modal.SetCloseOnEscTimeout(true)
+	modal.SetEsc(tuimodal.EscTimeout)
 	if onClose != nil {
 		modal.SetOnClose(func() tea.Cmd {
 			onClose()
@@ -2408,8 +2334,7 @@ func (a *App) presentLogsViewer(logsViewer *LogsViewer, modalTitle string, relea
 	modal := NewModal(modalTitle, logsViewer)
 	modal.SetMode(ModalModeFullscreen)
 	modal.SetDimensions(a.width, a.height)
-	modal.SetCloseOnSingleEsc(false)
-	modal.SetCloseOnEscTimeout(true)
+	modal.SetEsc(tuimodal.EscTimeout)
 	modal.SetOnClose(func() tea.Cmd {
 		logsViewer.Close()
 		release()
@@ -2428,15 +2353,12 @@ func (a *App) closeOpenModal(name string) tea.Cmd {
 	if a.modalManager == nil {
 		return nil
 	}
-	old, ok := a.modalManager.modals[name]
-	if !ok || !old.IsVisible() {
+	old := a.modalManager.Window(name)
+	if old == nil || !old.IsVisible() {
 		return nil
 	}
 	a.hideModalName(name)
-	if old.onClose == nil {
-		return nil
-	}
-	return old.onClose()
+	return old.Close()
 }
 
 // logsSpecWithDefaults applies the configured viewer.logs defaults to spec.
@@ -2565,7 +2487,7 @@ func (a *App) runKubectlEdit(conn *panelConn, panelIdx int, panelPath string, ob
 // terminal.
 func (a *App) leaveForEditor(reason string) {
 	if a.modalManager != nil {
-		for a.modalManager.IsModalVisible() {
+		for a.modalManager.IsVisible() {
 			a.hideModal()
 		}
 	}
@@ -3179,14 +3101,14 @@ func (a *App) showCopyDialog(req *copyRequest) tea.Cmd {
 	if req == nil || req.fetch == nil || a.copyInput == nil || a.modalManager == nil {
 		return nil
 	}
-	modal := a.modalManager.modals["copy_local"]
+	modal := a.modalManager.Window("copy_local")
 	if modal == nil {
 		return nil
 	}
 	dir := a.copyDialogDir()
 	target := filepath.Join(dir, req.filename)
 	a.copyInput.Configure(req.subject, target)
-	a.configureModalWindow(modal, a.copyInput, -1, "", 0, 0)
+	a.configureModalWindow(modal, -1, "", 0, 0)
 	modal.SetOnClose(func() tea.Cmd {
 		a.pendingCopy = nil
 		if a.copyInput != nil {
@@ -4333,13 +4255,13 @@ func (a *App) showContextMenuForPanel(p *Panel) tea.Cmd {
 	})
 
 	modal := NewModal("Commands", selector)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	panelIdx := a.panelIndex(p)
 	// Rebuild each time so we pick up fresh command lists and selection state.
 	a.modalManager.Register("command_menu", modal)
 	a.activeCommandSelector = selector
 	// Size and position like other panel-scoped modals.
-	a.configureModalWindow(modal, selector, panelIdx, "", 48, len(selector.entries)+3)
+	a.configureModalWindow(modal, panelIdx, "", 48, len(selector.entries)+3)
 	modal.SetOnClose(func() tea.Cmd { return nil })
 	a.showModal("command_menu")
 	return nil

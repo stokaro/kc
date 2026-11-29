@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/models"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // Keys of the row filter (#30) and the faults toggle (#38).
@@ -23,7 +24,7 @@ var rowFilterStyle = lipgloss.NewStyle().Background(lipgloss.Yellow).Foreground(
 
 // rowFilterFolder returns the panel's folder when it can filter rows.
 func (p *Panel) rowFilterFolder() (models.RowFilterable, bool) {
-	if p.mode != PanelModeList {
+	if p.Mode() != PanelModeList {
 		return nil, false
 	}
 	f, ok := p.Folder().(models.RowFilterable)
@@ -96,15 +97,15 @@ func (a *App) showRowFilterDialog() tea.Cmd {
 		check = v.ValidateRowFilter
 	}
 	model := newRowFilterModelFor(idx, current.Text(), check)
-	modal := a.modalManager.modals[rowFilterModal]
+	modal := a.modalManager.Window(rowFilterModal)
 	if modal == nil {
 		modal = NewModal("Filter", model)
-		modal.SetCloseOnSingleEsc(true)
+		modal.SetEsc(tuimodal.EscOnce)
 		a.modalManager.Register(rowFilterModal, modal)
 	} else {
 		modal.SetContent(model)
 	}
-	a.configureModalWindow(modal, model, idx, "", 50, 7)
+	a.configureModalWindow(modal, idx, "", 50, 7)
 	modal.SetOnClose(func() tea.Cmd { return nil })
 	a.showModal(rowFilterModal)
 	return nil

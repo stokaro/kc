@@ -12,6 +12,7 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/visibility"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // The dialogs of the resource visibility editor.
@@ -120,10 +121,9 @@ func (a *App) showVisibilityEditor(idx int) tea.Cmd {
 	modal := NewModal("Resource visibility", editor)
 	// A lone Esc waits for a digit, so Esc 2 saves on a terminal without
 	// function keys; Esc with a filter clears it first.
-	modal.SetCloseOnSingleEsc(false)
-	modal.SetCloseOnEscTimeout(true)
+	modal.SetEsc(tuimodal.EscTimeout)
 	a.modalManager.Register(visibilityEditorModalKey, modal)
-	a.configureModalWindow(modal, editor, -1, "", 0, 0)
+	a.configureModalWindow(modal, -1, "", 0, 0)
 	a.showModal(visibilityEditorModalKey)
 	return nil
 }
@@ -139,7 +139,7 @@ func (a *App) showVisibilitySave(idx int, editor *VisibilityEditorModel, name st
 	}
 	modal := NewModal("Save profile", save)
 	a.modalManager.Register(visibilitySaveModalKey, modal)
-	a.configureModalWindow(modal, save, -1, "", 0, 0)
+	a.configureModalWindow(modal, -1, "", 0, 0)
 	a.showModal(visibilitySaveModalKey)
 	return save.FocusName()
 }
@@ -196,9 +196,9 @@ func (a *App) showVisibilityProfiles(editor *VisibilityEditorModel) tea.Cmd {
 		return nil
 	})
 	modal := NewModal("Profiles", picker)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(visibilityProfilesModalKey, modal)
-	a.configureModalWindow(modal, picker, -1, "", 60, min(max(len(choices), 4)+3, 20))
+	a.configureModalWindow(modal, -1, "", 60, min(max(len(choices), 4)+3, 20))
 	a.showModal(visibilityProfilesModalKey)
 	return nil
 }

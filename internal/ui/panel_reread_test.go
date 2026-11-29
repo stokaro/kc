@@ -31,7 +31,7 @@ func TestRereadDescribePanelAsksItsWidget(t *testing.T) {
 	}
 	// A local file is not an object: there is nothing to describe.
 	_, cmd = a.Update(done)
-	if toast := findToast(cmd); toast == nil || toast.text != panelcontent.NothingToReread {
+	if toast := findToast(cmd); toast == nil || toast.Text != panelcontent.NothingToReread {
 		t.Fatalf("toast = %+v, want %q", toast, panelcontent.NothingToReread)
 	}
 }
@@ -76,7 +76,7 @@ func pressReread(t *testing.T, a *App) string {
 	if toast == nil {
 		return ""
 	}
-	return toast.text
+	return toast.Text
 }
 
 func TestRereadLocalPanelListsNewFileAndKeepsCursor(t *testing.T) {
@@ -139,6 +139,7 @@ func TestRereadGoesToTypedShellLine(t *testing.T) {
 	a := newLocalPanelApp(t, dir, "a.txt")
 	shell := attachShell(t, a)
 	typeOnShellLine(a, "kubectl get")
+	shell.take()
 	writeFiles(t, dir, "b.txt")
 
 	if got := pressReread(t, a); got != "" {
@@ -190,7 +191,7 @@ func TestRereadMenuEntry(t *testing.T) {
 	}
 	a.activePanel = 1
 	toast := findToast(entry.Run())
-	if toast == nil || toast.text != "Reread" {
+	if toast == nil || toast.Text != "Reread" {
 		t.Fatalf("toast = %+v, want Reread", toast)
 	}
 	if a.activePanel != 0 {
@@ -215,10 +216,10 @@ func TestRereadF3ViewerKeepsScroll(t *testing.T) {
 	}
 	a := newLocalPanelApp(t, dir, "notes.txt")
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if !a.modalManager.IsModalVisible() {
+	if !a.modalManager.IsVisible() {
 		t.Fatal("F3 opened no viewer")
 	}
-	view, ok := a.modalManager.modals["yaml_viewer"].content.(*TextViewer)
+	view, ok := a.modalManager.Window("yaml_viewer").Content().(*TextViewer)
 	if !ok {
 		t.Fatal("the F3 modal holds no text viewer")
 	}
@@ -239,7 +240,7 @@ func TestRereadF3ViewerKeepsScroll(t *testing.T) {
 		t.Fatal("C-r in the viewer read nothing")
 	}
 	_, cmd = a.Update(msg)
-	if toast := findToast(cmd); toast == nil || toast.text != "Reread" {
+	if toast := findToast(cmd); toast == nil || toast.Text != "Reread" {
 		t.Fatalf("toast = %+v, want Reread", toast)
 	}
 	if !strings.Contains(view.inner.PlainText(), "rewritten first line") {
@@ -248,7 +249,7 @@ func TestRereadF3ViewerKeepsScroll(t *testing.T) {
 	if got, _ := view.inner.Position(); got != offset {
 		t.Fatalf("position = %d after the reread, want %d", got, offset)
 	}
-	if !a.modalManager.IsModalVisible() {
+	if !a.modalManager.IsVisible() {
 		t.Fatal("the reread closed the viewer")
 	}
 }

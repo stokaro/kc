@@ -19,4 +19,10 @@
 // bubbles text input; a value the program puts in it starts selected, as
 // in mc, so the first key typed replaces it. RenderButtons, RenderCheckbox
 // and RenderRule draw single widgets for a dialog laid out by hand.
+//
+// The standard dialogs are contents for a modal.Window: Question asks a
+// red Yes/No question, TextInput reads one line of text, and Confirm
+// confirms a change and names the command that does the same. Each
+// reports its answer through a callback or a message, and the program
+// closes the window.
 package dialog

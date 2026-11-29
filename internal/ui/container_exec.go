@@ -117,7 +117,7 @@ func (a *App) launchContainerSession(target models.ExecTarget, mode models.ExecM
 	// Return to the panels first, as kubectl edit does, so the screen kc
 	// comes back to is the one the session started from.
 	if a.modalManager != nil {
-		for a.modalManager.IsModalVisible() {
+		for a.modalManager.IsVisible() {
 			a.hideModal()
 		}
 	}
@@ -166,16 +166,16 @@ func (a *App) confirmAttach(target models.ExecTarget) tea.Cmd {
 		}
 		return a.launchContainerSession(target, models.ExecAttach)
 	})
-	m.details = [][2]string{
+	m.Details = [][2]string{
 		{"Context", kubeContext},
 		{"Namespace", target.Namespace},
 		{"Pod", target.Pod},
 		{"Container", target.Container},
 	}
-	m.notes = attachNotes(target)
+	m.Notes = attachNotes(target)
 	modal := newQuestionModal("Attach", m)
 	a.modalManager.Register(attachModal, modal)
-	a.showQuestion(attachModal, modal, m, a.activePanel)
+	a.showQuestion(attachModal, modal, a.activePanel)
 	return nil
 }
 
@@ -313,7 +313,7 @@ func (s *execSession) Run() error {
 		cmd.Env = execctx.ProcessEnv(s.kubeconfig)
 	}
 	if s.interrupts != nil {
-		release := s.interrupts.hold()
+		release := s.interrupts.Hold()
 		defer release()
 	}
 	return cmd.Run()
@@ -349,11 +349,4 @@ func (b *tailBuffer) String() string {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return string(b.buf)
-}
-
-// reset forgets what was written.
-func (b *tailBuffer) reset() {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.buf = b.buf[:0]
 }

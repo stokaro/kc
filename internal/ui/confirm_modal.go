@@ -5,11 +5,9 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/tui/dialog"
-	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // confirmResultMsg reports the answer of a red confirmation dialog.
@@ -18,138 +16,22 @@ type confirmResultMsg struct{ ok bool }
 // ConfirmModel is the content of a red dialog that confirms a change to
 // the cluster: what, where (context, namespace, object), and what stays
 // behind. Cancel has the focus, so Enter alone never changes anything.
-type ConfirmModel struct {
-	c             models.Confirmation
-	width, height int
-	focus         int // 0 = action, 1 = cancel
-	buttons       [2]buttonRect
-}
+type ConfirmModel = dialog.Confirm
 
+// NewConfirmModel returns the red dialog for c. It answers with a
+// confirmResultMsg; the dialogs that answer on their own path wrap it.
 func NewConfirmModel(c models.Confirmation) *ConfirmModel {
-	if c.Action == "" {
-		c.Action = "OK"
-	}
-	return &ConfirmModel{c: c, focus: 1}
+	return dialog.NewConfirm(dialog.Confirmation{
+		Title:   c.Title,
+		Details: c.Details,
+		Notes:   c.Notes,
+		Command: c.Command,
+		Action:  c.Action,
+		Danger:  true,
+	}, answer)
 }
-
-func (m *ConfirmModel) Init() tea.Cmd          { return nil }
-func (m *ConfirmModel) SetDimensions(w, h int) { m.width, m.height = w, h }
 
 func answer(ok bool) tea.Cmd { return func() tea.Msg { return confirmResultMsg{ok: ok} } }
-
-// HandleModalEscape cancels on a single Esc.
-func (m *ConfirmModel) HandleModalEscape(tea.KeyMsg) (bool, tea.Cmd) { return true, answer(false) }
-
-func (m *ConfirmModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	switch msg := msg.(type) {
-	case tea.KeyPressMsg:
-		switch msg.String() {
-		case "tab", "shift+tab", "left", "right":
-			m.focus = 1 - m.focus
-		case "enter":
-			return m, answer(m.focus == 0)
-		}
-	case tea.MouseReleaseMsg:
-		mouse := msg.Mouse()
-		for i, r := range m.buttons {
-			if mouse.Button == tea.MouseLeft && r.contains(mouse.X, mouse.Y) {
-				return m, answer(i == 0)
-			}
-		}
-	}
-	return m, nil
-}
-
-// lines renders the body without the buttons, wrapped at spaces at width
-// columns; width 0 does not wrap. A line wider than the dialog wraps
-// instead of losing its end (#382): a detail value continues under the
-// value column, a note or the command two columns in. Only spaces break a
-// line, so a wrapped command reads the same when it is copied.
-func (m *ConfirmModel) lines(width int) []string {
-	wrap := func(out []string, line string, indent int) []string {
-		if width <= 0 {
-			return append(out, line)
-		}
-		return append(out, wrapRow(line, width, indent)...)
-	}
-	note := func(out []string, line string) []string {
-		return wrap(out, line, len(line)-len(strings.TrimLeft(line, " "))+2)
-	}
-	out := note(nil, " "+m.c.Title)
-	out = append(out, "")
-	labelW := 0
-	for _, d := range m.c.Details {
-		labelW = max(labelW, len(d[0]))
-	}
-	for _, d := range m.c.Details {
-		prefix := " " + d[0] + ":" + strings.Repeat(" ", labelW-len(d[0])+2)
-		indent := lipgloss.Width(prefix)
-		if width-indent < 20 {
-			// Too little room beside a long label: continue two columns in.
-			indent = 3
-		}
-		out = wrap(out, prefix+d[1], indent)
-	}
-	if len(m.c.Notes) > 0 {
-		out = append(out, "")
-		for _, n := range m.c.Notes {
-			out = note(out, " "+n)
-		}
-	}
-	if m.c.Command != "" {
-		out = append(out, "", " Same as:")
-		out = note(out, " "+m.c.Command)
-	}
-	return append(out, "")
-}
-
-// size is the content size the dialog needs to show every line whole.
-func (m *ConfirmModel) size() (width, height int) {
-	w := 0
-	for _, l := range m.lines(0) {
-		w = max(w, lipgloss.Width(l)+1)
-	}
-	return max(w, 30), len(m.lines(0)) + 1
-}
-
-// PreferredSize implements ModalSizer: as wide as the longest line, within
-// maxW, and as tall as the lines wrapped at that width plus the buttons.
-func (m *ConfirmModel) PreferredSize(maxW, maxH int) (width, height int) {
-	width, _ = m.size()
-	if maxW > 0 {
-		width = min(width, maxW)
-	}
-	height = len(m.lines(width-1)) + 1
-	if maxH > 0 {
-		height = min(height, maxH)
-	}
-	return width, height
-}
-
-func (m *ConfirmModel) View() tea.View {
-	bg := lipgloss.Color(uistyles.ColorDangerBg)
-	fg := lipgloss.Color(uistyles.ColorDangerFg)
-	row := lipgloss.NewStyle().Background(bg).Foreground(fg).Width(m.width)
-	var out []string
-	// One column stays free on the right, as on the left.
-	for i, l := range m.lines(max(1, m.width-1)) {
-		style := row
-		if i == 0 {
-			style = style.Bold(true)
-		}
-		out = append(out, style.Render(truncateStringToWidth(l, m.width)))
-	}
-	// Enter on the focused button runs it; the default marker stays on
-	// Cancel, which has the focus when the dialog opens.
-	buttonRow, rects := dialog.RenderButtons(dialog.Danger(), m.width, []dialog.Button{
-		{Label: dialog.Label(m.c.Action)}, {Label: "Cancel", Default: true},
-	}, m.focus)
-	for i, r := range rects {
-		m.buttons[i] = buttonRect{x: r.X, y: len(out), w: r.W, h: 1}
-	}
-	out = append(out, buttonRow)
-	return tea.NewView(strings.Join(out, "\n"))
-}
 
 // pendingConfirmation is the change a red dialog waits to run: either a
 // row action, run in place, or a cluster action, run in the background.
@@ -207,7 +89,7 @@ func (a *App) showConfirmation(c models.Confirmation, pending *pendingConfirmati
 	modal.SetDanger(true)
 	a.pendingConfirm = pending
 	a.modalManager.Register("confirm_action", modal)
-	a.configureModalWindowFunc(modal, model, a.activePanel, "", a.contentWindow(model.size()))
+	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(model.Size()))
 	a.modalManager.Show("confirm_action")
 	a.invalidateView("confirm action")
 	return nil

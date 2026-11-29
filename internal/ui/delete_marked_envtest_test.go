@@ -177,7 +177,7 @@ func TestDeleteMarkedSetEnvtest(t *testing.T) {
 	var toasts []string
 	for _, msg := range msgs {
 		if toast, ok := msg.(showToastMsg); ok {
-			toasts = append(toasts, toast.text)
+			toasts = append(toasts, toast.Text)
 		}
 	}
 	if !slices.Equal(toasts, []string{want}) {

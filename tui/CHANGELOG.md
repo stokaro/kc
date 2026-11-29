@@ -12,6 +12,71 @@ version's heading.
 
 ## Unreleased
 
+### Added
+
+- `keys`, formerly part of kc: the function key bar (`Bar`, `Slot`, with
+  the slot layout `Starts`, `RenderAt` and the click mapping `Bar.At`), the
+  marker of a pending prefix, the Esc and C-x prefixes (`Prefixes`, with a
+  numbered Esc timeout, `EscTimeoutMsg`), Meta digits and Esc digits as
+  function keys (`MetaDigit`, `DigitFunctionKey`), key names in mc notation
+  (`Name`, `Parse`) and a key map that derives the Esc and Meta forms of
+  each binding (`Map`).
+- `modal`, formerly part of kc: the dialog window (`Window`) with its frame,
+  title, shadow (`Pad`, `CastShadow`) and key bar (`Hint`), drawn over the
+  whole screen or as a window; the stack of open dialogs (`Manager`); the
+  Esc policies `EscOnce`, `EscTwice` and `EscTimeout`, with Esc digit as
+  the function key and Esc letter as the Meta key, and an `EscTimeoutMsg`
+  numbered per window; F1 that calls the program's help callback with the
+  dialog's name (`Manager.SetHelp`); the fit of a window over its panel
+  (`Window.Fit`, `Area`, `Manager.Resize`, `Manager.RefitActive`); and the
+  optional content interfaces `Sizer`, `Refitter`, `FooterHints`,
+  `FooterStatus`, `FooterCursor`, `Rules` and `EscapeHandler`.
+- `dialog`: the standard dialogs, formerly part of kc. `Question` is the
+  red Yes/No question; `TextInput` (`TextInputConfig`, `TextInputResult`,
+  `TextInputResultMsg`) is mc's input dialog with validation; `Confirm`
+  (`Confirmation`) confirms a change, with its details, notes and the
+  command that does the same. `Wrap` breaks a line at spaces.
+- `toast`, formerly part of kc: the toast of the bottom line (`Toast`, with
+  `ShowMsg`, `TickMsg`, the commands `Show` and `ShowInfo`, and `Render`),
+  error toasts at a limited rate (`Limiter`), the busy marker over slow work
+  (`Busy`, whose `Run` returns the work's result as a `BusyResultMsg`), and
+  the message log that keeps the latest toasts (`Log`, `Entry`).
+- `shell`, formerly part of kc: the embedded subshell (`Terminal`, `New`,
+  `Config`). It starts the user's shell on a pty it owns with the
+  environment of `Config.Env` and, with `Config.HookRoot`, the status hook
+  of `shell/hook`; draws it full screen or as the shell line under the
+  panels (`InlineLines`); follows the typed line (`Line`, `HasInput`) and
+  the running command (`Running`); and starts a new shell when one exits,
+  with a back-off after quick exits and a stop after five until
+  `StartNow`. `Lifecycle` takes its messages and reports `Exit` and `Done`
+  events for the program to word; `Config.Status` gives the text while no
+  shell runs. `Attach` shows an emulator on pipes in place of a shell.
+  Also `RunOnTerminal`, which hands the terminal to a command on a pty of
+  its own, `OutputLines`, `InterruptGate` with `ForwardQuitSignals`,
+  `WriteNow`, `PasteInput` and `EmulatorCursor`. The module now requires
+  `github.com/go-logr/logr` and `golang.org/x/term`.
+- `panel.Panel`, formerly part of kc's panel: the frame around the active
+  widget (path, alert, mark, hint, position, mode label and details line),
+  the cache of the last frame, one widget per `Mode` built from the factory
+  the program registers (`RegisterMode`, `SetMode`, `Widget`), quick search
+  (`StartQuickSearch`, `QuickSearchKey`, with the `Searcher` interface of
+  the list and `SearchNote` for a match among rows the list does not show),
+  and `Hooks` for what the program adds to the frame and to a mode switch.
+- The widget contract in `panel`, formerly kc's `panelcontent`: `Widget`,
+  `Deps`, `Size`, `Frame`, `Action`, `Selection`, the optional interfaces
+  `FrameInfoProvider`, `FooterProvider`, `SelectionProvider`,
+  `ItemProvider`, `SelectionListener`, `Refresher`, `Rereader`,
+  `TextViewer` and `ImageOwner`, and the messages `BackgroundMsg`,
+  `TerminalMsg`, `MouseMsg`, `MarkGroupRequest` and `RereadDoneMsg`.
+- Row source capabilities in `panel`: `ProblemFolder` (why a folder lists
+  nothing), `StaleFolder` (rows kept from before a failed read) and
+  `Sorted` with `SortMark` (the sorted column).
+- `panel/list`, formerly kc's list widget: `Widget` draws a folder through
+  `table.BigTable` with the cursor and marks by row ID, group marks
+  (`MarkGroup`), quick search, `Notice` for a folder that lists nothing and
+  the stale alert, and `Hooks` for the program's Enter rows, links, row
+  names, keys, folder options and wording.
+
 ## v0.2.0 - 2026-11-29
 
 The seams of the packages that were almost generic: skins, the help viewer,

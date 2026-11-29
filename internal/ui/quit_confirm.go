@@ -109,13 +109,13 @@ func (a *App) requestQuit() tea.Cmd {
 		}
 		return nil
 	})
-	m.items = sessions.lines
-	if len(m.items) > quitListMax {
-		m.items = append(m.items[:quitListMax:quitListMax], fmt.Sprintf("and %d more", len(sessions.lines)-quitListMax))
+	m.Items = sessions.lines
+	if len(m.Items) > quitListMax {
+		m.Items = append(m.Items[:quitListMax:quitListMax], fmt.Sprintf("and %d more", len(sessions.lines)-quitListMax))
 	}
-	m.notes = sessions.notes
+	m.Notes = sessions.notes
 	modal := newQuestionModal("Quit", m)
 	a.modalManager.Register(quitModal, modal)
-	a.showQuestion(quitModal, modal, m, -1)
+	a.showQuestion(quitModal, modal, -1)
 	return nil
 }

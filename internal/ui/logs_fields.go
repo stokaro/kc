@@ -12,6 +12,7 @@ import (
 	"github.com/stokaro/kc/internal/logview"
 	"github.com/stokaro/kc/pkg/appconfig"
 	"github.com/stokaro/kc/tui/dialog"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // Keys of the record actions in the logs viewer (see
@@ -473,20 +474,20 @@ func (a *App) showLogsFieldsModal(v *LogsViewer) tea.Cmd {
 		v.note = "no line to inspect"
 		return nil
 	}
-	behind := a.modalManager.GetActiveModal()
+	behind := a.modalManager.Active()
 	d, err := newLogsFieldsDialog(v, seq, func() { a.hideModalName(logsFieldsModalName) })
 	if err != nil {
 		v.note = err.Error()
 		return nil
 	}
 	modal := NewModal("Log fields", d)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(logsFieldsModalName, modal)
 	background := ""
 	if behind != nil {
 		background = viewString(behind.View())
 	}
-	a.configureModalWindow(modal, d, -1, background, 92, 20)
+	a.configureModalWindow(modal, -1, background, 92, 20)
 	if behind != nil {
 		modal.SetWindowedBackgroundProvider(func() string { return viewString(behind.View()) })
 	}

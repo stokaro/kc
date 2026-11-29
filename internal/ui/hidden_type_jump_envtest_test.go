@@ -144,7 +144,7 @@ func TestNamespaceChangeReportsUnservedType(t *testing.T) {
 		t.Fatalf("setPanelScope reported nothing for a type the cluster does not serve")
 	}
 	msg, ok := cmd().(showToastMsg)
-	if !ok || !strings.Contains(msg.text, "widgets") || !strings.Contains(msg.text, "no longer serves") {
+	if !ok || !strings.Contains(msg.Text, "widgets") || !strings.Contains(msg.Text, "no longer serves") {
 		t.Fatalf("toast = %#v, want one that names widgets", msg)
 	}
 	if app.leftNav.HasBack() {

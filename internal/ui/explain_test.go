@@ -151,7 +151,7 @@ func TestExplainLoadedAfterThePanelMoved(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("no message for the dropped result")
 	}
-	if msg, ok := cmd().(showToastMsg); !ok || !msg.info {
+	if msg, ok := cmd().(showToastMsg); !ok || !msg.Info {
 		t.Errorf("msg = %#v, want an info toast", msg)
 	}
 }
@@ -170,7 +170,7 @@ func TestExplainKeyWithoutCluster(t *testing.T) {
 			t.Fatalf("%v: key not handled", keys)
 		}
 		msg := findToast(cmd)
-		if msg == nil || !strings.Contains(msg.text, "cluster connection") {
+		if msg == nil || !strings.Contains(msg.Text, "cluster connection") {
 			t.Errorf("%v: msg = %#v, want the no-cluster toast", keys, msg)
 		}
 		if a.leftPanel.Folder() != origin {

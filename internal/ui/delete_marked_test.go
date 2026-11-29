@@ -257,13 +257,13 @@ func TestDeleteMarkedRefusesTheWholeSet(t *testing.T) {
 			var toasts []string
 			for _, msg := range msgs {
 				if toast, ok := msg.(showToastMsg); ok {
-					toasts = append(toasts, toast.text)
+					toasts = append(toasts, toast.Text)
 				}
 			}
 			if !slices.Equal(toasts, []string{tc.want}) {
 				t.Fatalf("F8 said %q, want %q", toasts, tc.want)
 			}
-			if app.modalManager.IsModalVisible() || app.pendingDeleteSet != nil || app.pendingDelete != nil {
+			if app.modalManager.IsVisible() || app.pendingDeleteSet != nil || app.pendingDelete != nil {
 				t.Fatalf("a refused set opened %q with %v pending", app.modalManager.TopName(), pendingNames(app))
 			}
 		})
@@ -315,7 +315,7 @@ func TestFinishDeleteSetUnmarksGoneRows(t *testing.T) {
 			// Commands the panels queued before the result run with it;
 			// the result itself is one red line.
 			want := "Deleted 1 of 4 configmaps; not deleted: team/ux-b (already gone), team/ux-c (forbidden), team/web-config (replaced by a new object)"
-			if toasts := collectMsgs[showToastMsg](cmd); len(toasts) != 1 || toasts[0].text != want || toasts[0].info {
+			if toasts := collectMsgs[showToastMsg](cmd); len(toasts) != 1 || toasts[0].Text != want || toasts[0].Info {
 				t.Fatalf("toasts %#v, want the red line %q", toasts, want)
 			}
 		})

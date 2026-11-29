@@ -207,11 +207,11 @@ func TestAppRowFilterKeys(t *testing.T) {
 	app.activePanel = 0
 
 	app.Update(tea.KeyPressMsg{Code: 'f', Mod: tea.ModAlt})
-	if !app.modalManager.IsModalVisible() {
+	if !app.modalManager.IsVisible() {
 		t.Fatalf("M-f did not open the Filter dialog")
 	}
 	app.Update(RowFilterResultMsg{Panel: 0, Text: "!web", Confirm: true, Close: true})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("the Filter dialog stayed open")
 	}
 	if got := folder.RowFilter().Text(); got != "!web" {
@@ -248,7 +248,7 @@ func TestAppRowFilterIgnoresFoldersThatCannotFilter(t *testing.T) {
 	app.activePanel = 0
 
 	app.Update(tea.KeyPressMsg{Code: 'f', Mod: tea.ModAlt})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("M-f opened the Filter dialog on a list that cannot filter")
 	}
 }

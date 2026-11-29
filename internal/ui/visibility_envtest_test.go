@@ -24,11 +24,11 @@ func TestVisibilityEditorOnlyProfileListsEmptyMembers(t *testing.T) {
 	if cmd := app.showVisibilityEditor(0); cmd != nil {
 		t.Fatalf("opening the editor reported %v", cmd())
 	}
-	modal := app.modalManager.modals[visibilityEditorModalKey]
+	modal := app.modalManager.Window(visibilityEditorModalKey)
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("the editor is not open")
 	}
-	editor := modal.content.(*VisibilityEditorModel)
+	editor := modal.Content().(*VisibilityEditorModel)
 	var namespaced, cluster bool
 	for _, r := range editor.rows {
 		namespaced = namespaced || r.gr == leasesGVR.GroupResource()
@@ -75,11 +75,11 @@ func TestVisibilityEditorOnlyProfileListsEmptyMembers(t *testing.T) {
 	})
 
 	edKeys(editor, "f2")
-	saveModal := app.modalManager.modals[visibilitySaveModalKey]
+	saveModal := app.modalManager.Window(visibilitySaveModalKey)
 	if saveModal == nil || !saveModal.IsVisible() {
 		t.Fatalf("F2 did not open the save dialog")
 	}
-	save := saveModal.content.(*VisibilitySaveModel)
+	save := saveModal.Content().(*VisibilitySaveModel)
 	save.input.SetValue("leases-only")
 	_, cmd := save.Update(edKey("enter"))
 	saved, ok := findMsg[configSavedMsg](runCmd(cmd))

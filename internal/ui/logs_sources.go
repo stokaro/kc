@@ -14,6 +14,7 @@ import (
 
 	"github.com/stokaro/kc/internal/logmux"
 	"github.com/stokaro/kc/tui/dialog"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // logsSourcesKey opens the sources dialog of a merged logs viewer (see
@@ -169,7 +170,7 @@ func sourceRows(sources []logmux.Source, n, width int) []string {
 	}
 	states := sourceStateColumn(sorted)
 	for i, s := range sorted {
-		lines := wrapRow(sourceRow(s, states), width, states+1)
+		lines := dialog.Wrap(sourceRow(s, states), width, states+1)
 		lines = lines[:min(len(lines), sourceMaxLines)]
 		// The last line is kept for the sum while more sources follow.
 		room := n - len(rows)
@@ -220,51 +221,6 @@ func sourceRow(s logmux.Source, states int) string {
 	return row
 }
 
-// wrapRow breaks a row wider than width terminal cells at spaces; the
-// lines after the first start with indent spaces. A width too narrow to
-// wrap into leaves the row whole, for the dialog to cut.
-func wrapRow(row string, width, indent int) []string {
-	if width <= 0 || ansi.StringWidth(row) <= width || width-indent < 20 {
-		return []string{row}
-	}
-	r := []rune(row)
-	var out []string
-	pad, room := "", width
-	for ansi.StringWidth(string(r)) > room {
-		n := fitCells(r, room)
-		cut := n
-		if i := lastSpace(r[:min(n+1, len(r))]); i > n/2 {
-			cut = i
-		}
-		out = append(out, pad+strings.TrimRight(string(r[:cut]), " "))
-		r = []rune(strings.TrimLeft(string(r[cut:]), " "))
-		pad, room = strings.Repeat(" ", indent), width-indent
-	}
-	return append(out, pad+string(r))
-}
-
-// fitCells is how many of the runes of r, at least one, fit in cells
-// terminal cells; r is wider than cells.
-func fitCells(r []rune, cells int) int {
-	used := 0
-	for i, c := range r {
-		used += ansi.StringWidth(string(c))
-		if used > cells {
-			return max(i, 1)
-		}
-	}
-	return len(r)
-}
-
-func lastSpace(r []rune) int {
-	for i, c := range slices.Backward(r) {
-		if c == ' ' {
-			return i
-		}
-	}
-	return -1
-}
-
 func sourceRank(s logmux.SourceState) int {
 	switch s {
 	case logmux.SourceFailed:
@@ -312,7 +268,7 @@ func (d *logsSourcesDialog) PreferredSize(maxW, maxH int) (width, height int) {
 	d.width = width
 	lines := 0
 	for _, s := range sources {
-		lines += min(len(wrapRow(sourceRow(s, states), d.textWidth(), states+1)), sourceMaxLines)
+		lines += min(len(dialog.Wrap(sourceRow(s, states), d.textWidth(), states+1)), sourceMaxLines)
 	}
 	d.rows = min(logsSourcesMaxRows, max(lines+2, 4))
 	if maxH > 0 {
@@ -431,16 +387,16 @@ func (a *App) showLogsSourcesModal(v *LogsViewer, sel *logSelection) tea.Cmd {
 	if a.modalManager == nil || v == nil || sel == nil {
 		return nil
 	}
-	behind := a.modalManager.GetActiveModal()
+	behind := a.modalManager.Active()
 	d := newLogsSourcesDialog(v, sel, func() { a.hideModalName(logsSourcesModalName) })
 	modal := NewModal("Log sources", d)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(logsSourcesModalName, modal)
 	background := ""
 	if behind != nil {
 		background = viewString(behind.View())
 	}
-	a.configureModalWindow(modal, d, -1, background, 78, 24)
+	a.configureModalWindow(modal, -1, background, 78, 24)
 	if behind != nil {
 		modal.SetWindowedBackgroundProvider(func() string { return viewString(behind.View()) })
 	}

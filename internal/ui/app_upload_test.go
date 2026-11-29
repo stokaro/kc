@@ -76,7 +76,7 @@ func TestUploadDialogConfirmsInRedAndCopies(t *testing.T) {
 	job, model := uploadJob(t, sess, 1, "a.txt", "b.txt")
 	a.openTransfer(job)
 
-	if modal := a.modalManager.modals[transferModalKey]; modal == nil || !modal.danger {
+	if modal := a.modalManager.Window(transferModalKey); modal == nil || !modal.Danger() {
 		t.Fatalf("an upload must ask in a red dialog")
 	}
 	if got := model.form.FocusedButton(); got != transferCancel {

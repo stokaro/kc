@@ -198,7 +198,7 @@ func TestPanelModalStaysUnderMenuBar(t *testing.T) {
 	for _, visible := range []bool{true, false} {
 		app := newLayoutTestApp(t, visible)
 		app = feedMenu(app, keyF9, tea.KeyPressMsg{Code: 'o', Text: "o"}, tea.KeyPressMsg{Code: 'l', Text: "l"})
-		modal := app.modalManager.GetActiveModal()
+		modal := app.modalManager.Active()
 		if modal == nil {
 			t.Fatalf("visible=%t: Left panel options did not open a dialog", visible)
 		}

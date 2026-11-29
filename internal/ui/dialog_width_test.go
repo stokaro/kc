@@ -24,11 +24,14 @@ import (
 func windowText(t *testing.T, a *App) []string {
 	t.Helper()
 	screen := strings.Split(dialogScreen(t, a), "\n")
-	m := a.modalManager.GetActiveModal()
-	if m == nil || !m.windowed {
+	m := a.modalManager.Active()
+	if m == nil {
 		t.Fatal("no windowed dialog open")
 	}
-	w := m.drawn
+	if _, windowed := m.WindowPosition(); !windowed {
+		t.Fatal("no windowed dialog open")
+	}
+	w := m.Drawn()
 	var rows []string
 	for y := w.Y + 1; y < w.Y+w.Height-1 && y < len(screen); y++ {
 		rows = append(rows, ansi.Cut(screen[y], w.X+1, w.X+w.Width-1))
@@ -90,7 +93,7 @@ func TestScaleConfirmationShowsTheWholeCommandAt80x24(t *testing.T) {
 			if !strings.Contains(input, "Replicas for web: 2") {
 				t.Fatalf("the value dialog does not offer the current count:\n%s", input)
 			}
-			if content := viewString(a.modalManager.GetActiveModal().content.(interface{ View() tea.View }).View()); !strings.Contains(content, dialog.Normal().Mark.Render("2")) {
+			if content := viewString(a.modalManager.Active().Content().(interface{ View() tea.View }).View()); !strings.Contains(content, dialog.Normal().Mark.Render("2")) {
 				t.Fatalf("the prefilled count is not drawn selected: %q", content)
 			}
 
@@ -112,8 +115,8 @@ func TestScaleConfirmationShowsTheWholeCommandAt80x24(t *testing.T) {
 			if strings.Contains(text, "HorizontalPodAutoscaler") {
 				t.Errorf("an HPA note though no HPA targets web:\n%s", strings.Join(rows, "\n"))
 			}
-			if m := a.modalManager.GetActiveModal(); m.drawn.Width <= a.width/2-2 {
-				t.Errorf("the confirmation is %d columns wide, no wider than its panel", m.drawn.Width)
+			if m := a.modalManager.Active(); m.Drawn().Width <= a.width/2-2 {
+				t.Errorf("the confirmation is %d columns wide, no wider than its panel", m.Drawn().Width)
 			}
 		})
 	}
@@ -219,7 +222,7 @@ func TestFilterDialogWrapsItsHint(t *testing.T) {
 			model := NewRowFilterModel(panel, "app=web")
 			modal := NewModal("Filter", model)
 			a.modalManager.Register(rowFilterModal, modal)
-			a.configureModalWindow(modal, model, panel, "", 50, 7)
+			a.configureModalWindow(modal, panel, "", 50, 7)
 			a.showModal(rowFilterModal)
 			rows := windowText(t, a)
 			if text := words(rows); !strings.Contains(text, rowFilterHint) || !strings.Contains(text, "[< OK >] [ Cancel ]") {

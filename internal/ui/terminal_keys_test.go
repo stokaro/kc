@@ -10,12 +10,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/stokaro/kc/internal/models"
 	nav "github.com/stokaro/kc/internal/navigation"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuikeys "github.com/stokaro/kc/tui/keys"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // viewerMetaKeys are the M- keys that act only inside a viewer. The F9 menu
@@ -85,7 +88,7 @@ func TestEveryPanelMetaKeyHasAnEscForm(t *testing.T) {
 			if got := shell.take(); got != "" {
 				t.Errorf("Esc %s typed %q on the shell line; kc must take it as %s", letter, got, key)
 			}
-			if app.escPressed {
+			if app.escPending() {
 				t.Errorf("the Esc prefix still waits after Esc %s", letter)
 			}
 		})
@@ -164,7 +167,7 @@ func TestAltDigitIsTheFunctionKey(t *testing.T) {
 func TestModalAltDigitIsTheFunctionKey(t *testing.T) {
 	rec := &keyRecorder{}
 	m := NewModal("viewer", rec)
-	m.SetCloseOnSingleEsc(false)
+	m.SetEsc(tuimodal.EscTwice)
 	m.Show()
 	m.Update(tea.KeyPressMsg{Code: '3', Mod: tea.ModAlt})
 	m.Update(tea.KeyPressMsg{Code: '0', Mod: tea.ModAlt})
@@ -188,11 +191,11 @@ func TestEscFunctionKeyOpensPanelOptions(t *testing.T) {
 		for _, m := range collect(cmd) {
 			app.Update(m)
 		}
-		modal := app.modalManager.modals["view_options"]
+		modal := app.modalManager.Window("view_options")
 		if modal == nil || !modal.IsVisible() {
 			t.Fatalf("Esc F%d: no panel options open (top %q)", idx+1, app.modalManager.TopName())
 		}
-		if vm, ok := modal.content.(*ViewOptionsModel); !ok || vm.PanelIndex() != idx {
+		if vm, ok := modal.Content().(*ViewOptionsModel); !ok || vm.PanelIndex() != idx {
 			t.Fatalf("Esc F%d: options of the wrong panel", idx+1)
 		}
 	}
@@ -222,13 +225,13 @@ func TestPrefixMarkerShowsAndClears(t *testing.T) {
 	}
 
 	app = feedMenu(app, keyEsc)
-	first := app.escSeq
+	first := escTimeoutOf(t, app)
 	if line := bottomLine(app); !strings.HasPrefix(line, " Esc- ") {
 		t.Fatalf("after Esc the bar is %q", line)
 	}
 	// A second Esc arms a new prefix; the first one's timeout leaves it.
-	app = feedMenu(app, keyEsc, escPrefixTimeoutMsg{seq: first})
-	if !app.escPressed || !strings.HasPrefix(bottomLine(app), " Esc- ") {
+	app = feedMenu(app, keyEsc, first)
+	if !app.escPending() || !strings.HasPrefix(bottomLine(app), " Esc- ") {
 		t.Fatalf("an earlier timeout ended the new prefix: %q", bottomLine(app))
 	}
 	// A click on a slot hits the key drawn there, after the marker.
@@ -239,16 +242,25 @@ func TestPrefixMarkerShowsAndClears(t *testing.T) {
 	}
 	app = feedMenu(app, keyEsc)
 
-	app = feedMenu(app, keyEsc, escPrefixTimeoutMsg{seq: app.escSeq + 1})
-	app = feedMenu(app, escPrefixTimeoutMsg{seq: app.escSeq})
-	if line := bottomLine(app); app.escPressed || strings.Contains(line, "Esc-") {
+	// The timeout of another owner's Esc leaves the panels' prefix alone;
+	// its own timeout ends it.
+	app = feedMenu(app, keyEsc)
+	var other tuikeys.Prefixes
+	other.ArmEsc(time.Second)
+	foreign, _ := other.EscTimeout()
+	app = feedMenu(app, foreign)
+	if !app.escPending() {
+		t.Fatal("the timeout of another Esc prefix ended the panels' prefix")
+	}
+	app = feedMenu(app, escTimeoutOf(t, app))
+	if line := bottomLine(app); app.escPending() || strings.Contains(line, "Esc-") {
 		t.Fatalf("the Esc timeout left the marker: %q", line)
 	}
 
 	// Any key ends the prefix, also one kc handles before the Esc forms:
 	// Esc Tab switches panels and leaves no prefix for the next key.
 	app = feedMenu(app, keyEsc, tea.KeyPressMsg{Code: tea.KeyTab})
-	if line := bottomLine(app); app.escPressed || strings.Contains(line, "Esc-") {
+	if line := bottomLine(app); app.escPending() || strings.Contains(line, "Esc-") {
 		t.Fatalf("Esc Tab left the prefix waiting: %q", line)
 	}
 }
@@ -272,7 +284,7 @@ func TestDigitFunctionKeyViewsTheRow(t *testing.T) {
 			for _, k := range tc.keys {
 				app.Update(k)
 			}
-			if !app.modalManager.IsModalVisible() || !strings.Contains(app.View().Content, "hello local") {
+			if !app.modalManager.IsVisible() || !strings.Contains(app.View().Content, "hello local") {
 				t.Fatalf("%s opened no viewer of the file", tc.name)
 			}
 		})
@@ -310,10 +322,10 @@ func TestDashboardEscDigitIsTheFunctionKey(t *testing.T) {
 	// collapses it at once, and its own step closes the dashboard when
 	// the timeout passes.
 	app = feedMenu(app, tea.KeyPressMsg{Code: tea.KeyF4}, tea.KeyPressMsg{Code: tea.KeyEscape}, tea.KeyPressMsg{Code: tea.KeyEscape})
-	if !app.dashboardOpen() || !app.escPressed {
-		t.Fatalf("after F4 Esc Esc: open=%t prefix=%t", app.dashboardOpen(), app.escPressed)
+	if !app.dashboardOpen() || !app.escPending() {
+		t.Fatalf("after F4 Esc Esc: open=%t prefix=%t", app.dashboardOpen(), app.escPending())
 	}
-	app = feedMenu(app, escPrefixTimeoutMsg{seq: app.escSeq})
+	app = feedMenu(app, escTimeoutOf(t, app))
 	if app.dashboardOpen() {
 		t.Fatal("a lone Esc did not close the dashboard after the timeout")
 	}
@@ -324,8 +336,8 @@ func TestDashboardEscDigitIsTheFunctionKey(t *testing.T) {
 	app = newDashboardTestApp(t, 100, 30)
 	app.dash.engine = &gatedInfo{cancel: func() {}}
 	app = feedMenu(app, tea.KeyPressMsg{Code: tea.KeyEscape}, tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
-	if app.dashboardOpen() || !app.ctrlXPending {
-		t.Fatalf("after Esc C-x: open=%t, C-x pending=%t; want closed with C-x pending", app.dashboardOpen(), app.ctrlXPending)
+	if app.dashboardOpen() || !ctrlXPending(app) {
+		t.Fatalf("after Esc C-x: open=%t, C-x pending=%t; want closed with C-x pending", app.dashboardOpen(), ctrlXPending(app))
 	}
 }
 
@@ -336,7 +348,7 @@ func TestOptionCharacterShowsAHintOnce(t *testing.T) {
 	hints := func(msgs []tea.Msg) int {
 		n := 0
 		for _, m := range msgs {
-			if t, ok := m.(showToastMsg); ok && t.text == optionMetaHintText {
+			if t, ok := m.(showToastMsg); ok && t.Text == optionMetaHintText {
 				n++
 			}
 		}

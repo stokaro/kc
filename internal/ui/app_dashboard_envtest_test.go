@@ -163,11 +163,11 @@ func TestDashboardOpensOverUnchangedPanelsEnvtest(t *testing.T) {
 
 	// F1 shows the dashboard's help over it; Esc closes the help only.
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyF1})
-	if !strings.Contains(dashboardScreen(app), "Dashboard") || !app.modalManager.IsModalVisible() {
+	if !strings.Contains(dashboardScreen(app), "Dashboard") || !app.modalManager.IsVisible() {
 		t.Fatal("F1 did not show the help over the dashboard")
 	}
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if !app.dashboardOpen() || app.modalManager.IsModalVisible() {
+	if !app.dashboardOpen() || app.modalManager.IsVisible() {
 		t.Fatal("Esc in the help must close the help and keep the dashboard")
 	}
 
@@ -187,7 +187,7 @@ func TestDashboardOpensOverUnchangedPanelsEnvtest(t *testing.T) {
 
 	// A lone Esc closes the dashboard when the Esc timeout passes.
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	_, _ = app.Update(escPrefixTimeoutMsg{seq: app.escSeq})
+	_, _ = app.Update(escTimeoutOf(t, app))
 	if app.dashboardOpen() {
 		t.Fatal("Esc did not close the dashboard")
 	}

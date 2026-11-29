@@ -2,38 +2,35 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 )
 
-// commandChordPrefix starts the two-key hotkeys of custom commands, as
-// mc's C-x prefix does.
-const commandChordPrefix = "C-x"
-
-// commandHotkeys maps the hotkeys of custom commands to their index in
-// cfg.Commands. C-x chords complete in handleCtrlXKey, which owns the
-// prefix.
-type commandHotkeys struct {
-	keys map[string]int
-}
-
 // loadCommandHotkeys validates the custom commands of the loaded
-// configuration and builds the hotkey table. Problems go to the log and to
-// the command line; the configuration itself stays as the user wrote it.
+// configuration and binds their hotkeys in a.commandKeys. Problems go to
+// the log and to the command line; the configuration itself stays as the
+// user wrote it.
 func (a *App) loadCommandHotkeys() tea.Cmd {
-	a.commandKeys = commandHotkeys{}
+	a.commandKeys = tuikeys.Map{}
 	if a.cfg == nil {
 		return nil
 	}
 	keys, err := appconfig.ValidateCommands(a.cfg.Commands)
-	a.commandKeys.keys = keys
+	for key, idx := range keys {
+		// ParseHotkey writes keys in the notation of tuikeys.Parse, with
+		// kc's rules on top, so Bind takes each of them.
+		if berr := a.commandKeys.Bind(key, func() tea.Cmd { return a.runCommandHotkey(idx) }); berr != nil {
+			err = errors.Join(err, fmt.Errorf("commands[%d]: hotkey %s: %w", idx, key, berr))
+		}
+	}
 	if err == nil {
 		return nil
 	}
@@ -48,91 +45,37 @@ func (a *App) loadCommandHotkeys() tea.Cmd {
 	return a.ShowToast("Config: "+first, 15*time.Second)
 }
 
-// hotkeyOf returns the key in the notation of appconfig.ParseHotkey, or ""
-// for a key no hotkey can name.
-func hotkeyOf(press tea.KeyPressMsg) string {
-	k := press.Key()
-	if k.Code >= tea.KeyF1 && k.Code <= tea.KeyF24 {
-		if k.Mod != 0 {
-			return ""
-		}
-		return fmt.Sprintf("F%d", k.Code-tea.KeyF1+1)
-	}
-	ctrl := k.Mod.Contains(tea.ModCtrl)
-	alt := k.Mod.Contains(tea.ModAlt)
-	r := k.Code
-	if k.Mod.Contains(tea.ModShift) {
-		switch {
-		case k.ShiftedCode != 0:
-			r = k.ShiftedCode
-		case unicode.IsLetter(r):
-			r = unicode.ToUpper(r)
-		}
-	}
-	if r > unicode.MaxRune || !unicode.IsPrint(r) || unicode.IsSpace(r) {
-		return ""
-	}
-	var b strings.Builder
-	if ctrl {
-		if !unicode.IsLetter(r) {
-			return ""
-		}
-		r = unicode.ToLower(r)
-		b.WriteString("C-")
-	}
-	if alt {
-		b.WriteString("M-")
-	}
-	b.WriteRune(r)
-	return b.String()
-}
-
 // handleCommandHotkey runs the custom command bound to press. It reports
 // whether it used the key. C-x chords are completed by handleCtrlXKey.
 func (a *App) handleCommandHotkey(press tea.KeyPressMsg) (tea.Cmd, bool) {
-	if a.showTerminal || len(a.commandKeys.keys) == 0 {
-		return nil, false
-	}
-	key := hotkeyOf(press)
-	if key == "" || key == commandChordPrefix {
-		return nil, false
-	}
-	if idx, ok := a.commandKeys.keys[key]; ok {
-		return a.runCommandHotkey(idx), true
-	}
-	return nil, false
+	return a.runBoundHotkey(press, tuikeys.NoPrefix)
 }
 
 // commandChord runs the custom command bound to C-x followed by press.
 func (a *App) commandChord(press tea.KeyPressMsg) tea.Cmd {
-	if a.showTerminal {
-		return nil
-	}
-	key := hotkeyOf(press)
-	if key == "" {
-		return nil
-	}
-	if idx, ok := a.commandKeys.keys[commandChordPrefix+" "+key]; ok {
-		return a.runCommandHotkey(idx)
-	}
-	return nil
+	cmd, _ := a.runBoundHotkey(press, tuikeys.CtrlX)
+	return cmd
 }
 
 // commandHotkeyAfterEsc runs the command bound to M-<key> when key follows
 // Esc, the Meta fallback for terminals whose Alt does not send Meta. Esc
 // <digit> stays an F-key, so M-<digit> hotkeys have no fallback.
 func (a *App) commandHotkeyAfterEsc(press tea.KeyPressMsg) (tea.Cmd, bool) {
-	if mod := press.Key().Mod; a.showTerminal || (mod != 0 && mod != tea.ModShift) {
+	return a.runBoundHotkey(press, tuikeys.Esc)
+}
+
+// runBoundHotkey runs the custom command bound to press after the prefix
+// after, and reports whether there is one. The full-screen terminal keeps
+// every key.
+func (a *App) runBoundHotkey(press tea.KeyPressMsg, after tuikeys.Prefix) (tea.Cmd, bool) {
+	if a.showTerminal {
 		return nil, false
 	}
-	key := hotkeyOf(press)
-	if key == "" {
+	run, ok := a.commandKeys.Lookup(press, after)
+	if !ok {
 		return nil, false
 	}
-	if idx, ok := a.commandKeys.keys["M-"+key]; ok {
-		return a.runCommandHotkey(idx), true
-	}
-	return nil, false
+	return run(), true
 }
 
 // runCommandHotkey runs cfg.Commands[idx] as if it were picked in the

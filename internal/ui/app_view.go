@@ -8,9 +8,20 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
+	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/overlay"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
+
+func viewWithCursor(content string, cursor *tea.Cursor) tea.View {
+	view := tea.NewView(content)
+	view.Cursor = cursor
+	return view
+}
+
+func viewString(view tea.View) string {
+	return view.Content
+}
 
 // View renders the application
 func (a *App) View() tea.View {
@@ -44,14 +55,14 @@ func (a *App) View() tea.View {
 
 	// Overlay modal if visible
 	//nolint:nestif // draws the command menu arrow over the modal; the cases depend on each other
-	if a.modalManager.IsModalVisible() {
+	if a.modalManager.IsVisible() {
 		modalView := a.modalManager.View()
 		modalCursor := modalView.Cursor
 		modalContent := viewString(modalView)
 
 		// If command menu is active, draw an external arrow toward the target panel namespace.
-		if a.activeCommandSelector != nil && a.modalManager.GetActiveModal() != nil {
-			if win, ok := a.modalManager.GetActiveModal().WindowPosition(); ok {
+		if a.activeCommandSelector != nil && a.modalManager.Active() != nil {
+			if win, ok := a.modalManager.Active().WindowPosition(); ok {
 				winX, winY, winW := win.X, win.Y, win.Width
 				if a.activeCommandSelector.SelectedIsNamespaced() {
 					row := a.activeCommandSelector.SelectedRow()
@@ -211,11 +222,8 @@ func (a *App) renderMainView() (string, *tea.Cursor) {
 	combinedView := lipgloss.JoinVertical(lipgloss.Left, parts...)
 
 	// Busy overlay: show a small 2x2 ASCII animation centered over the main view
-	if a.busyActive {
-		ov := a.renderBusyOverlay()
-		if ov != "" {
-			combinedView = overlay.Composite(ov, combinedView, overlay.Center, overlay.Center, 0, 0)
-		}
+	if ov := a.busy.View(); ov != "" {
+		combinedView = overlay.Composite(ov, combinedView, overlay.Center, overlay.Center, 0, 0)
 	}
 
 	// Adjust cursor position for the combined view.
@@ -240,21 +248,6 @@ func (a *App) renderMainView() (string, *tea.Cursor) {
 	}
 
 	return combinedView, nil
-}
-
-// renderBusyOverlay returns a small 2x2 ASCII animation based on busyFrame.
-func (a *App) renderBusyOverlay() string {
-	// 2x2 ASCII frames: cross and bar alternation
-	frames := []string{
-		"\\/\n/\\", // star
-		"||\n||",
-		"/\\\n\\/",
-		"--\n--",
-	}
-	f := frames[a.busyFrame%len(frames)]
-	// Add a faint box/spacing around for visibility (optional)
-	st := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.White).Background(lipgloss.Color("238")).Padding(0, 1)
-	return st.Render(f)
 }
 
 // renderTerminalArea renders the inline shell area in the main view
@@ -332,12 +325,12 @@ func (a *App) renderFunctionKeys() string {
 func (a *App) functionBarState() functionBarState {
 	state := functionBarState{
 		Width:        a.width,
-		ToastActive:  a.toastActive && !a.toastOnCommandLine(),
-		ToastText:    a.toastText,
-		ToastInfo:    a.toastInfo,
+		ToastActive:  a.toast.Visible() && !a.toastOnCommandLine(),
+		ToastText:    a.toast.Text(),
+		ToastInfo:    a.toast.Info(),
 		ShowTerminal: a.showTerminal,
 		ActivePanel:  a.activePanel,
-		Prefix:       a.prefixMarker(),
+		Prefix:       a.prefixes.Marker(),
 	}
 	if panel := a.activePanelRef(); panel != nil {
 		state.PanelHasCommandFocus = panel.HasCommandFocus()
@@ -355,7 +348,7 @@ func (a *App) functionBarState() functionBarState {
 //
 //nolint:gocyclo // one short case per function key
 func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
-	if a.toastActive && !a.toastOnCommandLine() {
+	if a.toast.Visible() && !a.toastOnCommandLine() {
 		return nil
 	}
 	if !a.showTerminal {
@@ -364,7 +357,7 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 		}
 	}
 	if a.showTerminal {
-		if functionKeyAt(len(compactFunctionKeys(functionBarState{ShowTerminal: true})), a.width, x) < 0 {
+		if (tuikeys.Bar{Slots: compactFunctionKeys(functionBarState{ShowTerminal: true})}).At(a.width, x) < 0 {
 			return nil
 		}
 		a.showTerminal = false
@@ -377,7 +370,7 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 
 	state := a.functionBarState()
 	keys := panelFunctionKeys(state)
-	i := prefixedFunctionKeyAt(state.Prefix, len(keys), state.Width, x)
+	i := panelFunctionBar(state, keys).At(state.Width, x)
 	if i < 0 {
 		return nil
 	}
@@ -428,5 +421,5 @@ func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
 
 // renderToggleMessage renders the key bar shown under the fullscreen terminal.
 func (a *App) renderToggleMessage() string {
-	return renderFunctionKeySlots(compactFunctionKeys(functionBarState{ShowTerminal: true}), a.width)
+	return tuikeys.Bar{Slots: compactFunctionKeys(functionBarState{ShowTerminal: true})}.Render(a.width)
 }

@@ -97,7 +97,7 @@ func TestAttachQuestionNoDoesNotAttach(t *testing.T) {
 			if len(rec.sessions) != 0 {
 				t.Fatalf("%s ran kubectl attach", tc.name)
 			}
-			if app.modalManager.IsModalVisible() {
+			if app.modalManager.IsVisible() {
 				t.Fatalf("%s left %q open", tc.name, app.modalManager.TopName())
 			}
 		})
@@ -115,7 +115,7 @@ func TestAttachQuestionYesAttaches(t *testing.T) {
 	if want := "--context dev attach -it web-0 -n shop -c app"; args != want {
 		t.Fatalf("kubectl %s, want kubectl %s", args, want)
 	}
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("%q still open after Yes", app.modalManager.TopName())
 	}
 }
@@ -131,7 +131,7 @@ func TestAttachQuestionRechecksReadOnly(t *testing.T) {
 		t.Fatal("kubectl attach ran in read-only mode")
 	}
 	toasts := collectMsgs[showToastMsg](cmd)
-	if len(toasts) != 1 || !strings.Contains(toasts[0].text, "read-only mode") {
+	if len(toasts) != 1 || !strings.Contains(toasts[0].Text, "read-only mode") {
 		t.Fatalf("toasts %+v, want the read-only refusal", toasts)
 	}
 }
@@ -150,7 +150,7 @@ func TestShellDoesNotAsk(t *testing.T) {
 	if len(rec.sessions) != 1 || !strings.Contains(strings.Join(rec.sessions[0].args, " "), " exec ") {
 		t.Fatalf("M-x ran %d sessions, want one shell at once", len(rec.sessions))
 	}
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("M-x opened %q", app.modalManager.TopName())
 	}
 }

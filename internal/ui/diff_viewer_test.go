@@ -91,7 +91,7 @@ func TestCompareObjectsResultRedraws(t *testing.T) {
 
 	a.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
 	_, cmd := a.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
-	if m := a.modalManager.modals["compare_viewer"]; m == nil || !m.IsVisible() {
+	if m := a.modalManager.Window("compare_viewer"); m == nil || !m.IsVisible() {
 		t.Fatal("C-x C-d did not open the compare viewer")
 	}
 	if got := viewString(a.View()); !strings.Contains(got, "Reading both manifests") {
@@ -306,18 +306,18 @@ func TestCtrlXCtrlDComparesPanels(t *testing.T) {
 
 	model, _ := app.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
 	app = model.(*App)
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatal("C-x alone opened a dialog")
 	}
 	model, _ = app.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
 	app = model.(*App)
-	modal := app.modalManager.GetActiveModal()
+	modal := app.modalManager.Active()
 	if modal == nil {
 		t.Fatal("C-x C-d opened no dialog")
 	}
-	view, ok := modal.content.(*DiffViewer)
+	view, ok := modal.Content().(*DiffViewer)
 	if !ok {
-		t.Fatalf("dialog content is %T", modal.content)
+		t.Fatalf("dialog content is %T", modal.Content())
 	}
 	msg, ok := view.load(view.seq, view.want)().(compareResultMsg)
 	if !ok || msg.err != nil {
@@ -346,7 +346,7 @@ func TestCtrlXCompareNeedsObjects(t *testing.T) {
 	app := compareApp(t, mockItemFB{id: "plain"}, manifestRow("right", "b", compareObject("b", nil)))
 	model, _ := app.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
 	model, _ = model.(*App).Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
-	if model.(*App).modalManager.IsModalVisible() {
+	if model.(*App).modalManager.IsVisible() {
 		t.Fatal("compare opened without an object in the left panel")
 	}
 }
@@ -358,11 +358,11 @@ func TestCtrlXOtherKeyIsDropped(t *testing.T) {
 	model, _ := app.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
 	model, _ = model.(*App).Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	app = model.(*App)
-	if app.ctrlXPending {
+	if ctrlXPending(app) {
 		t.Fatal("prefix still pending")
 	}
 	model, _ = app.Update(tea.KeyPressMsg{Code: 'd', Mod: tea.ModCtrl})
-	if model.(*App).modalManager.IsModalVisible() {
+	if model.(*App).modalManager.IsVisible() {
 		t.Fatal("C-d after a dropped C-x sequence opened compare")
 	}
 }

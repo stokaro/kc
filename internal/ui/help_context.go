@@ -239,7 +239,7 @@ func (a *App) showHelp(page help.ID) tea.Cmd {
 	if a.helpViewer == nil || a.modalManager == nil {
 		return nil
 	}
-	modal := a.modalManager.modals[helpModalName]
+	modal := a.modalManager.Window(helpModalName)
 	if modal == nil {
 		return nil
 	}
@@ -251,12 +251,12 @@ func (a *App) showHelp(page help.ID) tea.Cmd {
 	a.helpViewer.Reset(page)
 	// A resize sizes the window and takes the background again; a window
 	// kept from a larger screen did not fit a smaller one.
-	modal.refit = func() {
+	modal.SetRefit(func() {
 		modal.SetDimensions(a.width, a.height)
 		winW, winH := helpWindowSize(a.width, a.height)
 		modal.SetWindowed(winW, winH, a.helpBackdrop())
-	}
-	modal.refit()
+	})
+	modal.Refit()
 	a.showModal(helpModalName)
 	return nil
 }
@@ -268,7 +268,7 @@ func (a *App) showHelp(page help.ID) tea.Cmd {
 // dialog again.
 func (a *App) helpBackdrop() string {
 	for _, m := range a.modalManager.Shown() {
-		if m.name != helpModalName {
+		if m.Name() != helpModalName {
 			bg, _ := a.renderMainView()
 			return bg
 		}

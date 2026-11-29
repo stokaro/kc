@@ -14,6 +14,7 @@ import (
 	"github.com/stokaro/kc/internal/execctx"
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // A diagnostic command (a custom command with `diagnostic:`) runs a local
@@ -184,7 +185,7 @@ func (a *App) askStopDiagnostic(run *diagnosticRun) tea.Cmd {
 	}}
 	modal := NewModal("Diagnostic", model)
 	a.modalManager.Register(diagnosticStopModal, modal)
-	a.configureModalWindowFunc(modal, model, a.activePanel, "", a.contentWindow(inner.size()))
+	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(inner.Size()))
 	a.showModal(diagnosticStopModal)
 	return nil
 }
@@ -301,8 +302,7 @@ func (a *App) showDiagnosticReport(title, body string) tea.Cmd {
 	modal := NewModal(title, view)
 	modal.SetMode(ModalModeFullscreen)
 	modal.SetDimensions(a.width, a.height)
-	modal.SetCloseOnSingleEsc(false)
-	modal.SetCloseOnEscTimeout(true)
+	modal.SetEsc(tuimodal.EscTimeout)
 	a.modalManager.Register(diagnosticReportModal, modal)
 	a.showModal(diagnosticReportModal)
 	return nil

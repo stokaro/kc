@@ -303,16 +303,16 @@ func TestAppMenuBarWheel(t *testing.T) {
 func TestAppDialogWheel(t *testing.T) {
 	app := newMenuTestApp(t)
 	app = feedMenu(app, keyF9, tea.KeyPressMsg{Code: 'o', Text: "o"}, tea.KeyPressMsg{Code: 'l', Text: "l"})
-	modal := app.modalManager.GetActiveModal()
+	modal := app.modalManager.Active()
 	if modal == nil {
 		t.Fatal("no dialog open")
 	}
-	opts, ok := modal.content.(*ViewOptionsModel)
+	opts, ok := modal.Content().(*ViewOptionsModel)
 	if !ok {
-		t.Fatalf("dialog content is %T", modal.content)
+		t.Fatalf("dialog content is %T", modal.Content())
 	}
 	app.View() // lays the window out
-	win := modal.drawn
+	win := modal.Drawn()
 	if win.Width == 0 {
 		t.Fatal("the dialog is not windowed")
 	}
@@ -325,7 +325,7 @@ func TestAppDialogWheel(t *testing.T) {
 	if opts.focus == start {
 		t.Fatal("a wheel over the dialog did not move the focus")
 	}
-	if app.modalManager.GetActiveModal() != modal {
+	if app.modalManager.Active() != modal {
 		t.Fatal("the wheel closed the dialog")
 	}
 }

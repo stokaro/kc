@@ -4,10 +4,8 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/stokaro/kc/internal/models"
-	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // RowFilterResultMsg is the outcome of the Filter dialog.
@@ -44,14 +42,6 @@ func newRowFilterModelFor(panel int, text string, check func(models.RowFilter) e
 		}
 		return check(f)
 	}
-	confirmStyle := lipgloss.NewStyle().
-		Padding(0, 3).
-		Background(lipgloss.Color(uistyles.ColorModalButtonBg)).
-		Foreground(lipgloss.Color(uistyles.ColorWhite))
-	confirmFocused := confirmStyle.
-		Background(lipgloss.Color(uistyles.ColorModalButtonSelBg)).
-		Foreground(lipgloss.Color(uistyles.ColorBlack)).
-		Bold(true)
 	m.modal = NewTextInputModal(TextInputModalConfig{
 		Title:        "Filter",
 		Label:        "Filter",
@@ -65,10 +55,6 @@ func newRowFilterModelFor(panel int, text string, check func(models.RowFilter) e
 		Validate:     validate,
 		ResultMsg:    m.resultMsg,
 		HideTitle:    true,
-		ButtonStyles: TextInputModalButtonStyles{
-			Confirm:        &confirmStyle,
-			ConfirmFocused: &confirmFocused,
-		},
 	})
 	return m
 }

@@ -74,7 +74,7 @@ func collect(cmd tea.Cmd) []tea.Msg {
 		}
 		return out
 	case busyDoneMsg:
-		return []tea.Msg{m.msg}
+		return []tea.Msg{m.Msg}
 	case nil:
 		return nil
 	}
@@ -84,7 +84,7 @@ func collect(cmd tea.Cmd) []tea.Msg {
 // pressDialog sends keys to the open dialog and returns its messages.
 func pressDialog(t *testing.T, app *App, keys ...tea.KeyPressMsg) []tea.Msg {
 	t.Helper()
-	modal := app.modalManager.GetActiveModal()
+	modal := app.modalManager.Active()
 	if modal == nil {
 		t.Fatal("no dialog open")
 	}
@@ -118,8 +118,8 @@ func deliver(t *testing.T, app *App, msgs []tea.Msg) []tea.Msg {
 }
 
 func dialogText(app *App) string {
-	modal := app.modalManager.GetActiveModal()
-	if modal == nil || !app.modalManager.IsModalVisible() {
+	modal := app.modalManager.Active()
+	if modal == nil || !app.modalManager.IsVisible() {
 		return ""
 	}
 	return ansi.Strip(viewString(modal.View()))
@@ -152,7 +152,7 @@ func TestWorkloadScaleAsksThenConfirmsThenRuns(t *testing.T) {
 
 	// Enter on the default button cancels.
 	deliver(t, app, pressDialog(t, app, keyEnter))
-	if len(runs) != 0 || app.modalManager.IsModalVisible() {
+	if len(runs) != 0 || app.modalManager.IsVisible() {
 		t.Fatalf("cancel ran the change (%v) or left a dialog open", runs)
 	}
 }
@@ -171,13 +171,13 @@ func TestWorkloadConfirmRunsOnce(t *testing.T) {
 	var toast string
 	for _, m := range rest {
 		if s, ok := m.(showToastMsg); ok {
-			toast = s.text
+			toast = s.Text
 		}
 	}
 	if toast != "Set to 7" {
 		t.Errorf("result message = %q, want the change's message", toast)
 	}
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Error("dialog still open after the run")
 	}
 }
@@ -196,7 +196,7 @@ func TestWorkloadChangeRefusedInReadOnlyMode(t *testing.T) {
 	var toast string
 	for _, m := range rest {
 		if s, ok := m.(showToastMsg); ok {
-			toast = s.text
+			toast = s.Text
 		}
 	}
 	if want := "Read-only mode: Set to 7 is disabled"; toast != want {
@@ -214,11 +214,11 @@ func TestWorkloadEscCancelsEveryStep(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			app := newWorkloadTestApp(t)
 			deliver(t, app, []tea.Msg{workloadStepMsg{change: change, ask: true}})
-			if !app.modalManager.IsModalVisible() {
+			if !app.modalManager.IsVisible() {
 				t.Fatal("no dialog open")
 			}
 			deliver(t, app, pressDialog(t, app, keyEsc))
-			if app.modalManager.IsModalVisible() {
+			if app.modalManager.IsVisible() {
 				t.Fatalf("one Esc left the dialog open:\n%s", dialogText(app))
 			}
 		})
@@ -249,10 +249,10 @@ func TestWorkloadRollbackPicksThenConfirms(t *testing.T) {
 func TestWorkloadPrepareErrorShowsToast(t *testing.T) {
 	app := newWorkloadTestApp(t)
 	rest := deliver(t, app, []tea.Msg{workloadStepMsg{err: fmt.Errorf("can't restart paused deployment web"), ask: true}})
-	if len(rest) != 1 || !strings.Contains(rest[0].(showToastMsg).text, "paused") {
+	if len(rest) != 1 || !strings.Contains(rest[0].(showToastMsg).Text, "paused") {
 		t.Fatalf("messages = %#v, want one failure toast", rest)
 	}
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatal("a failed prepare opened a dialog")
 	}
 }

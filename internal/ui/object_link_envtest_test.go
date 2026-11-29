@@ -41,7 +41,7 @@ func runLinkCmds(t *testing.T, app *App, cmd tea.Cmd) []string {
 		case linkSelectMsg:
 			queue = append(queue, app.selectLinkedRow(msg))
 		case showToastMsg:
-			toasts = append(toasts, msg.text)
+			toasts = append(toasts, msg.Text)
 		}
 	}
 	return toasts

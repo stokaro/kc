@@ -171,18 +171,18 @@ func TestAltFDisallowedWhenPanelHidden(t *testing.T) {
 	app := NewApp()
 	_ = app.setPanelWidthPercent(1, 100) // right full, left hidden
 	app.activePanel = 1
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("modal should not be visible before test")
 	}
 	app.Update(tea.KeyPressMsg{Code: tea.KeyF1, Mod: tea.ModAlt})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("left view options should not open when left panel hidden")
 	}
 
 	_ = app.setPanelWidthPercent(0, 100) // left full, right hidden
 	app.activePanel = 0
 	app.Update(tea.KeyPressMsg{Code: tea.KeyF2, Mod: tea.ModAlt})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("right view options should not open when right panel hidden")
 	}
 }

@@ -40,7 +40,7 @@ func TestF7DoesNothingInReadOnlyModes(t *testing.T) {
 			if strings.Contains(text, "─ Search ─") {
 				t.Fatalf("F7 opened the viewer's search:\n%s", text)
 			}
-			if app.modalManager.IsModalVisible() {
+			if app.modalManager.IsVisible() {
 				t.Fatal("F7 opened a dialog")
 			}
 
@@ -49,8 +49,8 @@ func TestF7DoesNothingInReadOnlyModes(t *testing.T) {
 			// nothing to refuse.
 			app.readOnlyOverride = ReadOnlyForced
 			_, cmd := app.Update(tea.KeyPressMsg{Code: '7', Mod: tea.ModAlt})
-			if toast := findToast(cmd); toast != nil || app.modalManager.IsModalVisible() {
-				t.Fatalf("read-only M-7: toast %+v, dialog %v; want neither", toast, app.modalManager.IsModalVisible())
+			if toast := findToast(cmd); toast != nil || app.modalManager.IsVisible() {
+				t.Fatalf("read-only M-7: toast %+v, dialog %v; want neither", toast, app.modalManager.IsVisible())
 			}
 		})
 	}

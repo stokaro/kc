@@ -72,7 +72,7 @@ func TestBusyResultPassesAnOpenDialog(t *testing.T) {
 			if app.lastCopyDir != dir {
 				t.Errorf("lastCopyDir = %q, want %q: the copy result did not reach the App", app.lastCopyDir, dir)
 			}
-			if app.busyActive {
+			if app.busy.Active() {
 				t.Error("the spinner is still on after the work finished")
 			}
 			if app.modalManager.TopName() != "busy_test_dialog" {
@@ -86,7 +86,7 @@ func TestBusyResultPassesAnOpenDialog(t *testing.T) {
 // messages skip it.
 func TestBusyBypassLeavesOtherMessagesToTheDialog(t *testing.T) {
 	app := busyTestApp(t)
-	menu := app.modalManager.modals["busy_test_dialog"].content.(*nodeActionMenuModel)
+	menu := app.modalManager.Window("busy_test_dialog").Content().(*nodeActionMenuModel)
 	app.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyDown}))
 	if menu.selected != 1 {
 		t.Fatalf("Down went past the dialog: selected %d", menu.selected)
@@ -98,7 +98,7 @@ func TestBusyBypassLeavesOtherMessagesToTheDialog(t *testing.T) {
 func TestDrainOptionsGetTheBusyResult(t *testing.T) {
 	app, _ := readOnlyTestApp(t, true)
 	app.showDrainOptions(nodeTarget{nodes: []string{"a"}, env: nodeaction.Env{}})
-	form := app.modalManager.modals[nodeOptionsModal].content.(*drainOptionsModel)
+	form := app.modalManager.Window(nodeOptionsModal).Content().(*drainOptionsModel)
 	_, cmd := app.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	runApp(t, app, cmd, 100)
 	if form.checking || !strings.Contains(form.err, "pod lister") {

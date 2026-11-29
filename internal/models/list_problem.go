@@ -8,6 +8,8 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
+
+	"github.com/stokaro/kc/tui/panel"
 )
 
 // ProblemFolder is a folder that can say why it lists nothing, or nothing
@@ -17,10 +19,8 @@ import (
 // reads as "there is nothing here".
 //
 // ListProblem reads memory only; the UI calls it while drawing. It is nil
-// when there is nothing to say.
-type ProblemFolder interface {
-	ListProblem() error
-}
+// when there is nothing to say. See panel.ProblemFolder.
+type ProblemFolder = panel.ProblemFolder
 
 // ListLoading is the problem of a list whose first read has not ended:
 // the list says it is reading instead of looking empty. Resource names

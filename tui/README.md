@@ -34,8 +34,8 @@ libraries:
 | `charm.land/bubbles/v2` | v2.2.2 |
 | `charm.land/glamour/v2` | v2.0.1 |
 
-The repository's CI tests tui on Linux and macOS. `shell/hook` and
-`cmd/bubbleheadless` need a Unix system; the other packages also compile
+The repository's CI tests tui on Linux and macOS. `shell`, `shell/hook`
+and `cmd/bubbleheadless` need a Unix system; the other packages also compile
 for Windows, but nothing tests them there.
 
 ## Packages
@@ -43,8 +43,11 @@ for Windows, but nothing tests them there.
 | Package | What it does |
 | --- | --- |
 | [`table`](https://pkg.go.dev/github.com/stokaro/kc/tui/table) | A table over a long list that reads only the rows on screen, with the cursor and marks kept by row ID. |
-| [`dialog`](https://pkg.go.dev/github.com/stokaro/kc/tui/dialog) | The widgets and keys of mc's dialogs: input lines, check boxes, rules and buttons in a form. |
+| [`dialog`](https://pkg.go.dev/github.com/stokaro/kc/tui/dialog) | The widgets and keys of mc's dialogs: input lines, check boxes, rules and buttons in a form; the question, text input and confirmation dialogs. |
+| [`modal`](https://pkg.go.dev/github.com/stokaro/kc/tui/modal) | The dialog window with its frame, shadow and key bar, the stack of open dialogs, mc's Esc handling, and the fit of a window over its panel. |
 | [`menubar`](https://pkg.go.dev/github.com/stokaro/kc/tui/menubar) | The F9 pull-down menu bar, with menus described as data. |
+| [`keys`](https://pkg.go.dev/github.com/stokaro/kc/tui/keys) | The function key bar, the Esc and C-x prefixes, Meta digits as function keys, key names in mc notation and a key map. |
+| [`toast`](https://pkg.go.dev/github.com/stokaro/kc/tui/toast) | The toast that replaces a bottom line for a few seconds, a rate limit for error toasts, the busy marker over slow work, and the message log behind the toasts. |
 | [`viewer`](https://pkg.go.dev/github.com/stokaro/kc/tui/viewer) | The F3 text viewer with syntax highlighting and search, for text in memory and for files too large for it. |
 | [`help`](https://pkg.go.dev/github.com/stokaro/kc/tui/help) | The F1 help: a book of linked Markdown pages, its search, and a viewer with mc's keys and colors. |
 | [`pagedfile`](https://pkg.go.dev/github.com/stokaro/kc/tui/pagedfile) | Block-wise reading of large text files, with a bounded cache and a streaming search. |
@@ -52,9 +55,11 @@ for Windows, but nothing tests them there.
 | [`styles`](https://pkg.go.dev/github.com/stokaro/kc/tui/styles) | The colors and lipgloss styles of the mc look, with a replaceable panel palette. |
 | [`skin`](https://pkg.go.dev/github.com/stokaro/kc/tui/skin) | Panel palettes from YAML skin files, built in or the user's own, and rules that give labels such as a cluster name a color. |
 | [`kittygfx`](https://pkg.go.dev/github.com/stokaro/kc/tui/kittygfx) | Images through the Unicode placeholders of the Kitty graphics protocol. |
-| [`panel`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel) | The row source a panel browses: folders of rows, rows that open folders, the ".." row, and what a folder or row can do besides. |
+| [`panel`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel) | One panel: the row source it browses (folders of rows, rows that open folders, the ".." row), the contract of the widgets it shows, and the panel with its frame, modes and quick search. |
+| [`panel/list`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel/list) | The list widget that draws a folder through the table, with the cursor and marks by row ID, group marks and notices. |
 | [`panel/reload`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel/reload) | Loading and refreshing panel content in the background, one load at a time. |
 | [`nav`](https://pkg.go.dev/github.com/stokaro/kc/tui/nav) | The stack of folders a panel has entered, a walk back to a place along row IDs, and a history of places generic over the program's location type. |
+| [`shell`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell) | The embedded subshell behind C-o: the user's shell on a pty, full screen or as the shell line under the panels, the commands it runs and how they ended, restarts after an exit, and handing the terminal to another program. |
 | [`shell/hook`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell/hook) | Startup scripts that make bash, zsh, sh and fish report the exit status of each command. |
 | [`cmd/bubbleheadless`](https://pkg.go.dev/github.com/stokaro/kc/tui/cmd/bubbleheadless) | A headless terminal that runs a program and takes keys and screenshots, for tests. |
 
@@ -139,10 +144,8 @@ go get github.com/stokaro/kc/tui@v0.1.0
 
 More of kc's interface moves into this module, as
 [ADR 0431](https://github.com/stokaro/kc/blob/main/docs/adr/0431-tui-module.md)
-plans it: the panels and the list widget, the two-panel screen, the stack of
-open dialogs with mc's Esc handling, the function key bar with its key
-prefixes, and the embedded shell behind `C-o`. An example program, a
-two-panel file browser, comes last. Until then,
+plans it: the two-panel screen. An example
+program, a two-panel file browser, comes last. Until then,
 [kc](https://github.com/stokaro/kc) is the program that shows how the
 packages fit together.
 

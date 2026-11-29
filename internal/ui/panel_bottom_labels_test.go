@@ -8,33 +8,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 )
-
-// TestBreadcrumbTitleKeepsItsStart checks the top border title of a narrow
-// panel: a title that does not fit as segments is cut at the end with "…"
-// instead of collapsing to "...".
-func TestBreadcrumbTitleKeepsItsStart(t *testing.T) {
-	t.Parallel()
-	style := lipgloss.NewStyle().Padding(0, 1)
-	p := &Panel{}
-	tests := []struct {
-		title string
-		width int
-		want  string
-	}{
-		{title: "Info: kind-kc-demo: shop", width: 20, want: "Info: kind-kc-dem…"},
-		{title: "Info: kind-kc-demo: shop", width: 40, want: "Info: kind-kc-demo: shop"},
-		{title: "/pods/web-6989b69646-dgqgj", width: 15, want: ".../web-6989…"},
-		{title: "/deployments/web/rollout", width: 22, want: ".../web/rollout"},
-	}
-	for _, tc := range tests {
-		if got := p.ellipsizeBreadcrumbTitle(style, tc.title, tc.width); got != tc.want {
-			t.Errorf("ellipsizeBreadcrumbTitle(%q, %d) = %q, want %q", tc.title, tc.width, got, tc.want)
-		}
-	}
-}
 
 // TestBottomBorderKeepsLabelsWhole checks how the bottom border shares its
 // width: the context, the namespace and the filter stay whole while the

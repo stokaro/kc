@@ -55,13 +55,13 @@ func diagnosticCommand(tool string, args ...string) appconfig.CommandConfig {
 
 func viewerText(t *testing.T, app *App) string {
 	t.Helper()
-	m := app.modalManager.GetActiveModal()
-	if m == nil || app.modalManager.modals[diagnosticReportModal] != m {
+	m := app.modalManager.Active()
+	if m == nil || app.modalManager.Window(diagnosticReportModal) != m {
 		t.Fatalf("the report viewer is not on top")
 	}
-	v, ok := m.content.(*TextViewer)
+	v, ok := m.Content().(*TextViewer)
 	if !ok {
-		t.Fatalf("report modal holds %T", m.content)
+		t.Fatalf("report modal holds %T", m.Content())
 	}
 	return ansi.Strip(v.inner.PlainText())
 }
@@ -72,7 +72,7 @@ func TestDiagnosticHotkeyShowsReport(t *testing.T) {
 	tool := fakeTool(t, `printf '%s\n' "$@" > '`+argsFile+`'; cat '`+krrFixturePath(t)+`'`)
 	app := newHotkeyApp(t, diagnosticCommand(tool, "simple", "-f", "json", "--name={{.Name}}"))
 	cmd := pressHotkeyApp(t, app, tea.Key{Code: '1', Mod: tea.ModAlt})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("a diagnostic runs in the background, no dialog")
 	}
 	done := collectMsgs[diagnosticDoneMsg](cmd)
@@ -143,11 +143,11 @@ func TestDiagnosticPickAgainStopsTheRun(t *testing.T) {
 		t.Fatalf("results = %+v, want one canceled", done)
 	}
 	_, after := app.Update(done[0])
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatalf("a stopped run opens no report")
 	}
 	toasts := collectMsgs[showToastMsg](after)
-	if len(toasts) != 1 || toasts[0].text != "KRR: stopped" {
+	if len(toasts) != 1 || toasts[0].Text != "KRR: stopped" {
 		t.Fatalf("toasts = %+v", toasts)
 	}
 	if len(app.diagnostics.runs) != 0 {
@@ -166,7 +166,7 @@ func TestDiagnosticMissingToolIsUnavailable(t *testing.T) {
 		t.Fatalf("a missing tool must not run, got %+v", got)
 	}
 	toasts := collectMsgs[showToastMsg](cmd)
-	if len(toasts) != 1 || !strings.Contains(toasts[0].text, "kc-no-such-tool-198 is not installed or not in PATH; kc does not install tools") {
+	if len(toasts) != 1 || !strings.Contains(toasts[0].Text, "kc-no-such-tool-198 is not installed or not in PATH; kc does not install tools") {
 		t.Fatalf("toasts = %+v", toasts)
 	}
 }

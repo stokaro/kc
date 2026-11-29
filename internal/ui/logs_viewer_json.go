@@ -5,11 +5,10 @@ import (
 	"strings"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 
 	"github.com/stokaro/kc/internal/logmux"
 	"github.com/stokaro/kc/internal/logview"
-	uistyles "github.com/stokaro/kc/tui/styles"
+	tuimodal "github.com/stokaro/kc/tui/modal"
 )
 
 // Keys of the logs viewer for JSON logs (see docs/adr/0071-json-logs.md).
@@ -282,14 +281,6 @@ type logsFilterDialog struct {
 
 func newLogsFilterDialog(v *LogsViewer, done func()) *logsFilterDialog {
 	d := &logsFilterDialog{viewer: v, done: done}
-	confirmStyle := lipgloss.NewStyle().
-		Padding(0, 3).
-		Background(lipgloss.Color(uistyles.ColorModalButtonBg)).
-		Foreground(lipgloss.Color(uistyles.ColorWhite))
-	confirmFocused := confirmStyle.
-		Background(lipgloss.Color(uistyles.ColorModalButtonSelBg)).
-		Foreground(lipgloss.Color(uistyles.ColorBlack)).
-		Bold(true)
 	d.input = NewTextInputModal(TextInputModalConfig{
 		Title:        "Log filter",
 		Label:        "Filter (empty clears)",
@@ -308,10 +299,6 @@ func newLogsFilterDialog(v *LogsViewer, done func()) *logsFilterDialog {
 		},
 		ResultMsg: func(res TextInputModalResult) tea.Msg {
 			return logsFilterResultMsg{dialog: d, query: res.Value, confirm: res.Confirm, close: res.Close}
-		},
-		ButtonStyles: TextInputModalButtonStyles{
-			Confirm:        &confirmStyle,
-			ConfirmFocused: &confirmFocused,
 		},
 	})
 	return d
@@ -352,16 +339,16 @@ func (a *App) showLogsFilterModal(v *LogsViewer) tea.Cmd {
 	if a.modalManager == nil || v == nil {
 		return nil
 	}
-	behind := a.modalManager.GetActiveModal()
+	behind := a.modalManager.Active()
 	dialog := newLogsFilterDialog(v, func() { a.hideModalName(logsFilterModalName) })
 	modal := NewModal("Log filter", dialog)
-	modal.SetCloseOnSingleEsc(true)
+	modal.SetEsc(tuimodal.EscOnce)
 	a.modalManager.Register(logsFilterModalName, modal)
 	background := ""
 	if behind != nil {
 		background = viewString(behind.View())
 	}
-	a.configureModalWindow(modal, dialog, -1, background, 60, 7)
+	a.configureModalWindow(modal, -1, background, 60, 7)
 	if behind != nil {
 		modal.SetWindowedBackgroundProvider(func() string { return viewString(behind.View()) })
 	}

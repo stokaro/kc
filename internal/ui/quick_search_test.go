@@ -74,8 +74,8 @@ func TestPanelQuickSearchKeys(t *testing.T) {
 		if got := p.QuickSearchKey(step.key); got != step.handled {
 			t.Fatalf("key %q handled=%v, want %v", step.key.String(), got, step.handled)
 		}
-		if p.search.text != step.text || selected() != step.sel {
-			t.Fatalf("after %q: text %q selected %q, want %q %q", step.key.String(), p.search.text, selected(), step.text, step.sel)
+		if p.QuickSearchText() != step.text || selected() != step.sel {
+			t.Fatalf("after %q: text %q selected %q, want %q %q", step.key.String(), p.QuickSearchText(), selected(), step.text, step.sel)
 		}
 	}
 	if !p.QuickSearchKey(tea.KeyPressMsg{Code: tea.KeyEscape}) || p.QuickSearchActive() {

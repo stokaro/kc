@@ -79,7 +79,7 @@ func TestNamespaceGroupingMenuAndOptions(t *testing.T) {
 	commit := func(objects *ViewOptionsObjectsPayload) {
 		t.Helper()
 		app.showViewOptionsModalForPanel(app.leftPanel)
-		if !app.modalManager.IsModalVisible() {
+		if !app.modalManager.IsVisible() {
 			t.Fatalf("the panel options dialog did not open")
 		}
 		app.Update(ViewOptionsCommittedMsg{PanelIndex: 0, TableMode: "scroll", Accept: true, Close: true, Objects: objects})

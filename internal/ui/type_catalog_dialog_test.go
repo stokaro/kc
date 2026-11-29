@@ -159,37 +159,20 @@ func TestScopePickerNotesLineUp(t *testing.T) {
 	}
 }
 
-func TestRenderTypeMark(t *testing.T) {
+// The type mark is drawn in List mode only (tui's panel tests the drawing).
+func TestPanelTypeMark(t *testing.T) {
 	t.Parallel()
-	dash := "─"
-	if got := renderTypeMark("outside Work", dash, 37); !strings.Contains(got, " outside Work ") || lipgloss.Width(got) != len(" outside Work ")+1 {
-		t.Fatalf("mark in a 40-column panel = %q", got)
-	}
-	// It takes at most half of the room, and is left out rather than cut.
-	if got := renderTypeMark("outside Work", dash, 29); got != "" {
-		t.Fatalf("mark in 29 columns = %q, want none", got)
-	}
-	if got := renderTypeMark("", dash, 100); got != "" {
-		t.Fatalf("no mark drew %q", got)
-	}
-}
-
-func TestPanelFrameShowsTypeMarkInListMode(t *testing.T) {
-	t.Parallel()
+	ctx := t.Context()
 	p := NewPanel("left")
+	p.RegisterMode(PanelModeDescribe, func(*Panel) panelcontent.Widget { return &placeholderWidget{} })
 	p.SetTypeMark("outside Work")
-	frame := p.renderFrame(strings.Repeat(" ", 10), panelcontent.FrameInfo{}, "/leases", 40, 6, true, false)
-	top, _, _ := strings.Cut(frame, "\n")
-	if !strings.Contains(ansi.Strip(top), "/leases") || !strings.Contains(ansi.Strip(top), " outside Work ──┐") {
-		t.Fatalf("top border = %q", ansi.Strip(top))
+	top, _, _ := strings.Cut(ansi.Strip(p.Render(ctx, 40, 6, true)), "\n")
+	if !strings.Contains(top, " outside Work ──┐") {
+		t.Fatalf("top border = %q", top)
 	}
-	if w := lipgloss.Width(top); w != 40 {
-		t.Fatalf("top border is %d columns, want 40", w)
-	}
-	p.mode = PanelModeDescribe
-	frame = p.renderFrame(strings.Repeat(" ", 10), panelcontent.FrameInfo{}, "/leases/web-leader", 40, 6, true, false)
-	if top, _, _ := strings.Cut(frame, "\n"); strings.Contains(ansi.Strip(top), "outside") {
-		t.Fatalf("the mark shows outside List mode")
+	p.SetMode(ctx, PanelModeDescribe)
+	if top, _, _ := strings.Cut(ansi.Strip(p.Render(ctx, 40, 6, true)), "\n"); strings.Contains(top, "outside") {
+		t.Fatalf("the mark shows outside List mode: %q", top)
 	}
 }
 
@@ -201,7 +184,7 @@ func TestShowTypeCatalogOutsideTypeList(t *testing.T) {
 	if cmd == nil {
 		t.Fatalf("no message for a panel without a type list")
 	}
-	if m := a.modalManager.modals[typeCatalogModalKey]; m != nil && m.IsVisible() {
+	if m := a.modalManager.Window(typeCatalogModalKey); m != nil && m.IsVisible() {
 		t.Fatalf("the dialog opened without a type list")
 	}
 }

@@ -38,11 +38,11 @@ func drawnFrame(a *App) string {
 // topContent is the content of the dialog on top.
 func topContent(t *testing.T, a *App) tea.Model {
 	t.Helper()
-	m := a.modalManager.GetActiveModal()
+	m := a.modalManager.Active()
 	if m == nil {
 		t.Fatal("no dialog open")
 	}
-	return m.content
+	return m.Content()
 }
 
 // openScaleConfirmation opens the Scale confirmation of shop/web and
@@ -108,7 +108,7 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 			},
 			kept: func(t *testing.T, a *App) {
 				in := topContent(t, a).(*TextInputModal)
-				if v, pos := in.input.Value(), in.input.Position(); v != "12" || pos != 1 {
+				if v, pos := in.Value(), in.Position(); v != "12" || pos != 1 {
 					t.Errorf("input = %q with the cursor at %d, want 12 at 1", v, pos)
 				}
 			},
@@ -118,8 +118,8 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 			open: openScaleConfirmation,
 			kept: func(t *testing.T, a *App) {
 				c := topContent(t, a).(*workloadConfirmModel)
-				if c.focus != 0 {
-					t.Errorf("focus on button %d, want 0 (Scale)", c.focus)
+				if c.Focus() != 0 {
+					t.Errorf("focus on button %d, want 0 (Scale)", c.Focus())
 				}
 				if text := words(windowText(t, a)); !strings.Contains(text, "kubectl --context kind-dev scale deployments.apps/web --replicas=3 -n shop") {
 					t.Errorf("the confirmation lost its command:\n%s", text)
@@ -140,8 +140,8 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 			},
 			kept: func(t *testing.T, a *App) {
 				c := topContent(t, a).(*commandConfirmModel)
-				if c.focus != 0 {
-					t.Errorf("focus on button %d, want 0 (Run)", c.focus)
+				if c.Focus() != 0 {
+					t.Errorf("focus on button %d, want 0 (Run)", c.Focus())
 				}
 				if text := words(windowText(t, a)); !strings.Contains(text, longCommand) {
 					t.Errorf("the confirmation lost its command:\n%s", text)
@@ -155,9 +155,9 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 				a.showHelp(help.Keys)
 			},
 			kept: func(t *testing.T, a *App) {
-				c := a.modalManager.modals[workloadConfirmModal].content.(*workloadConfirmModel)
-				if c.focus != 0 {
-					t.Errorf("focus on button %d, want 0 (Scale)", c.focus)
+				c := a.modalManager.Window(workloadConfirmModal).Content().(*workloadConfirmModel)
+				if c.Focus() != 0 {
+					t.Errorf("focus on button %d, want 0 (Scale)", c.Focus())
 				}
 			},
 			overHelp: true,
@@ -282,7 +282,7 @@ func TestOpenDialogsFollowAResize(t *testing.T) {
 				if a.modalManager.TopName() != top {
 					t.Fatalf("after the resize to %dx%d the dialog on top is %q, want %q", size.Width, size.Height, a.modalManager.TopName(), top)
 				}
-				gotWin, wantWin := a.modalManager.GetActiveModal().drawn, fresh.modalManager.GetActiveModal().drawn
+				gotWin, wantWin := a.modalManager.Active().Drawn(), fresh.modalManager.Active().Drawn()
 				if gotWin != wantWin {
 					t.Errorf("after the resize to %dx%d the window is %+v, opened at that size %+v", size.Width, size.Height, gotWin, wantWin)
 				}

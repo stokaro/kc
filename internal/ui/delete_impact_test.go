@@ -148,8 +148,8 @@ func TestDeleteNamespaceShowsCountsAndWaitsForTheName(t *testing.T) {
 		t.Fatalf("dialog after the count:\n%s", view)
 	}
 	// The window grew to show the counts: its frame holds every line.
-	if modal := app.modalManager.GetActiveModal(); modal.winHeight != app.deleteConfirm.Height(modal.winWidth-2)+2 {
-		t.Fatalf("window height %d, content %d lines", modal.winHeight, app.deleteConfirm.Height(modal.winWidth-2))
+	if win, _ := app.modalManager.Active().WindowPosition(); win.Height != app.deleteConfirm.Height(win.Width-2)+2 {
+		t.Fatalf("window height %d, content %d lines", win.Height, app.deleteConfirm.Height(win.Width-2))
 	}
 
 	if got := deleteAnswer(t, app, textKeys("sho")...); got != nil {
@@ -172,7 +172,7 @@ func TestDeleteImpactStaleResultIsDropped(t *testing.T) {
 
 	stale := openNamespaceDelete(t, app, "shop")
 	pressDialog(t, app, tea.KeyPressMsg{Code: tea.KeyEscape})
-	if app.modalManager.IsModalVisible() {
+	if app.modalManager.IsVisible() {
 		t.Fatal("Esc left the dialog open")
 	}
 	staleMsg := collect(stale)
@@ -206,7 +206,7 @@ func TestDeleteImpactStaleResultIsDropped(t *testing.T) {
 	for _, msg := range collect(late) {
 		sendApp(app, msg)
 	}
-	if app.deleteConfirm.impact != nil || app.modalManager.IsModalVisible() {
+	if app.deleteConfirm.impact != nil || app.modalManager.IsVisible() {
 		t.Fatalf("a count after No reached the closed dialog: %+v", app.deleteConfirm.impact)
 	}
 }
@@ -243,14 +243,14 @@ func TestDeleteMarkedNamespaces(t *testing.T) {
 		var toasts []string
 		for _, msg := range pressApp(app, keyF8) {
 			if toast, ok := msg.(showToastMsg); ok {
-				toasts = append(toasts, toast.text)
+				toasts = append(toasts, toast.Text)
 			}
 		}
 		want := "Cannot delete 2 marked namespaces together: each asks for its name to be typed. Unmark all but one"
 		if !slices.Equal(toasts, []string{want}) {
 			t.Fatalf("F8 said %q, want %q", toasts, want)
 		}
-		if app.modalManager.IsModalVisible() || app.pendingDeleteSet != nil || len(*calls) > 0 {
+		if app.modalManager.IsVisible() || app.pendingDeleteSet != nil || len(*calls) > 0 {
 			t.Fatalf("a refused set opened %q, pending %v, counts %d", app.modalManager.TopName(), pendingNames(app), len(*calls))
 		}
 	})
@@ -260,14 +260,14 @@ func TestDeleteMarkedNamespaces(t *testing.T) {
 		var toasts []string
 		for _, msg := range pressApp(app, keyF8) {
 			if toast, ok := msg.(showToastMsg); ok {
-				toasts = append(toasts, toast.text)
+				toasts = append(toasts, toast.Text)
 			}
 		}
 		want := "Cannot delete the marked rows together: namespace ux-a asks for its name to be typed. Delete it alone"
 		if !slices.Equal(toasts, []string{want}) {
 			t.Fatalf("F8 said %q, want %q", toasts, want)
 		}
-		if app.modalManager.IsModalVisible() || app.pendingDeleteSet != nil || len(*calls) > 0 {
+		if app.modalManager.IsVisible() || app.pendingDeleteSet != nil || len(*calls) > 0 {
 			t.Fatalf("a refused set opened %q, pending %v, counts %d", app.modalManager.TopName(), pendingNames(app), len(*calls))
 		}
 	})

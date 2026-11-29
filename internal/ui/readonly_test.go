@@ -12,6 +12,7 @@ import (
 	models "github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/pkg/appconfig"
 	"github.com/stokaro/kc/pkg/kubeconfig"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 )
 
 func TestResolveReadOnly(t *testing.T) {
@@ -104,8 +105,8 @@ func wantRefusal(t *testing.T, cmd tea.Cmd, action string) {
 	if !ok {
 		t.Fatalf("%s: command returned %T, want a toast", action, cmd())
 	}
-	if want := "Read-only mode: " + action + " is disabled"; toast.text != want {
-		t.Fatalf("%s: toast %q, want %q", action, toast.text, want)
+	if want := "Read-only mode: " + action + " is disabled"; toast.Text != want {
+		t.Fatalf("%s: toast %q, want %q", action, toast.Text, want)
 	}
 }
 
@@ -116,7 +117,7 @@ func isRefusal(cmd tea.Cmd) bool {
 		return false
 	}
 	toast, ok := cmd().(showToastMsg)
-	return ok && strings.HasPrefix(toast.text, "Read-only mode:")
+	return ok && strings.HasPrefix(toast.Text, "Read-only mode:")
 }
 
 func TestReadOnlyCapabilitiesAndFunctionBar(t *testing.T) {
@@ -164,13 +165,13 @@ func TestReadOnlyHandlersRefuse(t *testing.T) {
 		{
 			name: "F8 handler", action: "Delete",
 			run:        func(a *App, p *Panel) tea.Cmd { return a.deleteResourceForPanel(p) },
-			sideEffect: func(a *App) bool { return a.pendingDelete != nil || a.modalManager.IsModalVisible() },
+			sideEffect: func(a *App) bool { return a.pendingDelete != nil || a.modalManager.IsVisible() },
 		},
 		{name: "delete request", action: "Delete", run: func(a *App, p *Panel) tea.Cmd { return a.performDelete(target) }},
 		{
 			name: "F7 handler", action: "Create namespace",
 			run:        func(a *App, p *Panel) tea.Cmd { return a.createNamespaceForPanel(p) },
-			sideEffect: func(a *App) bool { return a.modalManager.IsModalVisible() },
+			sideEffect: func(a *App) bool { return a.modalManager.IsVisible() },
 		},
 		{name: "namespace create request", action: "Create namespace", run: func(a *App, p *Panel) tea.Cmd { return a.createNamespaceWithName("new-ns") }},
 		{name: "F4 key on a grayed key", action: "Edit", run: func(a *App, p *Panel) tea.Cmd { return p.invokeActionIfAllowed(t.Context(), PanelActionEdit) }},
@@ -179,7 +180,7 @@ func TestReadOnlyHandlersRefuse(t *testing.T) {
 			return p.invokeActionIfAllowed(t.Context(), PanelActionCreateNamespace)
 		}},
 		{name: "Esc 8", action: "Delete", run: func(a *App, p *Panel) tea.Cmd {
-			a.escPressed = true
+			armEsc(a)
 			_, cmd := a.handleKeyMsg(tea.KeyPressMsg{Code: '8', Text: "8"}, nil)
 			return cmd
 		}},
@@ -216,7 +217,7 @@ func TestReadOnlyHandlersRefuse(t *testing.T) {
 func functionKeyX(a *App, id functionKeyID) int {
 	state := a.functionBarState()
 	keys := panelFunctionKeys(state)
-	starts := functionKeySlotStarts(len(keys), state.Width)
+	starts := tuikeys.Starts(len(keys), state.Width)
 	for i, k := range keys {
 		if k.ID == id {
 			return starts[i] + 1
@@ -244,7 +245,7 @@ func TestReadOnlyRefusesConfirmedActions(t *testing.T) {
 		app, _ := readOnlyTestApp(t, false)
 		confirmed := false
 		wantRefusal(t, app.showConfirm(app.ownConn(0), stubConfirmed{confirmed: &confirmed}), "Start a debug helper")
-		if app.pendingConfirm != nil || app.modalManager.IsModalVisible() {
+		if app.pendingConfirm != nil || app.modalManager.IsVisible() {
 			t.Fatal("read-only mode opened the confirmation dialog")
 		}
 	})

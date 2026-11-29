@@ -73,7 +73,7 @@ func TestFailedCdLeavesPanelAsItWas(t *testing.T) {
 
 	cmd := cdOnShellLine(t, a, "cd /port-forwards")
 	toast := findToast(cmd)
-	if toast == nil || !strings.Contains(toast.text, `unknown resource type "port-forwards"`) {
+	if toast == nil || !strings.Contains(toast.Text, `unknown resource type "port-forwards"`) {
 		t.Fatalf("toast = %+v, want the unknown type error", toast)
 	}
 	assertPanelAt(t, a, "/web", "b", []string{"a"})
@@ -105,7 +105,7 @@ func TestFailedCdAfterWaitGoesBack(t *testing.T) {
 	pn := a.panelNavs[0]
 	pn.walk.timeout = 0
 	toast := findToast(a.continuePanelNavigation(0, pn.gen))
-	if toast == nil || !strings.Contains(toast.text, "ghost not found") {
+	if toast == nil || !strings.Contains(toast.Text, "ghost not found") {
 		t.Fatalf("toast = %+v, want the not found error", toast)
 	}
 	assertPanelAt(t, a, "/web", "b", nil)

@@ -19,7 +19,7 @@ func (a *App) interceptShellCd() (tea.Cmd, bool) {
 	if a.terminal == nil {
 		return nil, false
 	}
-	line, ok := a.terminal.ShellLine()
+	line, ok := a.terminal.Line()
 	if !ok {
 		return nil, false
 	}

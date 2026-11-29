@@ -75,7 +75,7 @@ func TestPortForwardRowStopsWithF8(t *testing.T) {
 			if cmd := p.invokeActionIfAllowed(ctx, PanelActionDelete); cmd != nil {
 				t.Fatalf("F8 returned %T, want the dialog", cmd())
 			}
-			if !app.modalManager.IsModalVisible() || app.pendingConfirm == nil || app.pendingConfirm.row == nil {
+			if !app.modalManager.IsVisible() || app.pendingConfirm == nil || app.pendingConfirm.row == nil {
 				t.Fatal("F8 did not ask for confirmation")
 			}
 			if c := app.pendingConfirm.row.Confirmation(); c.Title != "Stop port forward?" || !c.Local {
@@ -86,7 +86,7 @@ func TestPortForwardRowStopsWithF8(t *testing.T) {
 			}
 			if cmd := app.handleConfirmResult(confirmResultMsg{ok: true}); cmd != nil {
 				if toast, ok := cmd().(showToastMsg); ok {
-					t.Fatalf("confirming showed %q", toast.text)
+					t.Fatalf("confirming showed %q", toast.Text)
 				}
 			}
 			if reg.Len() != 0 {
@@ -107,7 +107,7 @@ func TestPortForwardKeyNeedsATarget(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("no feedback for a row that cannot forward")
 	}
-	if msg, ok := cmd().(showToastMsg); !ok || !strings.Contains(msg.text, "pods, containers and services") {
+	if msg, ok := cmd().(showToastMsg); !ok || !strings.Contains(msg.Text, "pods, containers and services") {
 		t.Fatalf("message = %#v, want a toast naming what can forward", msg)
 	}
 

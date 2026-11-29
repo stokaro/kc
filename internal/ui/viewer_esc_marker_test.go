@@ -5,10 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // A lone Esc closes a viewer only when the Esc timeout passes. While it
@@ -22,7 +20,7 @@ func TestViewerKeyBarShowsThePendingEsc(t *testing.T) {
 	}
 	a := newLocalPanelApp(t, dir, "notes.txt")
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if !a.modalManager.IsModalVisible() {
+	if !a.modalManager.IsVisible() {
 		t.Fatal("F3 opened no viewer")
 	}
 	if line := bottomLine(a); strings.Contains(line, "Esc-") {
@@ -43,63 +41,8 @@ func TestViewerKeyBarShowsThePendingEsc(t *testing.T) {
 	x := strings.Index(bottomLine(a), "10Close") + 2
 	a.Update(tea.MouseClickMsg{X: x, Y: a.height - 1, Button: tea.MouseLeft})
 	a.Update(tea.MouseReleaseMsg{X: x, Y: a.height - 1, Button: tea.MouseLeft})
-	if a.modalManager.IsModalVisible() {
+	if a.modalManager.IsVisible() {
 		t.Fatalf("a click on F10 at column %d with the marker shown did not close the viewer", x)
-	}
-}
-
-// Only a window that closes on the Esc timeout shows the marker. A dialog
-// whose Esc waits for a second Esc keeps its bar.
-func TestEscMarkerOnlyInViewers(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name   string
-		viewer bool
-	}{{"viewer", true}, {"dialog", false}} {
-		m := NewModal(tc.name, &hintedModel{hints: viewerHints()})
-		m.SetDimensions(100, 20)
-		m.SetCloseOnSingleEsc(false)
-		m.SetCloseOnEscTimeout(tc.viewer)
-		m.Show()
-		m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-		line := ansi.Strip(m.buildFooter(true))
-		if got := strings.HasPrefix(line, " Esc- "); got != tc.viewer {
-			t.Errorf("%s: marker shown %t, want %t: %q", tc.name, got, tc.viewer, line)
-		}
-		if w := ansi.StringWidth(m.buildFooter(true)); w != 100 {
-			t.Errorf("%s: the bar is %d cells wide, want 100", tc.name, w)
-		}
-	}
-}
-
-// The timeout of an earlier Esc leaves a newer one alone. After Esc, a
-// key and Esc again, the first timeout comes a moment after the second
-// Esc; it used to close the viewer then, before the second Esc had its
-// time for a digit or a letter (#387).
-func TestStaleEscTimeoutLeavesANewerEsc(t *testing.T) {
-	t.Parallel()
-	closed := false
-	m := NewModal("viewer", &hintedModel{hints: viewerHints()})
-	m.SetDimensions(80, 20)
-	m.SetCloseOnSingleEsc(false)
-	m.SetCloseOnEscTimeout(true)
-	m.SetEscTimeout(time.Millisecond)
-	m.SetOnClose(func() tea.Cmd { closed = true; return nil })
-	m.Show()
-
-	_, first := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	m.Update(tea.KeyPressMsg{Code: tea.KeyDown})
-	_, second := m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	m.Update(first())
-	if !m.IsVisible() || closed {
-		t.Fatal("the timeout of the first Esc closed the viewer while the second Esc waited")
-	}
-	if line := ansi.Strip(m.buildFooter(true)); !strings.HasPrefix(line, " Esc- ") {
-		t.Errorf("the first timeout ended the second Esc: %q", line)
-	}
-	m.Update(second())
-	if m.IsVisible() || !closed {
-		t.Fatal("the timeout of the second Esc did not close the viewer")
 	}
 }
 

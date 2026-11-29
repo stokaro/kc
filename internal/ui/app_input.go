@@ -6,6 +6,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/stokaro/kc/internal/models"
+	tuikeys "github.com/stokaro/kc/tui/keys"
 )
 
 //nolint:funlen,gocognit,gocyclo,nestif // the app-wide key dispatch, one branch per key binding; splitting it is a larger refactor than the lint baseline (#128)
@@ -18,10 +19,8 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 	// The key after C-x completes or cancels the prefix, whatever it is,
 	// and so does the key after Esc; esc says whether this key follows an
 	// Esc prefix.
-	ctrlX := a.ctrlXPending
-	a.ctrlXPending = false
-	esc := a.escPressed
-	a.escPressed = false
+	after := a.prefixes.Next()
+	ctrlX, esc := after == tuikeys.CtrlX, after == tuikeys.Esc
 	// The full-screen terminal (C-o) takes every key but C-o, as mc's
 	// subshell does: Tab, C-u, Meta keys and Esc reach the shell as they
 	// arrived, and kc has no Esc prefix there (ADR 0376).
@@ -91,7 +90,7 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 	// M-<digit> is the F-key, as Esc <digit> is: tmux before 3.5 joins a
 	// fast Esc and digit into one Meta key. A custom command's hotkey
 	// above may take it (ADR 0381).
-	if d, ok := altDigit(press); ok {
+	if d, ok := tuikeys.MetaDigit(press); ok {
 		return a, a.functionKeyDigit(d)
 	}
 	if cmd, ok := a.logsPanelViewerKey(press); ok {
@@ -285,7 +284,7 @@ func (a *App) handleKeyMsg(msg tea.KeyMsg, currentCmds []tea.Cmd) (tea.Model, te
 	// C-x starts a two-key command, as in mc. With typed text on the shell
 	// line, shellLineKey gave it to the shell above.
 	if msg.String() == ctrlXPrefixKey {
-		a.ctrlXPending = true
+		a.prefixes.ArmCtrlX()
 		return a, nil
 	}
 	if msg.String() == portForwardKey {
@@ -359,7 +358,7 @@ func (a *App) shellLineKey(press tea.KeyPressMsg) (tea.Cmd, bool) {
 		return nil, false
 	}
 	// An Esc prefix armed on the empty line before a paste ends here.
-	a.escPressed = false
+	a.prefixes.DropEsc()
 	switch press.String() {
 	case "enter":
 		if cmd, ok := a.interceptShellCd(); ok {
@@ -394,7 +393,7 @@ func shellLineKeepsKey(press tea.KeyPressMsg) bool {
 func (a *App) toggleTerminal() tea.Cmd {
 	a.showTerminal = !a.showTerminal
 	// An Esc prefix armed at the panels does not carry over.
-	a.escPressed = false
+	a.prefixes.DropEsc()
 	a.terminal.SetShowPanels(!a.showTerminal)
 	a.invalidateView("ctrl+o toggle terminal")
 	a.invalidateFunctionBar("terminal toggle")
@@ -403,8 +402,8 @@ func (a *App) toggleTerminal() tea.Cmd {
 	a.terminal.Focus()
 	var cmds []tea.Cmd
 	if a.showTerminal {
-		// C-o with no shell running starts one (shell_restart.go).
-		cmds = append(cmds, a.terminal.StartShellNow())
+		// C-o with no shell running starts one (Terminal.StartNow).
+		cmds = append(cmds, a.terminal.StartNow())
 	}
 	cmds = append(cmds, a.resizePanelsForCurrentLayout()...)
 	return tea.Batch(cmds...)

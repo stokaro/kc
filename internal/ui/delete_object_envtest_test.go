@@ -186,7 +186,7 @@ func findDeleteResult(cmd tea.Cmd) (resourceDeletedMsg, bool) {
 	case resourceDeletedMsg:
 		return msg, true
 	case busyDoneMsg:
-		res, ok := msg.msg.(resourceDeletedMsg)
+		res, ok := msg.Msg.(resourceDeletedMsg)
 		return res, ok
 	case tea.BatchMsg:
 		for _, c := range msg {

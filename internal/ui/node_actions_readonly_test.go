@@ -29,12 +29,12 @@ func TestReadOnlyRefusesNodeActions(t *testing.T) {
 		}
 		if !writable {
 			wantRefusal(t, cmd, "Node actions")
-			if app.modalManager.IsModalVisible() {
+			if app.modalManager.IsVisible() {
 				t.Fatal("read-only mode opened the node action menu")
 			}
 			continue
 		}
-		if isRefusal(cmd) || !app.modalManager.IsModalVisible() {
+		if isRefusal(cmd) || !app.modalManager.IsVisible() {
 			t.Fatal("writable: M-n did not open the node action menu")
 		}
 	}

@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -12,7 +13,7 @@ import (
 func TestToastDoesNotMovePanels(t *testing.T) {
 	a := &App{width: 120, height: 30, leftPanelWidthPercent: 50, rightPanelWidthPercent: 50}
 	without := a.panelsHeight()
-	a.toastActive = true
+	a.toast.Update(showToastMsg{Text: "Cannot switch", TTL: time.Minute})
 	with := a.panelsHeight()
 	if with != without {
 		t.Fatalf("panel height %d with a toast, %d without", with, without)
@@ -28,7 +29,8 @@ func TestToastMessagesPassDialogs(t *testing.T) {
 // A toast covers the command line and leaves the function keys visible;
 // with the command line hidden it falls back to the function bar.
 func TestToastGoesToCommandLine(t *testing.T) {
-	a := &App{width: 80, height: 30, toastActive: true, toastText: "Cannot switch"}
+	a := &App{width: 80, height: 30}
+	a.toast.Update(showToastMsg{Text: "Cannot switch", TTL: time.Minute})
 	if line := ansi.Strip(a.renderCommandLine()); !strings.Contains(line, "Cannot switch") {
 		t.Fatalf("command line = %q, want the toast", line)
 	}

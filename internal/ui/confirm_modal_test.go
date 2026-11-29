@@ -60,11 +60,11 @@ func TestConfirmRunsActionOnlyWhenApproved(t *testing.T) {
 		t.Fatalf("the dialog's answer must reach the app")
 	}
 	app.showConfirm(nil, action)
-	if !app.modalManager.IsModalVisible() {
+	if !app.modalManager.IsVisible() {
 		t.Fatalf("no confirmation dialog")
 	}
 	app.handleConfirmResult(confirmResultMsg{ok: false})
-	if action.confirmed != 0 || app.modalManager.IsModalVisible() {
+	if action.confirmed != 0 || app.modalManager.IsVisible() {
 		t.Fatalf("cancel must close without running the action")
 	}
 	app.showConfirm(nil, action)
