@@ -131,6 +131,8 @@ A change to both modules lands in one pull request. Until the next tui tag, kc's
    make release-check
    ```
 
+   Wait until `GOWORK=off GOPROXY=https://proxy.golang.org go list -m github.com/stokaro/kc/tui@v0.2.0` prints the version. Before that, `go get` fails because the checksum database does not know the version, and `go mod tidy` falls back to a pseudo-version of `main`. A request that reached the proxy before it saw the tag keeps failing for up to 30 minutes. Do not work around this with `GONOSUMDB`, `GOPRIVATE` or `GOFLAGS=-insecure`: the bump must record the hashes the checksum database serves.
+
 The module proxy and the checksum database keep a version the first time anyone fetches it. A wrong tui version cannot be fixed: release the next one, and never move or reuse a tui tag.
 
 Without the workflow, run the same checks by hand on the `main` commit, then tag it:

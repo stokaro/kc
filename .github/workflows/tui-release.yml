@@ -78,13 +78,16 @@ jobs:
             --title "tui ${VERSION}" --notes-file "$RUNNER_TEMP/notes.md"
 
       # The tag exists either way; this only makes the version visible to
-      # Renovate and other programs sooner.
+      # Renovate and other programs sooner. The proxy keeps a miss for up to
+      # 30 minutes, and a request one second after the push missed the tag
+      # for tui/v0.1.0, so the first request waits a minute.
       - name: Ask the module proxy for the new version
         run: |
-          for attempt in 1 2 3 4 5; do
+          sleep 60
+          for attempt in 1 2 3 4 5 6 7 8 9 10; do
             if GOWORK=off GOPROXY=https://proxy.golang.org go list -m "github.com/stokaro/kc/tui@${VERSION}"; then
               exit 0
             fi
-            sleep 15
+            sleep 30
           done
-          echo "::warning::proxy.golang.org does not list github.com/stokaro/kc/tui@${VERSION} yet"
+          echo "::warning::proxy.golang.org does not list github.com/stokaro/kc/tui@${VERSION} yet. It keeps a miss for up to 30 minutes; bump kc once it lists the version."
