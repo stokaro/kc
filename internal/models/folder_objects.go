@@ -621,12 +621,23 @@ func (o *ObjectsFolder) SortMark() (SortMark, bool) {
 	return SortMark{}, false
 }
 
+// objectNameMinWidth is the narrowest an object list's Name column gets
+// in a very narrow panel.
+const objectNameMinWidth = 12
+
 // serverTableColumn returns the panel column of a server table column. A
 // Message column (Events, many custom resources) is free text: it takes the
 // rest of the line and gives up width before the columns that name things.
+// The Name column gives up width too, down to two fifths of the panel, so
+// at 80x24 a pod's Ready and Status stay whole beside it; in a wide panel
+// it keeps its text and the line pans. It is cut in the middle, where
+// generated names such as pod names differ.
 func serverTableColumn(c metav1.TableColumnDefinition) table.Column {
-	if strings.EqualFold(c.Name, "Message") {
+	switch {
+	case strings.EqualFold(c.Name, "Message"):
 		return table.Column{Title: c.Name, Fill: true, MinWidth: reasonMinWidth}
+	case strings.EqualFold(c.Name, "Name"):
+		return table.Column{Title: c.Name, MinWidth: objectNameMinWidth, CutMiddle: true, StopAtShare: true}
 	}
 	return table.Column{Title: c.Name}
 }

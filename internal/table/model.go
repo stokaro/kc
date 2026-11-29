@@ -27,6 +27,17 @@ type Column struct {
 	// Keep (or than its text needs, when that is less), the next column
 	// with a Drop is left out. Zero never drops a column for it.
 	Keep int
+	// CutMiddle makes a cell that is longer than its column keep its
+	// start and its end, with "…" between them, as mc cuts a long file
+	// name. Generated names, such as pod names, differ at the end. A cell
+	// cut by horizontal panning still ends in "…".
+	CutMiddle bool
+	// StopAtShare stops a column with a MinWidth from giving up width
+	// once it is two fifths of the viewport wide (or MinWidth, when that
+	// is more). A name column then gives way in a narrow panel, where the
+	// columns after it would be cut, but keeps its whole text in a wide
+	// one, where the line pans instead.
+	StopAtShare bool
 	// Drop lets the column be left out in ModeScroll so that a Fill
 	// column keeps its Keep width. The lowest Drop goes first. A dropped
 	// column is not drawn, its title neither. Zero never drops. ModeFit

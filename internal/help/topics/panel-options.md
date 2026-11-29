@@ -28,7 +28,11 @@ Resources section, on the root and other lists of resource types:
   entry or a namespace change that keeps the open list.
 - Order: Alphabetic, Group (by API group) or Favorites.
 - Table mode: Scroll pans across all columns with `Left` and `Right`;
-  Fit squeezes the columns into the panel width.
+  Fit squeezes the columns into the panel width. In a narrow panel,
+  Scroll first narrows names, API groups and overview values, so that
+  a type's count, a pod's status and a finding's state stay whole. An
+  object's name keeps at least two fifths of the panel and loses its
+  middle: `/web-69…6-lwzxt`.
 
 Objects section, on object lists in List mode:
 

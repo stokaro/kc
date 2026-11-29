@@ -507,7 +507,7 @@ func (m *BigTable) scrollContent() (idx []int, headers []string, rows [][]string
 		}
 		headers[i] = h
 	}
-	return idx, headers, rowsToStringRowsSliced(m.window, idx, cuts, widths, base, !m.bColumn)
+	return idx, headers, rowsToStringRowsSliced(m.window, m.cols, idx, cuts, widths, base, !m.bColumn)
 }
 
 // fitContent returns the column indexes, the headers and the rows of
@@ -971,7 +971,8 @@ func (m *BigTable) dropForFill(w []int) {
 //  1. a column with a MinWidth that is wider than capWidth narrows to it,
 //     so one long name cannot take most of the line;
 //  2. Fill columns narrow, down to their floor (fillFloor);
-//  3. the columns with a MinWidth narrow, the widest first, down to it.
+//  3. the columns with a MinWidth narrow, the widest first, down to it;
+//     a column that stops at its share (StopAtShare) stays at capWidth.
 //
 // A line that is still too wide pans.
 func (m *BigTable) shrinkToViewport(w []int) {
@@ -993,10 +994,14 @@ func (m *BigTable) shrinkToViewport(w []int) {
 		return m.fillFloor(i)
 	})
 	m.shrinkWidest(w, excess, func(i int) int {
-		if m.cols[i].Fill || m.cols[i].MinWidth <= 0 {
+		c := m.cols[i]
+		switch {
+		case c.Fill || c.MinWidth <= 0:
 			return w[i]
+		case c.StopAtShare:
+			return min(w[i], max(capWidth, c.MinWidth))
 		}
-		return m.cols[i].MinWidth
+		return c.MinWidth
 	})
 }
 
@@ -1078,10 +1083,29 @@ func ellipsize(s string, width int) string {
 	return out + strings.Repeat(" ", max(0, width-ansi.StringWidth(out)))
 }
 
+// isASCII reports whether s has only ASCII bytes, so a byte is a cell.
+func isASCII(s string) bool {
+	for i := range len(s) {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+// cutMiddle shortens the ASCII cell s to width cells with "…" in the
+// middle; the start gets the odd cell.
+func cutMiddle(s string, width int) string {
+	head := width / 2
+	tail := width - 1 - head
+	return s[:head] + "…" + s[len(s)-tail:]
+}
+
 // rowsToStringRowsSliced slices the cells of the visible columns. full are
 // the columns' widths in the plan: a cell longer than its column's width
-// ends in "…" where the column ends.
-func rowsToStringRowsSliced(rows []Row, idx, cuts, widths, full []int, spaceSep bool) [][]string {
+// ends in "…" where the column ends, or has it in the middle when the
+// column cuts there and is shown whole.
+func rowsToStringRowsSliced(rows []Row, cols []Column, idx, cuts, widths, full []int, spaceSep bool) [][]string {
 	out := make([][]string, len(rows))
 	for i := range rows {
 		_, cells, _, _ := rows[i].Columns()
@@ -1093,7 +1117,11 @@ func rowsToStringRowsSliced(rows []Row, idx, cuts, widths, full []int, spaceSep 
 			}
 			s := asciiSlicePad(cell, cuts[j], widths[j])
 			if k < len(full) && len(cell) > full[k] && widths[j] > 0 && cuts[j]+widths[j] >= full[k] {
-				s = ellipsize(s, widths[j])
+				if k < len(cols) && cols[k].CutMiddle && cuts[j] == 0 && widths[j] == full[k] && widths[j] >= 3 && isASCII(cell) {
+					s = cutMiddle(cell, widths[j])
+				} else {
+					s = ellipsize(s, widths[j])
+				}
 			}
 			if spaceSep && j < len(idx)-1 {
 				s = ensureTrailingSpace(s)

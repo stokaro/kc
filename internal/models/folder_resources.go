@@ -48,7 +48,7 @@ type resourceViewOptions struct {
 
 // NewResourcesFolder constructs a ResourcesFolder with default columns and caller-provided metadata.
 func NewResourcesFolder(base *BaseFolder) *ResourcesFolder {
-	base.SetColumns([]table.Column{{Title: " Name"}, {Title: "Group"}, {Title: "Count"}})
+	base.SetColumns(resourceTypeColumns())
 	return &ResourcesFolder{
 		BaseFolder: base,
 		items:      make(map[string]*ResourceGroupItem),
@@ -233,6 +233,13 @@ func resourceGroupVisible(item *ResourceGroupItem, spec resourceGroupSpec, showN
 	// whose emptiness is not known yet stays hidden, so the list grows to the
 	// non-empty types instead of showing all of them and then shrinking.
 	return !showNonEmpty || spec.uncounted || (!empty && !pending)
+}
+
+// resourceTypeColumns are the columns of a type list. In a narrow panel
+// the name and the group give up width, so the count stays visible
+// without horizontal panning.
+func resourceTypeColumns() []table.Column {
+	return []table.Column{{Title: " Name", MinWidth: 12}, {Title: "Group", MinWidth: 8}, {Title: "Count"}}
 }
 
 // typeRowVisible says whether a type gets a row and, for a type the
