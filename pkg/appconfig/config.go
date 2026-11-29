@@ -620,6 +620,10 @@ const (
 type TerminalConfig struct {
 	Follow bool         `json:"follow"`
 	Mode   TerminalMode `json:"mode"`
+	// ShellIntegration adds kc's status hook to the start of bash, zsh,
+	// sh, dash, ash and fish 3, so that the shell line shows the exit
+	// status of commands. false starts the shell unchanged.
+	ShellIntegration bool `json:"shellIntegration"`
 }
 
 // TableMode selects how tables render horizontally.
@@ -679,7 +683,7 @@ func Default() *Config {
 			Visibility: ResourcesVisibilityConfig{DefaultProfile: VisibilityProfileWork},
 		},
 		Objects:  ObjectsConfig{Order: ObjectsOrderName, Columns: ColumnsModeNormal, GroupByNamespace: true},
-		Terminal: TerminalConfig{Follow: true, Mode: TerminalModeOverlay},
+		Terminal: TerminalConfig{Follow: true, Mode: TerminalModeOverlay, ShellIntegration: true},
 		NodeShell: NodeShellConfig{
 			Enabled:     false,
 			Image:       DefaultNodeShellImage,

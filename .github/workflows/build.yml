@@ -52,6 +52,18 @@ jobs:
           assets="$(setup-envtest use -p path "${ENVTEST_K8S_VERSION}")"
           echo "KUBEBUILDER_ASSETS=${assets}" >> "$GITHUB_ENV"
 
+      # The shell hook tests start each shell that is installed and skip the
+      # others. With fish 4, which sends the marks itself, the fish test
+      # checks that kc's hook stays out of the way.
+      - name: Install zsh, fish and busybox for the shell hook tests
+        if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends zsh fish busybox
+          zsh --version
+          fish --version
+          busybox | head -1
+
       - name: Run tests
         if: matrix.goos == 'linux' && matrix.goarch == 'amd64'
         env:

@@ -491,6 +491,7 @@ func (a *App) panelCmds() tea.Cmd {
 	// focused here, on the update loop: the shell's emulator changes when
 	// the shell restarts, so no command goroutine may touch it.
 	a.terminal.Focus()
+	a.terminal.SetShellIntegration(a.cfg.Terminal.ShellIntegration)
 	return tea.Batch(
 		a.loadCommandHotkeys(),
 		a.loadHealthConfig(),

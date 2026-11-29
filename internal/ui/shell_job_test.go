@@ -203,6 +203,71 @@ func TestShellWatchDMarksOnly(t *testing.T) {
 	}
 }
 
+// What kc's hook gives a builtin: the D mark of the next prompt follows
+// the late echo of the typed line, and in zsh the PROMPT_SP mark. Neither
+// is the builtin's last line.
+func TestShellWatchDMarksOnlyLastLine(t *testing.T) {
+	const promptSP = "\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m" + "               " + "\r \r"
+	for _, tc := range []struct {
+		name, typed, read, want string
+	}{
+		{name: "bash", typed: "false", read: "\r\n", want: ""},
+		{name: "a late echo", typed: "false", read: "false\r\n", want: ""},
+		{name: "zsh", typed: "false", read: "\x1b[?2004l\r\r\n" + promptSP, want: ""},
+		{name: "zsh with output", typed: "echo hello", read: "\x1b[?2004l\r\r\nhello\r\n" + promptSP, want: "hello"},
+		{name: "output and a late echo", typed: "echo hello", read: "echo hello\r\nhello\r\n", want: "hello"},
+		{name: "the end of a late echo", typed: "false", read: "lse\r\n", want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFakePTYShell()
+			f.out("\x1b]133;D;0\x07$ ")
+			f.w.enter(tc.typed)
+			f.out(tc.read + "\x1b]133;D;1\x07$ ")
+			v := f.w.view()
+			if v.done.seq != 1 || !v.done.haveStatus || v.done.status != 1 {
+				t.Fatalf("view %+v, want the line ended with 1", v)
+			}
+			if v.done.lastLine != tc.want {
+				t.Fatalf("last line %q, want %q", v.done.lastLine, tc.want)
+			}
+		})
+	}
+}
+
+// A command of a shell that sends D marks only, as with kc's hook: kc may
+// read its last line only after the shell took the terminal back, before
+// the D mark. On Linux this lost "error: boom" of sh -c.
+func TestShellWatchDMarksOnlyLateOutput(t *testing.T) {
+	const promptSP = "\x1b[1m\x1b[7m%\x1b[27m\x1b[1m\x1b[0m" + "               " + "\r \r"
+	for _, tc := range []struct{ name, echo, late, want string }{
+		{name: "bash", echo: "\r\n", late: "error: boom\r\n", want: "error: boom"},
+		{name: "zsh", echo: "\r\n", late: "error: boom\r\n" + promptSP, want: "error: boom"},
+		// kc read the start of the echo before Enter, the rest after the
+		// command started.
+		{name: "the end of a late echo", late: "it 3'\r\nerror: boom\r\n", want: "error: boom"},
+		{name: "the end of a late echo without output", late: "it 3'\r\n", want: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFakePTYShell()
+			f.out("\x1b]133;D;0\x07$ ")
+			f.w.enter("sh -c 'exit 3'")
+			f.out(tc.echo)
+			f.fg = 300
+			f.at(shellPollBusy)
+			f.fg = 100
+			f.at(shellPollBusy)
+			f.out(tc.late + "\x1b]133;D;3\x07$ ")
+			v := f.w.view()
+			if v.done.seq != 1 || !v.done.haveStatus || v.done.status != 3 {
+				t.Fatalf("view %+v, want the command ended with 3", v)
+			}
+			if v.done.lastLine != tc.want {
+				t.Fatalf("last line %q, want %q", v.done.lastLine, tc.want)
+			}
+		})
+	}
+}
+
 func TestLastOutputLine(t *testing.T) {
 	for _, tc := range []struct{ out, want string }{
 		{"a\r\nb\r\n", "b"},

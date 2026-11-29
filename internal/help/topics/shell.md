@@ -65,11 +65,52 @@ and `M-t` attaches to its main process.
   holds no process of its own, and a command that ends within a few
   milliseconds may end before kc looks: neither shows.
 - Only the shell knows the exit status. kc reads it from OSC 133 marks
-  (`C` before a command, `D;1` after it with the status), which fish 4
-  sends by itself. bash, zsh and sh send them when your startup files
-  load an integration script, such as the one of your terminal; kc does
-  not change how your shell starts. Without marks the notice says
+  (`C` before a command, `D;1` after it with the status). fish 4 sends
+  them by itself; for bash, zsh, sh, dash, ash and fish 3, kc adds a
+  small hook when it starts the shell (see below). With marks a builtin
+  such as `cd` shows its status too. Without marks the notice says
   `done` and shows what the command printed while it held the terminal.
+
+## How kc gets the exit status
+
+kc starts your shell so that it reads one more small script, as kitty,
+Ghostty and VS Code do. The script first reads your usual startup files,
+then adds one thing: before each prompt the shell prints an invisible
+OSC 133 mark with the status of the last command.
+
+- bash starts as `bash --rcfile ~/.kc/shell/…/kc.bash`. bash still
+  reads `/etc/bash.bashrc` first where the system has one (Debian,
+  Ubuntu, Arch). The script then reads `~/.bashrc` and puts its function
+  first in `PROMPT_COMMAND`. Your own `PROMPT_COMMAND` still sees `$?`
+  and `$_` of your command.
+- zsh starts with `ZDOTDIR` pointing to kc's directory. kc's `.zshenv`
+  sets `ZDOTDIR` back at once and reads yours; zsh then reads your other
+  files as usual. At the first prompt kc's function goes first in
+  `precmd_functions`.
+- sh, dash and ash start with `ENV` pointing to kc's script. It sets
+  `ENV` back, reads the file `ENV` named, and puts the mark in front of
+  `PS1`.
+- fish starts with `-C` and a `fish_postexec` handler; in fish 4 it does
+  nothing.
+- Other shells start unchanged.
+
+Programs you run from the shell see your own `ZDOTDIR` and `ENV`. The
+scripts are written to `~/.kc/shell`, readable only by you.
+
+The status stays unknown when your startup files undo the hook: a
+`.zshrc` that assigns `precmd_functions` as a whole instead of adding to
+it, a `PS1` set again later in sh, or a startup file that runs `exec`
+with another shell. A `PROMPT_COMMAND` hook after kc's that reads
+`PIPESTATUS` sees one status, the command's `$?`. If your startup files
+load your terminal's integration, the shell sends its marks as well;
+that does no harm.
+
+To start the shell exactly as before, set this in `~/.kc/config.yaml`:
+
+```yaml
+terminal:
+  shellIntegration: false
+```
 
 ## cd on the shell line
 

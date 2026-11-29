@@ -17,6 +17,8 @@
 # Optional:
 #   WORKERS      number of kind worker nodes (default 1)
 #   KC_KUBECONFIG  kubeconfig list kc starts with (default the cluster's own)
+#   KC_SHELL     shell of kc's terminal (default /bin/sh); it reads startup
+#                files from the temporary HOME only
 #   ON_EXIT      command the EXIT trap runs after kc is stopped
 
 CONTEXT=kind-$CLUSTER
@@ -166,7 +168,7 @@ launch_kc() {
 	# Assert the target once more, then start kc on the throwaway kubeconfig only.
 	kk true
 	(cd "$LOCAL" && exec env -i PATH="$PATH" HOME="$WORK/home" KUBECONFIG="${KC_KUBECONFIG:-$KCFG}" TZ=UTC LANG=en_US.UTF-8 \
-		SHELL=/bin/sh PS1='$ ' PWD="$LOCAL" EDITOR="${KC_EDITOR:-vi}" \
+		SHELL="${KC_SHELL:-/bin/sh}" PS1='$ ' PWD="$LOCAL" EDITOR="${KC_EDITOR:-vi}" \
 		"$WORK/bin/bubbleheadless" -cols "$COLS" -rows "$ROWS" -- "$WORK/bin/kc" "$@") <"$BH_FIFO" >"$BH_LOG" 2>&1 &
 	bh_pid=$!
 }
