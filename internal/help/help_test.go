@@ -4,6 +4,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -12,6 +14,7 @@ import (
 
 	"github.com/stokaro/kc/internal/help"
 	"github.com/stokaro/kc/pkg/appconfig"
+	tuihelp "github.com/stokaro/kc/tui/help"
 )
 
 // declaredIDs returns the values of the ID constants in ids.go.
@@ -49,11 +52,11 @@ func TestEveryIDHasAPageAndEveryPageAnID(t *testing.T) {
 	t.Parallel()
 	ids := declaredIDs(t)
 	for _, id := range ids {
-		if _, ok := help.Lookup(id); !ok {
+		if _, ok := help.Book().Lookup(id); !ok {
 			t.Errorf("no page topics/%s.md for constant %q", id, id)
 		}
 	}
-	for _, topic := range help.Topics() {
+	for _, topic := range help.Book().Pages() {
 		if !slices.Contains(ids, topic.ID) {
 			t.Errorf("page %s.md has no constant in ids.go", topic.ID)
 		}
@@ -69,9 +72,36 @@ func TestEveryIDHasAPageAndEveryPageAnID(t *testing.T) {
 	}
 }
 
+// The embedded pages read without an error.
+func TestBookReads(t *testing.T) {
+	t.Parallel()
+	sub, err := fs.Sub(os.DirFS("."), "topics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	book, err := tuihelp.NewBook(sub)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := len(book.Pages()), len(help.Book().Pages()); got != want || got < 50 {
+		t.Fatalf("the files hold %d pages, the embedded book %d", got, want)
+	}
+}
+
+// Every page renders in the help window at its full text width and at a
+// narrow one, and every link shows where Tab can select it.
+func TestEveryPageRenders(t *testing.T) {
+	t.Parallel()
+	for _, width := range []int{tuihelp.MaxTextWidth, 40} {
+		if err := help.Book().Check(width); err != nil {
+			t.Errorf("width %d:\n%v", width, err)
+		}
+	}
+}
+
 func TestPagesAreWellFormed(t *testing.T) {
 	t.Parallel()
-	for _, topic := range help.Topics() {
+	for _, topic := range help.Book().Pages() {
 		t.Run(string(topic.ID), func(t *testing.T) {
 			t.Parallel()
 			if topic.Title == "" {
@@ -83,8 +113,8 @@ func TestPagesAreWellFormed(t *testing.T) {
 			if len(strings.TrimSpace(strings.TrimPrefix(topic.Markdown, "# "+topic.Title))) < 40 {
 				t.Error("the page has no text")
 			}
-			for _, link := range help.Links(topic.Markdown) {
-				if _, ok := help.Lookup(link.Target); !ok {
+			for _, link := range tuihelp.Links(topic.Markdown) {
+				if _, ok := help.Book().Lookup(link.Target); !ok {
 					t.Errorf("link %q goes to missing page %q", link.Text, link.Target)
 				}
 			}
@@ -107,58 +137,18 @@ func TestPagesAreWellFormed(t *testing.T) {
 
 func TestIndexLinksEveryPage(t *testing.T) {
 	t.Parallel()
-	index, ok := help.Lookup(help.Index)
+	index, ok := help.Book().Lookup(help.Index)
 	if !ok {
 		t.Fatal("no index page")
 	}
 	linked := make(map[help.ID]bool)
-	for _, l := range help.Links(index.Markdown) {
+	for _, l := range tuihelp.Links(index.Markdown) {
 		linked[l.Target] = true
 	}
-	for _, topic := range help.Topics() {
+	for _, topic := range help.Book().Pages() {
 		if topic.ID != help.Index && !linked[topic.ID] {
 			t.Errorf("the index does not link %s", topic.ID)
 		}
-	}
-}
-
-func TestTargetOf(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		dest string
-		want help.ID
-		ok   bool
-	}{
-		{"row-filter.md", "row-filter", true},
-		{"./row-filter.md", "row-filter", true},
-		{"https://example.com/a.md", "", false},
-		{"../README.md", "", false},
-		{"row-filter.md#keys", "", false},
-		{"row-filter", "", false},
-		{".md", "", false},
-	}
-	for _, tc := range tests {
-		t.Run(tc.dest, func(t *testing.T) {
-			t.Parallel()
-			got, ok := help.TargetOf(tc.dest)
-			if got != tc.want || ok != tc.ok {
-				t.Fatalf("TargetOf(%q) = %q, %v; want %q, %v", tc.dest, got, ok, tc.want, tc.ok)
-			}
-		})
-	}
-}
-
-func TestLinksAndReplaceLinks(t *testing.T) {
-	t.Parallel()
-	md := "See [the filter](row-filter.md), ![img](x.png) and [web](https://x.io)."
-	links := help.Links(md)
-	if len(links) != 1 || links[0] != (help.Link{Text: "the filter", Target: "row-filter"}) {
-		t.Fatalf("Links = %+v", links)
-	}
-	got := help.ReplaceLinks(md, func(text, dest string) string { return "<" + text + "|" + dest + ">" })
-	want := "See <the filter|row-filter.md>, ![img](x.png) and <web|https://x.io>."
-	if got != want {
-		t.Fatalf("ReplaceLinks = %q, want %q", got, want)
 	}
 }
 
@@ -166,7 +156,7 @@ func TestLinksAndReplaceLinks(t *testing.T) {
 // added to a table needs the page written again.
 func TestKeysPageIsGenerated(t *testing.T) {
 	t.Parallel()
-	page, ok := help.Lookup(help.Keys)
+	page, ok := help.Book().Lookup(help.Keys)
 	if !ok {
 		t.Fatal("no Keys page")
 	}
@@ -180,7 +170,7 @@ func TestKeysPageIsGenerated(t *testing.T) {
 // keeps custom hotkeys off kc's keys, so a new key is listed or fails here.
 func TestKeysPageListsEveryBuiltinKey(t *testing.T) {
 	t.Parallel()
-	page, ok := help.Lookup(help.Keys)
+	page, ok := help.Book().Lookup(help.Keys)
 	if !ok {
 		t.Fatal("no Keys page")
 	}
@@ -227,60 +217,60 @@ func TestKeysPageListsEveryBuiltinKey(t *testing.T) {
 
 func TestSearch(t *testing.T) {
 	t.Parallel()
-	matches := help.Search("port forward")
+	matches := help.Book().Search("port forward")
 	if len(matches) < 3 {
 		t.Fatalf("Search(port forward) found %d pages", len(matches))
 	}
-	if first := matches[0].Topic.ID; first != help.PortForward {
+	if first := matches[0].Page.ID; first != help.PortForward {
 		t.Errorf("first match %q, want the page whose title holds the text", first)
 	}
 	titles := true // the pages whose title holds the text come first
 	for i, m := range matches {
 		if !strings.Contains(strings.ToLower(m.Line), "port forward") {
-			t.Errorf("match %d (%s) quotes %q, which does not hold the text", i, m.Topic.ID, m.Line)
+			t.Errorf("match %d (%s) quotes %q, which does not hold the text", i, m.Page.ID, m.Line)
 		}
 		if strings.ContainsAny(m.Line, "`[]") || len([]rune(m.Line)) > 66 {
-			t.Errorf("match %d (%s) quotes %q: markup, or longer than the excerpt", i, m.Topic.ID, m.Line)
+			t.Errorf("match %d (%s) quotes %q: markup, or longer than the excerpt", i, m.Page.ID, m.Line)
 		}
-		inTitle := strings.Contains(strings.ToLower(m.Topic.Title), "port forward")
+		inTitle := strings.Contains(strings.ToLower(m.Page.Title), "port forward")
 		switch {
 		case inTitle && !titles:
-			t.Errorf("match %d (%s) has the text in its title but ranks below one without", i, m.Topic.ID)
+			t.Errorf("match %d (%s) has the text in its title but ranks below one without", i, m.Page.ID)
 		case !inTitle && !titles && m.Count > matches[i-1].Count:
-			t.Errorf("match %d (%s, %d) ranks below one with fewer matches", i, m.Topic.ID, m.Count)
+			t.Errorf("match %d (%s, %d) ranks below one with fewer matches", i, m.Page.ID, m.Count)
 		}
 		titles = titles && inTitle
 	}
 	// A link counts by its text, not its target: "row-filter.md" is in
 	// many pages, "row-filter" in the text of none.
-	if got := help.Search("row-filter.md"); len(got) != 0 {
+	if got := help.Book().Search("row-filter.md"); len(got) != 0 {
 		t.Errorf("Search(row-filter.md) found %d pages; link targets must not count", len(got))
 	}
-	if got := help.Search("  "); got != nil {
+	if got := help.Book().Search("  "); got != nil {
 		t.Errorf("an empty search found %d pages", len(got))
 	}
 }
 
 func TestSearchPage(t *testing.T) {
 	t.Parallel()
-	md := help.SearchPage("Copy path")
+	md := help.Book().SearchPage("Copy path")
 	if !strings.HasPrefix(md, "# Search: `Copy path`\n") {
 		t.Fatalf("page starts %q", strings.SplitN(md, "\n", 2)[0])
 	}
-	links := help.Links(md)
+	links := tuihelp.Links(md)
 	if len(links) == 0 {
 		t.Fatalf("no links:\n%s", md)
 	}
 	for _, l := range links {
-		if _, ok := help.Lookup(l.Target); !ok {
+		if _, ok := help.Book().Lookup(l.Target); !ok {
 			t.Errorf("link %q goes to missing page %q", l.Text, l.Target)
 		}
 	}
-	none := help.SearchPage("no page holds `this`")
+	none := help.Book().SearchPage("no page holds `this`")
 	if !strings.Contains(none, "No page holds") || strings.Count(none, "`")%2 != 0 {
 		t.Fatalf("page for no match:\n%s", none)
 	}
-	if links := help.Links(none); len(links) != 1 || links[0].Target != help.Index {
+	if links := tuihelp.Links(none); len(links) != 1 || links[0].Target != help.Index {
 		t.Fatalf("page for no match links %+v, want the index", links)
 	}
 }

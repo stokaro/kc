@@ -15,6 +15,7 @@
 //   - dialog: the widgets and the key handling of mc's dialogs.
 //   - menubar: the F9 pull-down menu bar.
 //   - viewer: the F3 text viewer, for text in memory and for paged files.
+//   - help: the F1 help, a book of linked Markdown pages with search.
 //   - pagedfile: block-wise reading of files too large for memory.
 //   - overlay: one block of terminal text drawn over another.
 //   - styles: the colors and styles of the mc look.

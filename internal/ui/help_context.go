@@ -9,6 +9,7 @@ import (
 
 	"github.com/stokaro/kc/internal/help"
 	"github.com/stokaro/kc/internal/models"
+	tuihelp "github.com/stokaro/kc/tui/help"
 )
 
 // F1 opens the help page of what has focus, as in mc: the dialog on top,
@@ -276,10 +277,10 @@ func (a *App) helpBackdrop() string {
 }
 
 // helpWindowSize returns the help window for a screen: at most
-// helpWindowWidth wide, else the screen less a margin, and most of the
+// tuihelp.WindowWidth wide, else the screen less a margin, and most of the
 // height.
 func helpWindowSize(width, height int) (winW, winH int) {
-	winW = min(helpWindowWidth, width-4)
+	winW = min(tuihelp.WindowWidth, width-4)
 	if winW < 30 {
 		winW = width
 	}

@@ -1,18 +1,18 @@
 package ui
 
-// White-box: these tests drive the App's F1 path and read the help
-// window's state (page, links, history), which the screen shows only as
-// colors.
+// White-box: these tests drive the App's F1 path and read which page the
+// help window shows. The viewer's own keys, links and colors are tested
+// in tui/help.
 
 import (
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/help"
+	tuihelp "github.com/stokaro/kc/tui/help"
 )
 
 func helpTestApp(t *testing.T, width, height int) *App {
@@ -88,8 +88,8 @@ func TestHelpWindowIsNarrowAndCenteredOnAWideScreen(t *testing.T) {
 	lines := helpScreen(a)
 	left, right, top, bottom := helpBox(t, lines)
 	boxW := right - left + 1
-	if boxW > helpWindowWidth {
-		t.Fatalf("help window is %d columns wide, want at most %d", boxW, helpWindowWidth)
+	if boxW > tuihelp.WindowWidth {
+		t.Fatalf("help window is %d columns wide, want at most %d", boxW, tuihelp.WindowWidth)
 	}
 	if lm, rm := left, width-1-right; lm-rm > 2 || rm-lm > 2 {
 		t.Fatalf("help window not centered: %d columns left of it, %d right", lm, rm)
@@ -97,17 +97,13 @@ func TestHelpWindowIsNarrowAndCenteredOnAWideScreen(t *testing.T) {
 	if bottom-top+1 < height/2 {
 		t.Fatalf("help window is %d rows high on a %d-row screen", bottom-top+1, height)
 	}
-	if got := a.helpViewer.TextWidth(); got != helpTextWidth {
-		t.Fatalf("text width = %d, want %d", got, helpTextWidth)
+	if got := a.helpViewer.TextWidth(); got != tuihelp.MaxTextWidth {
+		t.Fatalf("text width = %d, want %d", got, tuihelp.MaxTextWidth)
 	}
-	for n, line := range a.helpViewer.lines {
-		if w := ansi.StringWidth(line); w > helpTextWidth {
-			t.Fatalf("line %d is %d columns wide, want at most %d: %q", n, w, helpTextWidth, ansi.Strip(line))
-		}
-	}
+	// The text and the blank column before it.
 	for y := top + 1; y < bottom; y++ {
 		inner := []rune(lines[y])[left+1 : right]
-		if text := strings.TrimRight(string(inner), " "); len([]rune(text)) > helpTextWidth+helpPadX {
+		if text := strings.TrimRight(string(inner), " "); len([]rune(text)) > tuihelp.MaxTextWidth+1 {
 			t.Fatalf("row %d of the window holds %d columns of text", y, len([]rune(text)))
 		}
 	}
@@ -121,31 +117,42 @@ func TestHelpWindowUsesANarrowScreen(t *testing.T) {
 	t.Parallel()
 	a := helpTestApp(t, 60, 24)
 	a.showHelp(help.Index)
-	left, right, _, _ := helpBox(t, helpScreen(a))
+	lines := helpScreen(a)
+	left, right, top, bottom := helpBox(t, lines)
 	if w := right - left + 1; w > 60 || w < 50 {
 		t.Fatalf("help window is %d columns on a 60-column screen", w)
 	}
-	for n, line := range a.helpViewer.lines {
-		if w := ansi.StringWidth(line); w > a.helpViewer.TextWidth() {
-			t.Fatalf("line %d is %d columns wide, text width %d", n, w, a.helpViewer.TextWidth())
+	// The text wraps inside the frame, less a blank column on each side.
+	if got, want := a.helpViewer.TextWidth(), right-left-1-2; got != want {
+		t.Fatalf("text width = %d in a window of %d columns, want %d", got, right-left+1, want)
+	}
+	for y := top + 1; y < bottom; y++ {
+		inner := []rune(lines[y])[left+1 : right]
+		if text := strings.TrimRight(string(inner), " "); len([]rune(text)) > a.helpViewer.TextWidth()+1 {
+			t.Fatalf("row %d of the window holds %d columns of text: %q", y, len([]rune(text)), text)
 		}
 	}
 }
 
+// The keys of the help window reach the viewer, and F10 closes the
+// dialog through the viewer's close function.
 func TestHelpLinksPrevIndexAndQuit(t *testing.T) {
 	t.Parallel()
 	a := helpTestApp(t, 120, 40)
 	a.showHelp(help.Index)
 	viewString(a.View()) // lay out the window
 	v := a.helpViewer
-	if v.Page() != help.Index || len(v.links) == 0 {
-		t.Fatalf("page %q with %d links", v.Page(), len(v.links))
+	if v.Page() != help.Index {
+		t.Fatalf("page %q, want the index", v.Page())
 	}
 	helpPress(a, tea.KeyTab)
-	target := v.links[v.focus].target
 	helpPress(a, tea.KeyEnter)
-	if v.Page() != target {
-		t.Fatalf("Enter on a link to %q shows %q", target, v.Page())
+	followed := v.Page()
+	if followed == help.Index {
+		t.Fatal("Enter on a link stayed on the index")
+	}
+	if _, ok := help.Book().Lookup(followed); !ok {
+		t.Fatalf("Enter on a link shows %q, which is not a page", followed)
 	}
 	helpPress(a, tea.KeyF3)
 	if v.Page() != help.Index {
@@ -159,38 +166,12 @@ func TestHelpLinksPrevIndexAndQuit(t *testing.T) {
 	if v.Page() != help.Index {
 		t.Fatalf("F2 shows %q, want the index", v.Page())
 	}
+	if bar := helpScreen(a)[39]; !strings.Contains(bar, "Prev") || !strings.Contains(bar, "Search") {
+		t.Fatalf("key bar = %q, want the viewer's keys", bar)
+	}
 	helpPress(a, tea.KeyF10)
 	if a.modalManager.IsModalVisible() {
 		t.Fatal("F10 did not close the help")
-	}
-}
-
-func TestHelpLinkClick(t *testing.T) {
-	t.Parallel()
-	v := NewHelpViewer(help.Index)
-	v.SetDimensions(helpTextWidth+2*helpPadX, 40)
-	l := v.links[2]
-	s := l.spans[0]
-	v.Update(tea.MouseReleaseMsg(tea.Mouse{X: s.start + helpPadX, Y: s.line - v.scroll, Button: tea.MouseLeft}))
-	if v.Page() != l.target {
-		t.Fatalf("a click on the link to %q shows %q", l.target, v.Page())
-	}
-}
-
-func TestHelpLinksAreColored(t *testing.T) {
-	t.Parallel()
-	v := NewHelpViewer(help.Index)
-	v.SetDimensions(helpTextWidth+2*helpPadX, 60)
-	screen := viewString(v.View())
-	on := func(style lipgloss.Style) string {
-		seq, _, _ := strings.Cut(style.Render("X"), "X")
-		return seq
-	}
-	if !strings.Contains(screen, on(helpLinkSelStyle)) {
-		t.Fatal("the selected link is not white on blue")
-	}
-	if !strings.Contains(screen, helpLinkStyle.Render("Panels and object lists")) {
-		t.Fatal("a link is not black on cyan")
 	}
 }
 
@@ -231,7 +212,7 @@ func TestF1InADialogOpensItsPageAndKeepsTheDialog(t *testing.T) {
 func TestEscOneInADialogOpensHelp(t *testing.T) {
 	t.Parallel()
 	mm := NewModalManager(nil)
-	modal := NewModal("Filter", NewHelpViewer(help.Index))
+	modal := NewModal("Filter", newHelpWindow(help.Index))
 	modal.SetCloseOnSingleEsc(false) // as a dialog with a text field
 	mm.Register(rowFilterModal, modal)
 	var opened help.ID

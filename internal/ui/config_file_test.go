@@ -172,7 +172,7 @@ func TestConfigFileEditRunsTheEditorAndChecksTheFile(t *testing.T) {
 // keys, C-w, C-u, the marks and the like.
 func TestEveryMenuKeyIsOnTheKeysPage(t *testing.T) {
 	app := newMenuTestApp(t)
-	page, ok := help.Lookup(help.Keys)
+	page, ok := help.Book().Lookup(help.Keys)
 	if !ok {
 		t.Fatal("no Keys page")
 	}
