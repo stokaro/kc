@@ -146,3 +146,9 @@ packages fit together.
 tui is licensed under the [Apache License 2.0](LICENSE), like the rest of
 the repository. `LICENSE` and `NOTICE` in this directory are copies of the
 repository's.
+
+The `overlay` package is adapted from
+[bubbletea-overlay](https://github.com/rmhubbert/bubbletea-overlay), which
+is under the MIT License. Its license text is kept next to the code, in
+[overlay/LICENSE.bubbletea-overlay](overlay/LICENSE.bubbletea-overlay),
+and [NOTICE](NOTICE) names it.

@@ -28,6 +28,10 @@ this file adds what differs here. Paths are relative to the repository root.
   `ExampleBigTable`; `tui/readme_test.go` keeps them the same.
   `tui/LICENSE` and `tui/NOTICE` are copies of the root files, and
   `make check-tui` fails when they differ.
+- Code adapted from another project keeps that project's license text,
+  copyright line included, next to the code (as
+  `tui/overlay/LICENSE.bubbletea-overlay`), says so in its comments, and
+  gets a paragraph in the root `NOTICE` and its copy.
 - kc's go.mod requires a tagged tui version. Never add a `replace` for tui,
   and never require a version that is not tagged. Tags and bumps follow
   [docs/RELEASING.md](../docs/RELEASING.md).

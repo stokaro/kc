@@ -13,5 +13,7 @@
 // Model does the same for two values with a View method, such as two
 // Bubble Tea models, and is itself a tea.Model.
 //
-// The code is adapted from github.com/rmhubbert/bubbletea-overlay (MIT).
+// The code is adapted from github.com/rmhubbert/bubbletea-overlay,
+// Copyright (c) 2024 Hubby, under the MIT License. The license text is in
+// LICENSE.bubbletea-overlay in this directory.
 package overlay
