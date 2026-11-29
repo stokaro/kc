@@ -198,13 +198,22 @@ func (m *Model) targetLines(v *view, w, h int) (lines []string, at []int, hidden
 		lines []string
 		item  int
 	}
-	var blocks []block
-	focused := v.focus == widgetTargets
-	for i, it := range items {
-		sel := focused && i == v.sel
-		blocks = append(blocks, block{lines: itemLines(it, sel, cols, w, nameShown(v)), item: i})
-	}
 	first, rows := 0, h-1
+	focused := v.focus == widgetTargets
+	build := func(inline bool) (blocks []block, used int) {
+		for i, it := range items {
+			sel := focused && i == v.sel
+			b := block{lines: itemLines(it, sel, cols, w, nameShown(v), inline), item: i}
+			blocks, used = append(blocks, b), used+len(b.lines)
+		}
+		return blocks, used
+	}
+	// A list too long for its frame writes each problem after the name,
+	// so every row takes one line.
+	blocks, need := build(false)
+	if need > rows {
+		blocks, _ = build(true)
+	}
 	for {
 		used := 0
 		last := first
@@ -384,14 +393,15 @@ func podsOf(v *view, wl *models.InfoWorkload, cols listCols, w int) []string {
 	lines := []string{"", headStyle().Render(fit("Pods of "+workloadKind(wl.GVR)+" "+wl.Name+" (Enter to open)", w))}
 	for _, p := range unwellFirst(v.now.PodRows) {
 		if p.Owner != nil && *p.Owner == *wl {
-			lines = append(lines, itemLines(targetItem{row: p}, false, cols, w, nameFlags{})...)
+			lines = append(lines, itemLines(targetItem{row: p}, false, cols, w, nameFlags{}, false)...)
 		}
 	}
 	return lines
 }
 
-// itemLines draws one item: its numbers, and under them what is not well.
-func itemLines(it targetItem, sel bool, cols listCols, w int, f nameFlags) []string {
+// itemLines draws one item: its numbers, and under them what is not well,
+// or with inline, what is not well after the name on the same line.
+func itemLines(it targetItem, sel bool, cols listCols, w int, f nameFlags, inline bool) []string {
 	if it.up {
 		text := ".. up to " + it.target.Title()
 		if sel {
@@ -409,10 +419,19 @@ func itemLines(it targetItem, sel bool, cols listCols, w int, f nameFlags) []str
 	if r.Ready < r.Pods {
 		readySt = badStyle()
 	}
+	probSt := badStyle()
 	if sel {
-		base, readySt, cpuSt, memSt = curStyle(), curStyle(), curStyle(), curStyle()
+		base, readySt, cpuSt, memSt, probSt = curStyle(), curStyle(), curStyle(), curStyle(), curStyle()
 	}
-	line := base.Render(pad(truncateMiddle(name, cols.nameW-1), cols.nameW)) + readySt.Render(lpad(ready, colReady))
+	p := problemText(r)
+	var line string
+	if inline && p != "" {
+		n, after := problemAfterName(name, p, cols.nameW)
+		line = base.Render(n) + probSt.Render(after)
+	} else {
+		line = base.Render(pad(truncateMiddle(name, cols.nameW-1), cols.nameW))
+	}
+	line += readySt.Render(lpad(ready, colReady))
 	if cols.cpu {
 		line += base.Render(lpad(cpu, colCPU)) + cpuSt.Render(lpad(cpuPct, colPct))
 	}
@@ -424,14 +443,23 @@ func itemLines(it targetItem, sel bool, cols listCols, w int, f nameFlags) []str
 		line += curStyle().Render(strings.Repeat(" ", max(0, w-lipgloss.Width(line))))
 	}
 	out := []string{line}
-	if p := problemText(r); p != "" {
-		st := badStyle()
-		if sel {
-			st = curStyle()
-		}
-		out = append(out, st.Render(fit("  ⚠ "+p, w)))
+	if p != "" && !inline {
+		out = append(out, probSt.Render(fit("  ⚠ "+p, w)))
 	}
 	return out
+}
+
+// problemAfterName fills a name column of nameW cells with the name and
+// the problem after it: "checkout  ⚠ ImagePullBackOff". The name gives up
+// its middle so that the mark always shows; the problem is cut at the
+// end. The last cell stays blank, as under a name alone.
+func problemAfterName(name, problem string, nameW int) (namePart, after string) {
+	const gap = "  "
+	room := nameW - 1
+	n := truncateMiddle(name, min(ansi.StringWidth(name), room-len(gap)-2))
+	namePart = n + gap
+	after = truncate("⚠ "+problem, max(0, room-ansi.StringWidth(namePart)))
+	return namePart, pad(after, nameW-ansi.StringWidth(namePart))
 }
 
 // problemText says in words what is not well with a row, or "".

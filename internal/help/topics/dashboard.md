@@ -24,8 +24,12 @@ once; `Esc` steps back one level at a time.
   `not ready`. The first row, `.. up to …`, goes back to the parent.
   Rows with a problem come first, then rows whose only trouble is an
   OOM kill, then the others; each group keeps the order by memory used.
-  When the frame is too short for every row, its bottom border says how
-  many it does not show: `+3 more`.
+  When the frame is too short for every row, a row with a problem names
+  it after the name on the same line (`checkout  ⚠ ImagePullBackOff`),
+  cut where the name column ends, and the bottom border says how many
+  rows it does not show: `+3 more`. Under the charts (from 80 to 119
+  columns) the list gets four rows before the charts get more than
+  three plot rows.
   Names keep their full width: a narrow list drops the Restarts
   column, then CPU, before it shortens a name. When the workloads leave
   room, the pods of the selected one are listed under them, and then

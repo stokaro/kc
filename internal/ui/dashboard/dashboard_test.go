@@ -783,9 +783,8 @@ func TestLaneUnderSideBySideCharts(t *testing.T) {
 // TestShortListShowsThePodsOfTheSelection: a namespace with few
 // workloads uses the rest of the list for the pods of the selected one.
 // TestUnwellWorkloadsComeFirst: the workloads that are not well are
-// listed first, whatever memory they use, so at 80x24, where the box has
-// room for two lines, the crash-looping one shows and the box says how
-// many rows it cut.
+// listed first, whatever memory they use, so in a box too short for all
+// rows the crash-looping one shows and the box says how many rows it cut.
 func TestUnwellWorkloadsComeFirst(t *testing.T) {
 	t.Parallel()
 	jobGVR := schema.GroupVersionResource{Group: "batch", Version: "v1", Resource: "jobs"}
@@ -804,14 +803,17 @@ func TestUnwellWorkloadsComeFirst(t *testing.T) {
 		workload(jobGVR, "bigjob", 2, 200<<20, "", 0),
 		workload(deployGVR, "cache", 2, 100<<20, "", 1),
 		workload(deployGVR, "report", 0, 10<<20, "CrashLoopBackOff", 0),
+		workload(deployGVR, "idle", 2, 5<<20, "", 0),
 	}
 	scope := dashboard.Target{Kind: dashboard.KindScope, Namespace: "batch"}
 	f := &fakes{now: t0, amounts: a}
 
-	m := open(t, f, false, scope, 80, 24)
-	lines := screen(t, m, 80, 24)
-	requireText(t, lines, "Workloads in batch", "Deployment report", "⚠ CrashLoopBackOff", "+3 more · 4 workloads")
-	if contains(lines, "worker") {
+	// At 80x24 the box has four rows: the failing workload is the first,
+	// and the healthy one that uses the least memory is cut.
+	m := open(t, f, false, scope, 80, 23)
+	lines := screen(t, m, 80, 23)
+	requireText(t, lines, "Workloads in batch", "Deployment report  ⚠ CrashLoop", "+1 more · 5 workloads")
+	if contains(lines, "idle") {
 		t.Errorf("a healthy workload is listed before the failing one:\n%s", strings.Join(lines, "\n"))
 	}
 	if act := key(t, m, "o"); act.Open == nil || act.Open.Name != "report" {
@@ -956,4 +958,74 @@ func TestShortListShowsTheContainers(t *testing.T) {
 		"  app  ready  2 restarts  running since 09:00:00",
 		"    last stopped 09:00:00: OOMKilled, exit 137",
 		"  sidecar  not ready  5 restarts  ", "    waiting: CrashLoopBackOff")
+}
+
+// TestShortScreenListsFourWorkloads: on an 80x24 terminal (the App gives
+// the dashboard 23 rows and draws the F-key bar under them) the list
+// used to show one workload: a box of two lines, the failing workload's
+// row and its problem line. The list now gets four rows before the charts
+// get more than three plot rows, and when the rows do not all fit, a row
+// that is not well names its problem after its name. A list with room
+// for every row keeps the problem on a line of its own.
+func TestShortScreenListsFourWorkloads(t *testing.T) {
+	t.Parallel()
+	workload := func(name string, ready int, mem float64, problem string) models.UsageRow {
+		return models.UsageRow{
+			Workload: &models.InfoWorkload{GVR: deployGVR, Namespace: "shop", Name: name}, Namespace: "shop", Name: name,
+			Pods: 1, Ready: ready, Measured: 1, Problem: problem,
+			CPU:    models.ResourceAmount{Used: 0.01, UsedKnown: true, Requests: 0.1},
+			Memory: models.ResourceAmount{Used: mem, UsedKnown: true, Requests: 64 << 20},
+		}
+	}
+	a := measured()
+	a.Rows = []models.UsageRow{
+		workload("catalog", 1, 40<<20, ""),
+		workload("web", 1, 30<<20, ""),
+		workload("api", 1, 20<<20, ""),
+		workload("loadgen", 1, 10<<20, ""),
+		workload("checkout", 0, 0, "ImagePullBackOff"),
+		workload("payments", 0, 0, "Pending"),
+	}
+	scope := dashboard.Target{Kind: dashboard.KindScope, Namespace: "shop"}
+	f := &fakes{now: t0, amounts: a}
+	m := open(t, f, false, scope, 80, 23)
+	lines := screen(t, m, 80, 23)
+	rows := 0
+	for _, l := range lines {
+		for _, r := range a.Rows {
+			if strings.HasPrefix(l, "│"+r.Name+" ") {
+				rows++
+			}
+		}
+	}
+	if rows < 4 {
+		t.Errorf("the list shows %d workloads at 80x24, want 4:\n%s", rows, strings.Join(lines, "\n"))
+	}
+	requireText(t, lines, "│checkout  ⚠ ImagePullBackOff", "│payments  ⚠ Pending", "+2 more · 6 workloads")
+	for _, l := range lines {
+		if strings.HasPrefix(strings.TrimLeft(l, "│"), "  ⚠") {
+			t.Errorf("a problem has a line of its own in a list that is cut: %q", l)
+		}
+	}
+	// Every widget shows, and the charts keep nine rows: their frame, a
+	// legend of three lines, three plot rows and the time axis.
+	for _, label := range []string{"CPU, cores", "Memory", "Events", "Workloads in shop"} {
+		requireText(t, lines, label)
+	}
+	top, bottom := -1, -1
+	for i, l := range lines {
+		switch {
+		case top < 0 && strings.HasPrefix(l, "┌─ CPU"):
+			top = i
+		case top >= 0 && bottom < 0 && strings.HasPrefix(l, "└"):
+			bottom = i
+		}
+	}
+	if top < 0 || bottom-top+1 < 9 {
+		t.Errorf("the CPU chart is %d rows high at 80x24, want 9:\n%s", bottom-top+1, strings.Join(lines, "\n"))
+	}
+
+	// With room for every row the problem keeps its own line.
+	m = open(t, f, false, scope, 150, 42)
+	requireText(t, screen(t, m, 150, 42), "│checkout ", "│  ⚠ ImagePullBackOff", "│  ⚠ Pending")
 }

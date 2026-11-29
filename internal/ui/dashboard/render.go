@@ -31,6 +31,12 @@ const (
 	minEventsHeight = 6
 	// minListHeight is the target list with a header and two rows.
 	minListHeight = 5
+	// shortListHeight is the target list with a header and four rows: the
+	// least it gets below the charts while they keep roomyChartHeight.
+	shortListHeight = 7
+	// roomyChartHeight is a chart's frame with a legend wrapped to three
+	// lines over three plot rows, as at 80x24.
+	roomyChartHeight = 9
 	// labelWidth is the value label width a range read assumes.
 	labelWidth = 6
 )
@@ -77,8 +83,11 @@ func layout(v *view, w, h int) map[widget]rect {
 		out[widgetEvents] = rect{x: lw, y: y0 + 2*ch, w: rw, h: body - 2*ch}
 		return out
 	case w >= sideWidth:
-		listH := min(10, max(minListHeight, body/4))
 		evH := min(10, max(minEventsHeight, body/4))
+		// A short screen gives the list four rows before the charts get
+		// more than three plot rows; from 30 rows a quarter is more.
+		listH := min(10, max(shortListHeight, body/4))
+		listH = max(minListHeight, min(listH, body-evH-roomyChartHeight))
 		ch := body - listH - evH
 		if ch < minChartHeight {
 			break
