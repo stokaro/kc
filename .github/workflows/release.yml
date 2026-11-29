@@ -57,6 +57,16 @@ jobs:
       - name: kc builds and tests with its go.mod alone
         run: make release-check
 
+      # Without a name, GoReleaser takes the newest tag, which may be a
+      # tui/v* tag: not a valid kc version, and GoReleaser OSS cannot ignore a
+      # tag prefix. Name the latest kc tag, as the release job does.
+      - name: Name the latest kc tag
+        run: |
+          set -eu
+          tag="$(git describe --tags --abbrev=0 --match 'v[0-9]*')"
+          echo "GORELEASER_CURRENT_TAG=${tag}" >> "$GITHUB_ENV"
+          echo "snapshot after ${tag}"
+
       - name: Check the GoReleaser configuration
         uses: goreleaser/goreleaser-action@v7
         with:
