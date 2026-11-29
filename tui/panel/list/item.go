@@ -1,12 +1,12 @@
 package list
 
 import (
-	models "github.com/stokaro/kc/internal/models"
+	"github.com/stokaro/kc/tui/panel"
 )
 
 // Item mirrors panel row metadata stored in list widgets.
 type Item struct {
-	models.Item
+	panel.Item
 	Name     string
 	Selected bool
 }

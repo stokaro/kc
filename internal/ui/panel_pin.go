@@ -191,12 +191,13 @@ func (p *Panel) Freeze(ctx context.Context, at time.Time, reason string) {
 		}
 		return
 	}
-	info := p.widgetFrameInfo(ctx, p.width)
+	size := p.ContentSize()
+	info := p.WidgetFrameInfo(ctx, size.Width)
 	var content string
 	if tv, ok := p.ensureActiveWidget(ctx).(panelcontent.TextViewer); ok {
 		// The widget goes on replacing its images; the still picture
 		// keeps their text.
-		content = viewString(tv.TextView(ctx, panelcontent.Frame{Size: panelcontent.Size{Width: p.width, Height: p.height}}))
+		content = viewString(tv.TextView(ctx, panelcontent.Frame{Size: size}))
 	} else {
 		content = viewString(p.renderContentFocused(ctx, false))
 	}

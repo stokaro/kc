@@ -1,15 +1,12 @@
 package list
 
 import (
-	"errors"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	kccluster "github.com/stokaro/kc/internal/cluster"
-	"github.com/stokaro/kc/internal/kubeerr"
-	models "github.com/stokaro/kc/internal/models"
+	"github.com/stokaro/kc/tui/panel"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
@@ -25,68 +22,29 @@ type Notice struct {
 	Pending bool
 }
 
-// Hints of the notices, by what helps.
-const (
-	hintConnection = "C-r retries · Context... (Left/Right menu) picks another"
-	hintForbidden  = "C-r reads again"
-	hintNamespace  = "Namespace... (Left/Right menu) picks another"
-	hintRetry      = "C-r retries"
-)
-
-// NoticeFor is the notice for err, the reason a folder lists nothing.
-func NoticeFor(err error) Notice {
-	if err == nil {
-		return Notice{}
-	}
-	if loading, ok := errors.AsType[*models.ListLoading](err); ok {
-		return Notice{Problem: upperFirst(loading.Error()) + "…", Pending: true}
-	}
-	kind := kubeerr.KindOf(err)
-	if kind == kubeerr.KindOther && errors.Is(err, kccluster.ErrDiscoveryPending) {
-		return Notice{Problem: "Reading the API discovery…", Pending: true}
-	}
-	n := Notice{Problem: kubeerr.Describe(err)}
-	switch {
-	case kind.Connection():
-		n.Hint = hintConnection
-	case kind == kubeerr.KindForbidden:
-		n.Hint = hintForbidden
-	case kind == kubeerr.KindNamespaceMissing:
-		n.Hint = hintNamespace
-	default:
-		n.Hint = hintRetry
-	}
-	return n
-}
-
-// upperFirst returns s with its first letter in upper case.
-func upperFirst(s string) string {
-	if s == "" {
-		return s
-	}
-	return strings.ToUpper(s[:1]) + s[1:]
-}
-
 // SetNotice sets what the list says while it shows no folder and has no
 // items, such as why kc has no connection; the zero Notice clears it.
-// A folder's own problem (models.ProblemFolder) takes its place once the
+// A folder's own problem (panel.ProblemFolder) takes its place once the
 // list shows a folder.
 func (w *Widget) SetNotice(n Notice) { w.notice = n }
 
 // folderNotice is the notice of the folder the list shows, if any.
 func (w *Widget) folderNotice() Notice {
-	pf, ok := w.folder.(models.ProblemFolder)
+	pf, ok := w.folder.(panel.ProblemFolder)
 	if !ok {
 		return Notice{}
 	}
-	return NoticeFor(pf.ListProblem())
+	return w.noticeFor(pf.ListProblem())
 }
+
+// problemColor is the red of a notice's problem line.
+var problemColor = lipgloss.Color("#FF5C5C")
 
 // noticeStyles are the styles of the problem and the hint lines.
 func noticeStyles() (problem, hint lipgloss.Style) {
 	pal := uistyles.Current()
 	base := lipgloss.NewStyle().Background(pal.Background)
-	return base.Foreground(models.NotReadyStyle().GetForeground()).Bold(true), base.Foreground(pal.Foreground)
+	return base.Foreground(problemColor).Bold(true), base.Foreground(pal.Foreground)
 }
 
 // noticeLines wraps n to width cells, one space in from the left edge

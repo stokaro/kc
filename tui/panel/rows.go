@@ -2,6 +2,7 @@ package panel
 
 import (
 	"context"
+	"time"
 
 	"github.com/stokaro/kc/tui/table"
 )
@@ -80,4 +81,38 @@ type DirtyObservable interface {
 // of viewer.Metadata, which choose the syntax highlighting.
 type Viewable interface {
 	ViewContent() (title, body, lang, mime, filename string, err error)
+}
+
+// ProblemFolder is a folder that can say why it lists nothing, or nothing
+// of what the user looked for, such as the error of its last read. The
+// list draws it where the rows would be, instead of an empty list that
+// reads as "there is nothing here". ListProblem reads memory only; the
+// list calls it while drawing. It is nil when there is nothing to say.
+type ProblemFolder interface {
+	ListProblem() error
+}
+
+// StaleFolder is a folder that can say that the rows it shows are left
+// from an earlier read: the reads since then failed. The list keeps the
+// rows, draws them grey and names the outage in the frame. Stale reads
+// memory only; the list calls it while drawing.
+type StaleFolder interface {
+	// Stale returns when the reads began to fail and the last error, or
+	// the zero time while the rows are current.
+	Stale() (since time.Time, err error)
+}
+
+// SortMark is the column a folder is sorted by.
+type SortMark struct {
+	// Column is the index into Folder.Columns.
+	Column int
+	Desc   bool
+}
+
+// Sorted is a folder sorted by one of its columns: the list marks that
+// column's title with an arrow, as mc marks the sort column.
+type Sorted interface {
+	// SortMark returns the sorted column, or false when no shown column
+	// is the sort key.
+	SortMark() (SortMark, bool)
 }

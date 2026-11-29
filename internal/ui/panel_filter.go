@@ -24,7 +24,7 @@ var rowFilterStyle = lipgloss.NewStyle().Background(lipgloss.Yellow).Foreground(
 
 // rowFilterFolder returns the panel's folder when it can filter rows.
 func (p *Panel) rowFilterFolder() (models.RowFilterable, bool) {
-	if p.mode != PanelModeList {
+	if p.Mode() != PanelModeList {
 		return nil, false
 	}
 	f, ok := p.Folder().(models.RowFilterable)

@@ -274,7 +274,7 @@ func (p *Panel) actionAllowed(ctx context.Context, action PanelAction) bool {
 // (ADR 0384).
 func (p *Panel) modeDropsKey(msg tea.Msg) bool {
 	key, ok := msg.(tea.KeyMsg)
-	return ok && key.String() == "f7" && followerMode(p.mode)
+	return ok && key.String() == "f7" && followerMode(p.Mode())
 }
 
 func (p *Panel) invokeActionIfAllowed(ctx context.Context, action PanelAction) tea.Cmd {
@@ -296,7 +296,7 @@ func (p *Panel) invokeActionIfAllowed(ctx context.Context, action PanelAction) t
 // Logs mode F2 opens the options, as in the fullscreen logs viewer; the
 // panel shows no rows a user menu could act on.
 func (p *Panel) modeAction(action PanelAction) PanelAction {
-	if action == PanelActionMenu && p.mode == PanelModeLogs {
+	if action == PanelActionMenu && p.Mode() == PanelModeLogs {
 		return PanelActionOptions
 	}
 	return action

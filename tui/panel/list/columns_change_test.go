@@ -6,10 +6,8 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	models "github.com/stokaro/kc/internal/models"
-	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	"github.com/stokaro/kc/tui/panel"
 	table "github.com/stokaro/kc/tui/table"
 )
 
@@ -28,14 +26,13 @@ func (f *growingFolder) Columns() []table.Column { return f.cols }
 func TestColumnsChangeKeepsCursorAndMarks(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	gvr := schema.GroupVersionResource{Version: "v1", Resource: "pods"}
 	var rows []table.Row
 	for i := range 12 {
 		name := fmt.Sprintf("pod-%02d", i)
-		rows = append(rows, models.NewObjectRow("v1/pods/shop/"+name, []string{name}, nil, gvr, "shop", name, nil))
+		rows = append(rows, newRow("v1/pods/shop/"+name, []string{name}, nil))
 	}
 	f := &growingFolder{rows: rows, cols: []table.Column{{Title: " Name"}}}
-	w := New(panelcontent.WidgetDeps{})
+	w := New(panel.Deps{}, Hooks{})
 	w.UseFolder(true)
 	_, _ = w.Update(ctx, tea.WindowSizeMsg{Width: 60, Height: 8})
 	w.SetFolder(ctx, f, false)
@@ -49,7 +46,7 @@ func TestColumnsChangeKeepsCursorAndMarks(t *testing.T) {
 		t.Errorf("cursor on %q after the columns changed, want pod-07", got)
 	}
 	marked := w.SelectedItems(ctx)
-	if len(marked) != 1 || marked[0].Item.(models.ObjectItem).Name() != "pod-03" {
+	if len(marked) != 1 || marked[0].Name != "pod-03" {
 		t.Errorf("marked rows after the columns changed = %v, want pod-03", marked)
 	}
 }
@@ -60,9 +57,9 @@ func cursorName(ctx context.Context, t *testing.T, w *Widget) string {
 	if !ok {
 		return ""
 	}
-	obj, ok := item.(models.ObjectItem)
-	if !ok {
-		t.Fatalf("cursor row is %T", item)
+	_, cells, _, _ := item.Columns()
+	if len(cells) == 0 {
+		t.Fatalf("cursor row %T has no cells", item)
 	}
-	return obj.Name()
+	return cells[0]
 }

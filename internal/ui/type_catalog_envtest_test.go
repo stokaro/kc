@@ -68,25 +68,25 @@ func TestOtherTypesDialogOpensTypeOutsideWork(t *testing.T) {
 	if got := app.leftNav.Steps(); !slices.Equal(got, []string{leasesID}) {
 		t.Fatalf("steps = %v, want [%s]", got, leasesID)
 	}
-	if app.leftPanel.typeMark != "outside Work" {
-		t.Fatalf("mark = %q, want outside Work", app.leftPanel.typeMark)
+	if app.leftPanel.Mark() != "outside Work" {
+		t.Fatalf("mark = %q, want outside Work", app.leftPanel.Mark())
 	}
 
 	// Under All the type is listed: no mark.
 	mustSetPanelProfile(t, app, app.leftPanel, appconfig.VisibilityProfileAll)
 	app.applyResourceOptions(app.leftPanel)
-	if app.leftPanel.typeMark != "" {
-		t.Fatalf("mark under All = %q", app.leftPanel.typeMark)
+	if app.leftPanel.Mark() != "" {
+		t.Fatalf("mark under All = %q", app.leftPanel.Mark())
 	}
 	mustSetPanelProfile(t, app, app.leftPanel, appconfig.VisibilityProfileWork)
 	app.applyResourceOptions(app.leftPanel)
-	if app.leftPanel.typeMark != "outside Work" {
-		t.Fatalf("mark back under Work = %q", app.leftPanel.typeMark)
+	if app.leftPanel.Mark() != "outside Work" {
+		t.Fatalf("mark back under Work = %q", app.leftPanel.Mark())
 	}
 
 	app.handleFolderNav(true, "", nil)
-	if app.leftNav.HasBack() || app.leftPanel.typeMark != "" {
-		t.Fatalf("after Back: at %v with mark %q, want the root and no mark", app.leftNav.Current().Path(), app.leftPanel.typeMark)
+	if app.leftNav.HasBack() || app.leftPanel.Mark() != "" {
+		t.Fatalf("after Back: at %v with mark %q, want the root and no mark", app.leftNav.Current().Path(), app.leftPanel.Mark())
 	}
 }
 

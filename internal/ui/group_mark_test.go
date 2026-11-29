@@ -173,7 +173,7 @@ func TestGroupMarkDialog(t *testing.T) {
 	})
 	t.Run("not outside a list", func(t *testing.T) {
 		app := markTestApp(t)
-		app.leftPanel.mode = PanelModeDescribe
+		app.leftPanel.SetMode(t.Context(), PanelModeDescribe)
 		if sendApp(app, panelcontent.MarkGroupRequest{Mark: true}); app.modalManager.TopName() == markGroupModal {
 			t.Fatal("the dialog opened on a Describe panel")
 		}

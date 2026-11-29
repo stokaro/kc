@@ -2,10 +2,12 @@ package ui
 
 import (
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	tuipanel "github.com/stokaro/kc/tui/panel"
 )
 
 // PanelViewMode identifies the active widget/view embedded inside a panel.
-type PanelViewMode int
+// tui's panel keeps the mode registry; these are kc's modes.
+type PanelViewMode = tuipanel.Mode
 
 const (
 	PanelModeList PanelViewMode = iota

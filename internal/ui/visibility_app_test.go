@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/stokaro/kc/internal/models"
@@ -246,11 +247,11 @@ func TestQuickSearchFindsHiddenTypes(t *testing.T) {
 	}
 	press := func(s string) { p.QuickSearchKey(tea.KeyPressMsg{Code: []rune(s)[0], Text: s}) }
 	hidden := func() string {
-		e, ok := p.HiddenTypeMatch()
+		m, ok := p.hiddenMatch()
 		if !ok {
 			return ""
 		}
-		return e.GVR.Resource + " " + p.search.hidden.why
+		return m.entry.GVR.Resource + " " + m.why
 	}
 
 	press("p")
@@ -258,15 +259,15 @@ func TestQuickSearchFindsHiddenTypes(t *testing.T) {
 		t.Fatalf("p matches the pods row, but quick search found %q", got)
 	}
 	press("l")
-	if got := hidden(); got != "" || p.search.text != "p" {
-		t.Fatalf("pl matches nothing: text %q hidden %q", p.search.text, got)
+	if got := hidden(); got != "" || p.QuickSearchText() != "p" {
+		t.Fatalf("pl matches nothing: text %q hidden %q", p.QuickSearchText(), got)
 	}
 	p.QuickSearchKey(tea.KeyPressMsg{Code: tea.KeyBackspace})
 	press("l")
-	if got := hidden(); got != "leases outside Work" || p.search.text != "l" {
-		t.Fatalf("l: text %q hidden %q, want leases outside Work", p.search.text, got)
+	if got := hidden(); got != "leases outside Work" || p.QuickSearchText() != "l" {
+		t.Fatalf("l: text %q hidden %q, want leases outside Work", p.QuickSearchText(), got)
 	}
-	if note := p.search.hidden.note(); note != "Enter opens leases (coordination.k8s.io/v1), outside Work" {
+	if note, _ := p.SearchNote(); note.Footer != "Enter opens leases (coordination.k8s.io/v1), outside Work" {
 		t.Fatalf("note = %q", note)
 	}
 	p.QuickSearchKey(tea.KeyPressMsg{Code: tea.KeyBackspace})
@@ -280,8 +281,8 @@ func TestQuickSearchFindsHiddenTypes(t *testing.T) {
 	if got := hidden(); got != "customresourcedefinitions outside Work" {
 		t.Fatalf("cu: hidden %q", got)
 	}
-	label := renderQuickSearch(p.search.text, p.search.hidden, "-", 60)
-	if !strings.Contains(label, "Search: cu_ outside Work") {
+	lines := strings.Split(ansi.Strip(p.Render(ctx, 60, 12, true)), "\n")
+	if label := lines[len(lines)-1]; !strings.Contains(label, "Search: cu_ outside Work") {
 		t.Fatalf("label = %q", label)
 	}
 	p.QuickSearchKey(tea.KeyPressMsg{Code: tea.KeyBackspace})

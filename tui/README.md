@@ -55,7 +55,8 @@ for Windows, but nothing tests them there.
 | [`styles`](https://pkg.go.dev/github.com/stokaro/kc/tui/styles) | The colors and lipgloss styles of the mc look, with a replaceable panel palette. |
 | [`skin`](https://pkg.go.dev/github.com/stokaro/kc/tui/skin) | Panel palettes from YAML skin files, built in or the user's own, and rules that give labels such as a cluster name a color. |
 | [`kittygfx`](https://pkg.go.dev/github.com/stokaro/kc/tui/kittygfx) | Images through the Unicode placeholders of the Kitty graphics protocol. |
-| [`panel`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel) | The row source a panel browses: folders of rows, rows that open folders, the ".." row, and what a folder or row can do besides. |
+| [`panel`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel) | One panel: the row source it browses (folders of rows, rows that open folders, the ".." row), the contract of the widgets it shows, and the panel with its frame, modes and quick search. |
+| [`panel/list`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel/list) | The list widget that draws a folder through the table, with the cursor and marks by row ID, group marks and notices. |
 | [`panel/reload`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel/reload) | Loading and refreshing panel content in the background, one load at a time. |
 | [`nav`](https://pkg.go.dev/github.com/stokaro/kc/tui/nav) | The stack of folders a panel has entered, a walk back to a place along row IDs, and a history of places generic over the program's location type. |
 | [`shell`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell) | The embedded subshell behind C-o: the user's shell on a pty, full screen or as the shell line under the panels, the commands it runs and how they ended, restarts after an exit, and handing the terminal to another program. |
@@ -143,8 +144,7 @@ go get github.com/stokaro/kc/tui@v0.1.0
 
 More of kc's interface moves into this module, as
 [ADR 0431](https://github.com/stokaro/kc/blob/main/docs/adr/0431-tui-module.md)
-plans it: the panels and the list widget, the two-panel screen, and the
-toast line with the message log. An example
+plans it: the two-panel screen. An example
 program, a two-panel file browser, comes last. Until then,
 [kc](https://github.com/stokaro/kc) is the program that shows how the
 packages fit together.
