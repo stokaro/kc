@@ -9,7 +9,7 @@ import (
 
 	"github.com/stokaro/kc/internal/logmux"
 	"github.com/stokaro/kc/internal/logview"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // Keys of the logs viewer for JSON logs (see docs/adr/0071-json-logs.md).

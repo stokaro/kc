@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stokaro/kc/internal/pagedfile"
 	"github.com/stokaro/kc/internal/podfs"
+	"github.com/stokaro/kc/tui/pagedfile"
 )
 
 // rangeExecSession is a filesystem session that serves one file by range

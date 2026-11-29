@@ -6,7 +6,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 func main() {

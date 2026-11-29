@@ -44,17 +44,17 @@ import (
 	"github.com/stokaro/kc/internal/objectaction"
 	"github.com/stokaro/kc/internal/portforward"
 	"github.com/stokaro/kc/internal/promhistory"
-	"github.com/stokaro/kc/internal/ui/menubar"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	describewidget "github.com/stokaro/kc/internal/ui/panelcontent/describe"
 	listwidget "github.com/stokaro/kc/internal/ui/panelcontent/list"
 	manifestwidget "github.com/stokaro/kc/internal/ui/panelcontent/manifest"
 	"github.com/stokaro/kc/internal/ui/skin"
-	viewpkg "github.com/stokaro/kc/internal/ui/viewer"
 	"github.com/stokaro/kc/internal/workloadaction"
 	"github.com/stokaro/kc/pkg/appconfig"
 	describe "github.com/stokaro/kc/pkg/describe"
 	"github.com/stokaro/kc/pkg/kubeconfig"
+	"github.com/stokaro/kc/tui/menubar"
+	viewpkg "github.com/stokaro/kc/tui/viewer"
 )
 
 // EscTimeoutMsg ends the Esc sequence of a dialog when its timeout

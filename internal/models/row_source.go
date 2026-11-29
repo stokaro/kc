@@ -7,7 +7,7 @@ import (
 
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // rowSource supplies row windows for a folder. Implementations may cache rows

@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // Values of the Type column in a ConfigMap data folder. They name the

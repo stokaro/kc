@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // OverviewRowID is the ID of the /overview row in the panel root.

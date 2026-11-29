@@ -14,8 +14,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	models "github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // staleRowsFolder serves fixed rows and says since when they are stale.

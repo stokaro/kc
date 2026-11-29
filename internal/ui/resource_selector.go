@@ -7,7 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // ResourceSelector represents the F2 resource selection dialog

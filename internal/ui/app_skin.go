@@ -4,8 +4,8 @@ import (
 	"errors"
 
 	"github.com/stokaro/kc/internal/ui/skin"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/appconfig"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // applyLook applies the configured panel skin and the per-context frame

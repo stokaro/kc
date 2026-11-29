@@ -12,7 +12,7 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/stokaro/kc/internal/ui/skin"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 func sameColor(a, b color.Color) bool {

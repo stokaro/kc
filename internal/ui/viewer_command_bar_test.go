@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stokaro/kc/internal/ui/viewer"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 func TestViewerCommandBar(t *testing.T) {

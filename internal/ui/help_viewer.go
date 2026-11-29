@@ -13,8 +13,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/help"
-	"github.com/stokaro/kc/internal/ui/dialog"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	"github.com/stokaro/kc/tui/dialog"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // Like mc's help window, the text wraps at a fixed width however wide the

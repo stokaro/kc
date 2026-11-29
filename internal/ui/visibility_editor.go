@@ -12,9 +12,9 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/stokaro/kc/internal/models"
-	styles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/internal/visibility"
 	"github.com/stokaro/kc/pkg/appconfig"
+	styles "github.com/stokaro/kc/tui/styles"
 )
 
 // visibilityModes is the order Tab and F4 walk the modes in.

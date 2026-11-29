@@ -19,8 +19,8 @@ import (
 
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/ui/panelcontent"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/appconfig"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 type CommandWidget struct {

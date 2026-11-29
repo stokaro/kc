@@ -18,8 +18,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/pkg/appconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // builtinObjectRows are rows models itself adds inside objects, next to

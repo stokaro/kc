@@ -11,7 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/ui/dashboard"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
+	"github.com/stokaro/kc/tui/kittygfx"
 )
 
 // gfxRun is run that also collects the raw output, as Bubble Tea writes it.

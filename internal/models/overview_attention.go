@@ -8,7 +8,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // Row IDs of the rows /overview adds around the findings. Finding rows keep

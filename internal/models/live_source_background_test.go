@@ -10,7 +10,7 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 func backgroundSource(t *testing.T, populate func(context.Context) ([]table.Row, error), onDirty func()) *liveObjectRowSource {

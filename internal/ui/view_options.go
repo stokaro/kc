@@ -10,8 +10,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/stokaro/kc/internal/models"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/appconfig"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // ViewOptionsCommittedMsg aggregates the selections made in the sectioned view

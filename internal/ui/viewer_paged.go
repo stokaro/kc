@@ -8,8 +8,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/pagedfile"
-	"github.com/stokaro/kc/internal/ui/viewer"
+	"github.com/stokaro/kc/tui/pagedfile"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 // PagedViewer shows a file too large to read whole (F3): it reads blocks

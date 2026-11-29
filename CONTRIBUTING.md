@@ -31,7 +31,7 @@ Read [AGENTS.md](AGENTS.md) for repository invariants. The four skills in `.agen
 `make check-modules` runs `check-tui` and `check-drift`. `make test` aliases `test-integration`; missing envtest assets fail instead of silently skipping integration coverage. `test-unit`, `test-integration`, `test-tui` and `test-race` accept `PACKAGES`, `GO_TEST_FLAGS` and `TEST_TIMEOUT` (default `5m` per package):
 
 ```sh
-make test-unit PACKAGES='./internal/ui/panelcontent/reload' GO_TEST_FLAGS='-run TestOneLoadInFlightAndStaleResultDropped'
+make test-unit PACKAGES='./tui/panel/reload' GO_TEST_FLAGS='-run TestOneLoadInFlightAndStaleResultDropped'
 make test-race PACKAGES='./internal/cluster ./internal/logmux'
 make test-integration PACKAGES='./internal/ui' GO_TEST_FLAGS='-run TestPanelContexts'
 ```

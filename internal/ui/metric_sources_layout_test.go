@@ -7,8 +7,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/metricsources"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/appconfig"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // The empty fields show examples that say "e.g." in grey, so they do not

@@ -11,9 +11,9 @@ import (
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
 	kccluster "github.com/stokaro/kc/internal/cluster"
-	"github.com/stokaro/kc/internal/ui/dialog"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/kubeconfig"
+	"github.com/stokaro/kc/tui/dialog"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // startup is the connection kc makes to its start context. Run reads the

@@ -20,7 +20,7 @@ authorize changing the product's interaction model.
   the target on the UI goroutine, perform I/O in a `tea.Cmd`, and apply its
   result through a message. Never mutate the model from a command goroutine.
 - Reuse [the widget contract](../../../internal/ui/panelcontent/widget.go) and
-  [reload.Loader](../../../internal/ui/panelcontent/reload/loader.go). Give
+  [reload.Loader](../../../tui/panel/reload/loader.go). Give
   each asynchronous result an owner and generation/connection identity;
   reject stale results and release their resources.
 - Follow [log stream lifecycle](../../../internal/ui/panelcontent/logs/widget.go)
@@ -64,7 +64,7 @@ authorize changing the product's interaction model.
 Start with `make test-unit PACKAGES='./internal/ui/panelcontent/logs'` for a
 logs-widget change, substituting the actual affected package; use
 `./internal/ui` for app routing. Existing examples:
-[stale loader tests](../../../internal/ui/panelcontent/reload/loader_test.go),
+[stale loader tests](../../../tui/panel/reload/loader_test.go),
 [stream tests](../../../internal/ui/panelcontent/logs/widget_test.go),
 [whole-frame assertions](../../../internal/ui/dialog_render_test.go), and
 [terminal input tests](../../../internal/ui/terminal_input_test.go).

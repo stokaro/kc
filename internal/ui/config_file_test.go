@@ -12,7 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/help"
-	"github.com/stokaro/kc/internal/ui/menubar"
+	"github.com/stokaro/kc/tui/menubar"
 )
 
 // configFileApp is a menu test app whose configuration file is

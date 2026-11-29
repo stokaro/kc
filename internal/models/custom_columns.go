@@ -15,8 +15,8 @@ import (
 	"k8s.io/client-go/util/jsonpath"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/pkg/appconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // customColumns is the column-merge step for one object list load: it hides

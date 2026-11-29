@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Records docs/demo.gif: creates a throwaway kind cluster, seeds demo objects,
-# drives kc through cmd/bubbleheadless, renders the frames to a GIF and
+# drives kc through tui/cmd/bubbleheadless, renders the frames to a GIF and
 # deletes the cluster again. See docs/demo/README.md. The cluster and driver
 # functions are in docs/demo/lib.sh, which screenshots/capture.sh shares.
 #

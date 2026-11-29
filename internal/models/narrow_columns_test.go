@@ -8,7 +8,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	"github.com/stokaro/kc/internal/table"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // renderNarrow draws rows under cols as a panel of an 80x24 terminal does:

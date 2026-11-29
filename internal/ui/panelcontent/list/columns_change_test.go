@@ -9,8 +9,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	models "github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // growingFolder lists rows whose header can change, as an object list does

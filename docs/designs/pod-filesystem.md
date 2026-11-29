@@ -157,7 +157,7 @@ When the probe fails:
 
 - **Unit tests**: fake `ExecSession` implementations backing `PodContainerRootFolder` to cover navigation, caching, and error propagation.
 - **Integration**: extend envtest or add kind-based tests that launch a pod with BusyBox plus a Chainguard-style pod to exercise both code paths (native shell success vs. debug fallback). For envtest (which lacks exec), plug a mock `ExecFactory`.
-- **Manual**: script using `cmd/bubbleheadless` to walk into sample pods and verify file listings.
+- **Manual**: script using `tui/cmd/bubbleheadless` to walk into sample pods and verify file listings.
 
 ## Open Questions
 

@@ -7,7 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stokaro/kc/internal/ui/styles"
+	"github.com/stokaro/kc/tui/styles"
 )
 
 // scopeChoice is one entry of a scope picker.

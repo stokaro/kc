@@ -7,8 +7,8 @@ import (
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stokaro/kc/internal/overlay"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
+	"github.com/stokaro/kc/tui/kittygfx"
+	"github.com/stokaro/kc/tui/overlay"
 )
 
 // A dialog over a picture: the cells it covers go, the cells beside it

@@ -16,9 +16,9 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/promhistory"
 	"github.com/stokaro/kc/internal/ui/dashboard"
-	"github.com/stokaro/kc/internal/ui/menubar"
 	infowidget "github.com/stokaro/kc/internal/ui/panelcontent/info"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/menubar"
 )
 
 // dashboardKey opens the dashboard after C-x (C-x g).

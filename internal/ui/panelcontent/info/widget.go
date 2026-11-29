@@ -16,9 +16,9 @@ import (
 
 	"github.com/stokaro/kc/internal/investigation"
 	models "github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	"github.com/stokaro/kc/tui/kittygfx"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 const (

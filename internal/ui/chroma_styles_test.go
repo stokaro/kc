@@ -4,7 +4,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/stokaro/kc/internal/ui/viewer"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 // The help renderer and the viewers share chroma's style registry, a plain

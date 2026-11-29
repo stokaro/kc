@@ -8,8 +8,8 @@ import (
 	"charm.land/lipgloss/v2"
 
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/dialog"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	"github.com/stokaro/kc/tui/dialog"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // confirmResultMsg reports the answer of a red confirmation dialog.

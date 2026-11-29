@@ -34,7 +34,7 @@ Every location is backed by exact identities (GVR), never heuristic breadcrumb p
   - Owns the core navigation model: `Item`, `Enterable`, `Folder`, `Back`.
   - Folders are self‑sufficient: each lazily populates rows from injected dependencies and `Enterable.Enter()` returns the next Folder.
 - `BaseFolder` automatically exposes a synthetic “..” row (`BackItem`) whenever `len(path) > 0`.
-  - Depends on `internal/cluster` and `internal/table`.
+  - Depends on `internal/cluster` and `tui/table`.
 
 - `internal/ui/view` (modular viewers)
   - Helpers that navigation items can call from `ViewContent()` to format specialised views.
@@ -276,7 +276,7 @@ Additional behaviors plug into the same pattern:
 - `ActionProvider` (future): context‑menu actions.
 - `SelectProvider` (future): custom selection semantics for pattern dialogs (`+`/`-`).
 
-For tabular rendering, panels produce `[]table.Row` via `internal/table`, enabling consistent alignment, virtualization, and selection rendering across the app.
+For tabular rendering, panels produce `[]table.Row` via `tui/table`, enabling consistent alignment, virtualization, and selection rendering across the app.
 
 The panel attaches capabilities per item; `App` routes actions to those capabilities.
 
@@ -321,7 +321,7 @@ Paths (`/namespaces/<ns>/<res>/<name>…`) are UX artifacts only. All behavior i
   - Viewers for specialized folders:
     - `ConfigKeyView` (plain or UTF‑8 decoded vs base64 for secrets).
     - `PodContainerView` (single container spec); `LogsView` with follow/search.
-  - Big table integration (internal/table `BigTable`) with virtualization + selection styles.
+  - Big table integration (tui/table `BigTable`) with virtualization + selection styles.
   - Group column dimming and refined styles.
   - Replace any legacy `SliceFolder` remnants; fully adopt pluralized folder types.
   - Extend Enterables for logs under containers.

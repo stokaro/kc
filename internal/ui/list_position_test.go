@@ -12,7 +12,7 @@ import (
 
 	"github.com/stokaro/kc/internal/hotlist"
 	navui "github.com/stokaro/kc/internal/navigation"
-	"github.com/stokaro/kc/internal/table"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // newPositionApp returns an App without a cluster whose left panel lists

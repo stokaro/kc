@@ -10,10 +10,10 @@ import (
 	"k8s.io/client-go/rest"
 
 	kccluster "github.com/stokaro/kc/internal/cluster"
-	table "github.com/stokaro/kc/internal/table"
 	kctesting "github.com/stokaro/kc/internal/testing"
 	"github.com/stokaro/kc/internal/testing/kcenvtest"
 	"github.com/stokaro/kc/pkg/appconfig"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 func TestLimitedUserSeesAllowedResourcesOnly(t *testing.T) {

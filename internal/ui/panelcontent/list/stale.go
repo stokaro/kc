@@ -7,8 +7,8 @@ import (
 
 	"github.com/stokaro/kc/internal/kubeerr"
 	models "github.com/stokaro/kc/internal/models"
-	table "github.com/stokaro/kc/internal/table"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // staleOf is when the folder the list shows began to fail to reach its

@@ -10,7 +10,7 @@ import (
 
 	"github.com/stokaro/kc/internal/promhistory"
 	"github.com/stokaro/kc/internal/ui/chart"
-	"github.com/stokaro/kc/internal/ui/menubar"
+	"github.com/stokaro/kc/tui/menubar"
 )
 
 // rect is where a widget's frame is on the screen; plotX is the screen

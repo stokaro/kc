@@ -6,9 +6,9 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 
-	"github.com/stokaro/kc/internal/ui/dialog"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/dialog"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // commandPromptModal is the modal name of the prompt dialog.

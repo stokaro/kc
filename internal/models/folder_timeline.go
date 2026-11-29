@@ -9,8 +9,8 @@ import (
 
 	"k8s.io/apimachinery/pkg/runtime/schema"
 
-	table "github.com/stokaro/kc/internal/table"
 	"github.com/stokaro/kc/internal/timeline"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // TimelineSegment is the path segment of an object's timeline.

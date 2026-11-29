@@ -16,7 +16,7 @@ import (
 	"k8s.io/client-go/metadata"
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 var routeNamespacesGVR = schema.GroupVersionResource{Version: "v1", Resource: "namespaces"}

@@ -15,7 +15,7 @@ import (
 
 	"github.com/stokaro/kc/internal/access"
 	models "github.com/stokaro/kc/internal/models"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // ssarServer answers SelfSubjectAccessReviews from a fake clientset: verbs

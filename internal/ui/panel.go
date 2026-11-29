@@ -21,8 +21,8 @@ import (
 	listwidget "github.com/stokaro/kc/internal/ui/panelcontent/list"
 	manifestwidget "github.com/stokaro/kc/internal/ui/panelcontent/manifest"
 	"github.com/stokaro/kc/internal/ui/skin"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/appconfig"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // Panel represents a file/resource panel

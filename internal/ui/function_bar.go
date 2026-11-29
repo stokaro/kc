@@ -6,7 +6,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 type functionBarState struct {

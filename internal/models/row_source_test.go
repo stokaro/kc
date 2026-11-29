@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 // A failed populate is recorded and not run again by reads until its

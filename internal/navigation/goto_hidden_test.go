@@ -8,7 +8,7 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
 	navui "github.com/stokaro/kc/internal/navigation"
-	"github.com/stokaro/kc/internal/table"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // hidingFolder lists some rows and knows more, like a root that hides empty

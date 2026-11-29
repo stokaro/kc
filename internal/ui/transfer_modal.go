@@ -12,7 +12,7 @@ import (
 
 	"github.com/stokaro/kc/internal/filexfer"
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/dialog"
+	"github.com/stokaro/kc/tui/dialog"
 )
 
 // transferChoiceMsg answers the copy dialog: start with policy, or not.

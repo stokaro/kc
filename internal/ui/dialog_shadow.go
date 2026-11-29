@@ -7,8 +7,8 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stokaro/kc/internal/ui/kittygfx"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
+	"github.com/stokaro/kc/tui/kittygfx"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // Padding between a dialog's window edge and its frame, as in mc.

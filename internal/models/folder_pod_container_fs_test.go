@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/stokaro/kc/internal/podfs"
-	table "github.com/stokaro/kc/internal/table"
+	table "github.com/stokaro/kc/tui/table"
 )
 
 type fakePodFSFactory struct {

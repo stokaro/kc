@@ -12,7 +12,7 @@ import (
 
 	"github.com/stokaro/kc/internal/promhistory"
 	"github.com/stokaro/kc/internal/ui/dashboard"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
+	"github.com/stokaro/kc/tui/kittygfx"
 )
 
 // leaves runs cmd and the batches it returns, without handing anything to

@@ -11,7 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/access"
-	"github.com/stokaro/kc/internal/ui/styles"
+	"github.com/stokaro/kc/tui/styles"
 )
 
 // accessViewKey opens the access view for the selected row. Esc k is the

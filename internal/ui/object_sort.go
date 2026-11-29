@@ -7,7 +7,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/stokaro/kc/internal/ui/menubar"
+	"github.com/stokaro/kc/tui/menubar"
 )
 
 // Sort keys for object lists. mc binds no sort keys by default; these follow

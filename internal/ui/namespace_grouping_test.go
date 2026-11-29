@@ -12,7 +12,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/menubar"
+	"github.com/stokaro/kc/tui/menubar"
 )
 
 // groupingFolder is a namesFolder that lists objects across namespaces when

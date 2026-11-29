@@ -8,7 +8,7 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
 	"github.com/stokaro/kc/internal/navigation"
-	"github.com/stokaro/kc/internal/table"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // tree builds root -> a -> b, each reached through an enterable row.

@@ -11,10 +11,10 @@ import (
 	ctrllog "sigs.k8s.io/controller-runtime/pkg/log"
 
 	"github.com/stokaro/kc/internal/ui/dashboard"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	infowidget "github.com/stokaro/kc/internal/ui/panelcontent/info"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/kittygfx"
 )
 
 // Kitty image IDs are the 256-color foreground of the placeholder cells,

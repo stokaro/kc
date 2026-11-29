@@ -11,9 +11,9 @@ import (
 	models "github.com/stokaro/kc/internal/models"
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
 	navui "github.com/stokaro/kc/internal/navigation"
-	"github.com/stokaro/kc/internal/table"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // Every C-x chord the menus show is one of kc's own keys, so a custom

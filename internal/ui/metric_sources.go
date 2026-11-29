@@ -16,10 +16,10 @@ import (
 
 	"github.com/stokaro/kc/internal/metricsources"
 	"github.com/stokaro/kc/internal/promhistory"
-	"github.com/stokaro/kc/internal/ui/dialog"
-	"github.com/stokaro/kc/internal/ui/menubar"
-	uistyles "github.com/stokaro/kc/internal/ui/styles"
 	"github.com/stokaro/kc/pkg/appconfig"
+	"github.com/stokaro/kc/tui/dialog"
+	"github.com/stokaro/kc/tui/menubar"
+	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // metricSourcesKey opens the metric sources dialog after C-x

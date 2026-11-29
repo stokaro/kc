@@ -1,6 +1,6 @@
 # Demo recording
 
-`record.sh` produces `docs/demo.gif`, the animation at the top of the README. It creates a throwaway kind cluster named `kc-demo`, seeds it with the objects in `seed.yaml`, drives kc through `cmd/bubbleheadless`, renders the frames into a GIF and deletes the cluster again. Rerun it when the UI changes.
+`record.sh` produces `docs/demo.gif`, the animation at the top of the README. It creates a throwaway kind cluster named `kc-demo`, seeds it with the objects in `seed.yaml`, drives kc through `tui/cmd/bubbleheadless`, renders the frames into a GIF and deletes the cluster again. Rerun it when the UI changes.
 
 The script never touches your own clusters. kc and kubectl run with a temporary `HOME` and a kubeconfig that holds only the kind cluster, and every kubectl call first checks that the current context is `kind-kc-demo` and that the server is `https://127.0.0.1:<port>`.
 

@@ -9,7 +9,7 @@ import (
 	modeltesting "github.com/stokaro/kc/internal/models/testing"
 	navui "github.com/stokaro/kc/internal/navigation"
 	"github.com/stokaro/kc/internal/nodeaction"
-	"github.com/stokaro/kc/internal/table"
+	"github.com/stokaro/kc/tui/table"
 )
 
 // searchNodesFolder is a node list whose rows can arrive late, as a live

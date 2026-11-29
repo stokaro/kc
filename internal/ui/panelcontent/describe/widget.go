@@ -11,9 +11,9 @@ import (
 
 	models "github.com/stokaro/kc/internal/models"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
-	"github.com/stokaro/kc/internal/ui/panelcontent/reload"
-	"github.com/stokaro/kc/internal/ui/viewer"
 	describe "github.com/stokaro/kc/pkg/describe"
+	"github.com/stokaro/kc/tui/panel/reload"
+	"github.com/stokaro/kc/tui/viewer"
 )
 
 // Widget renders kubectl describe output for the selected object. Describe

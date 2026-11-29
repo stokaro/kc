@@ -13,7 +13,7 @@ import (
 	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/internal/promhistory"
 	"github.com/stokaro/kc/internal/ui/chart"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
+	"github.com/stokaro/kc/tui/kittygfx"
 )
 
 // Sources are what a dashboard reads. The App builds them for one

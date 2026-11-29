@@ -21,8 +21,8 @@ import (
 	"golang.org/x/image/math/fixed"
 
 	models "github.com/stokaro/kc/internal/models"
-	"github.com/stokaro/kc/internal/ui/kittygfx"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	"github.com/stokaro/kc/tui/kittygfx"
 )
 
 // dumpDir makes TestInfoPanelLooks write the panel, its text and its

@@ -9,7 +9,7 @@ import (
 
 	"github.com/stokaro/kc/internal/investigation"
 	"github.com/stokaro/kc/internal/ui/dashboard"
-	"github.com/stokaro/kc/internal/ui/menubar"
+	"github.com/stokaro/kc/tui/menubar"
 )
 
 // rangeMenu is the Range menu as the App gets it: each item runs its key
