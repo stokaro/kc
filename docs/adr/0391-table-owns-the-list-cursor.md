@@ -1,6 +1,6 @@
 # 0391. The table owns the cursor of a folder list
 
-- Status: Proposed
+- Status: Accepted; decision 3 and the last consequence are amended by [0439](0439-cursor-row-survives-redraws.md) (the cursor's new place can be below the window, and a redraw keeps its row)
 - Date: 2026-11-29
 - Issue: #391
 

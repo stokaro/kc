@@ -47,9 +47,7 @@ func TestRepositionOnDataChange_NextThenPrev(t *testing.T) {
 	bt := NewBigTable(cols, list, 60, 10)
 	bt.SetMode(ctx, ModeFit)
 	bt.Refresh(ctx)
-	// Move cursor to index 2 (id-02)
-	bt.cursor = 2
-	bt.rebuildWindow(ctx)
+	bt.Select(ctx, "id-02")
 	id, _ := bt.CurrentID(ctx)
 	if id != "id-02" {
 		t.Fatalf("want id-02, got %s", id)
@@ -102,6 +100,82 @@ func TestRepositionSkipsRowsThatLeftWithTheCursor(t *testing.T) {
 		if idx, _, _ := list.Find(ctx, s.want); bt.Cursor() != idx {
 			t.Fatalf("Cursor() = %d, want %d, the index of %s", bt.Cursor(), idx, s.want)
 		}
+	}
+}
+
+// When every row shown below the cursor left with the cursor's row, the
+// row that took its place may be below the window: the cursor goes down
+// to it, as after a delete of the last row shown, not up to the row above.
+func TestRepositionLooksBelowTheWindow(t *testing.T) {
+	ctx := t.Context()
+	for _, tc := range []struct {
+		name   string
+		move   func(bt *BigTable)
+		remove []string
+		want   string
+	}{
+		{
+			name: "last row shown",
+			move: func(bt *BigTable) {
+				for range 9 {
+					bt.UpdateWithContext(ctx, tea.KeyPressMsg{Code: tea.KeyDown})
+				}
+			},
+			remove: []string{"id-09"},
+			want:   "id-10",
+		},
+		{
+			name:   "the rows from the cursor down",
+			move:   func(bt *BigTable) { bt.Select(ctx, "id-01") },
+			remove: []string{"id-01", "id-02", "id-03", "id-04"},
+			want:   "id-05",
+		},
+		{
+			name:   "the end of the list",
+			move:   func(bt *BigTable) { bt.UpdateWithContext(ctx, tea.KeyPressMsg{Code: tea.KeyEnd}) },
+			remove: []string{"id-19"},
+			want:   "id-18",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			list := mkList(20, 1)
+			bt := NewBigTable(mkCols(1, 6), list, 30, 6) // five rows shown
+			bt.Refresh(ctx)
+			tc.move(&bt)
+			list.RemoveIDs(tc.remove...)
+			bt.SetList(ctx, list)
+			if id, _ := bt.CurrentID(ctx); id != tc.want {
+				t.Fatalf("after removing %v the cursor is on %s, want %s", tc.remove, id, tc.want)
+			}
+		})
+	}
+}
+
+// A redraw between a provider changing its rows in place and SetList, as
+// a resize or the unmark after a delete makes, does not move the cursor
+// off its row: SetList finds the row again.
+func TestRedrawKeepsTheCursorRowUntilSetList(t *testing.T) {
+	ctx := t.Context()
+	for _, tc := range []struct {
+		name   string
+		redraw func(bt *BigTable)
+	}{
+		{"refresh", func(bt *BigTable) { bt.Refresh(ctx) }},
+		{"resize", func(bt *BigTable) { bt.SetSize(ctx, 40, 12) }},
+		{"new columns", func(bt *BigTable) { bt.SetColumns(ctx, mkCols(2, 6)) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			list := mkList(10, 1)
+			bt := NewBigTable(mkCols(1, 6), list, 30, 10)
+			bt.Refresh(ctx)
+			bt.Select(ctx, "id-05")
+			list.RemoveIDs("id-01")
+			tc.redraw(&bt)
+			bt.SetList(ctx, list)
+			if id, _ := bt.CurrentID(ctx); id != "id-05" {
+				t.Fatalf("the cursor is on %s, want id-05", id)
+			}
+		})
 	}
 }
 
@@ -368,6 +442,8 @@ func (s *windowSpyList) lastWindowCall() (lineCall, bool) {
 	return lineCall{}, false
 }
 
+// countingList counts the reads of its rows and of their number; every
+// rebuild of the window reads the number.
 type countingList struct {
 	rows  []Row
 	calls int
@@ -382,7 +458,10 @@ func (c *countingList) Above(context.Context, string, int) []Row { return nil }
 
 func (c *countingList) Below(context.Context, string, int) []Row { return nil }
 
-func (c *countingList) Len(context.Context) int { return len(c.rows) }
+func (c *countingList) Len(context.Context) int {
+	c.calls++
+	return len(c.rows)
+}
 
 func (c *countingList) Find(context.Context, string) (int, Row, bool) {
 	if len(c.rows) == 0 {
