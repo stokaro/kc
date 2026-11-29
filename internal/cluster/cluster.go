@@ -350,6 +350,19 @@ func (c *Cluster) CanListWatchInNamespace(ctx context.Context, gvr schema.GroupV
 	return c.access.InNamespace(ctx, gvr, namespace)
 }
 
+// KnownListWatchAllNamespaces is CanListWatchAllNamespaces from the answers
+// the cluster already keeps. It sends no request, so the UI goroutine may
+// call it; known is false while no review has answered.
+func (c *Cluster) KnownListWatchAllNamespaces(gvr schema.GroupVersionResource) (allowed, known bool) {
+	return c.access.KnownAllNamespaces(gvr)
+}
+
+// KnownListWatchInNamespace is CanListWatchInNamespace from the answers the
+// cluster already keeps. It sends no request.
+func (c *Cluster) KnownListWatchInNamespace(gvr schema.GroupVersionResource, namespace string) (allowed, known bool) {
+	return c.access.KnownInNamespace(gvr, namespace)
+}
+
 func selectorObjects(cfg *rest.Config, selectors map[schema.GroupVersionResource]crcache.ByObject) (map[crclient.Object]crcache.ByObject, error) {
 	if len(selectors) == 0 {
 		return nil, nil

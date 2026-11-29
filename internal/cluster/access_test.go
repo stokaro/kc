@@ -166,3 +166,73 @@ func TestListWatchAccessEvaluationErrorIsNoDenial(t *testing.T) {
 		t.Fatal("an evaluation error must surface as an error, not as a denial")
 	}
 }
+
+// The Known methods answer from what earlier reviews returned and never
+// ask: the UI goroutine decides a list's cache with them.
+func TestListWatchAccessKnownSendsNoReview(t *testing.T) {
+	t.Parallel()
+	type known struct{ allowed, known bool }
+	tests := []struct {
+		name    string
+		allowed []string
+		fail    error
+		ask     func(*kccluster.ListWatchAccess) error
+		all     known
+		inA     known
+	}{
+		{
+			name: "nothing asked yet",
+			ask:  func(*kccluster.ListWatchAccess) error { return nil },
+		},
+		{
+			name:    "an admin may list everything",
+			allowed: []string{"list */*", "watch */*"},
+			ask: func(a *kccluster.ListWatchAccess) error {
+				_, err := a.AllNamespaces(t.Context(), podsGVR)
+				return err
+			},
+			all: known{true, true},
+			inA: known{true, true},
+		},
+		{
+			name:    "a namespace-only user",
+			allowed: []string{"list /pods", "watch /pods"},
+			ask: func(a *kccluster.ListWatchAccess) error {
+				_, err := a.InNamespace(t.Context(), podsGVR, "team-a")
+				return err
+			},
+			inA: known{true, true},
+		},
+		{
+			name: "a failed review is not kept",
+			fail: errors.New("connection refused"),
+			ask: func(a *kccluster.ListWatchAccess) error {
+				_, _ = a.AllNamespaces(t.Context(), podsGVR)
+				return nil
+			},
+		},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			srv := &reviewServer{allowed: make(map[string]bool), fail: tc.fail}
+			for _, a := range tc.allowed {
+				srv.allowed[a] = true
+			}
+			access := kccluster.NewListWatchAccess(srv.client().AuthorizationV1())
+			if err := tc.ask(access); err != nil {
+				t.Fatal(err)
+			}
+			asked := len(srv.questions())
+			if ok, k := access.KnownAllNamespaces(podsGVR); (known{ok, k}) != tc.all {
+				t.Errorf("KnownAllNamespaces = %v, %v; want %v", ok, k, tc.all)
+			}
+			if ok, k := access.KnownInNamespace(podsGVR, "team-a"); (known{ok, k}) != tc.inA {
+				t.Errorf("KnownInNamespace(team-a) = %v, %v; want %v", ok, k, tc.inA)
+			}
+			if q := srv.questions(); len(q) != asked {
+				t.Errorf("the Known methods sent reviews: %q", q[asked:])
+			}
+		})
+	}
+}
