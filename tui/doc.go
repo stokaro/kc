@@ -46,6 +46,8 @@
 //     messages that reach their owner behind a dialog.
 //   - cmd/bubbleheadless: a headless terminal driver for tests and
 //     screenshots.
+//   - examples/files: a two-panel file browser built only from these
+//     packages.
 //
 // Versions are tags of the form tui/vX.Y.Z, and the changelog is
 // CHANGELOG.md next to this file. Before v1, a minor version may change

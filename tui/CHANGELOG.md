@@ -91,6 +91,9 @@ version's heading.
   timeout of `keys`, `viewer.CopyRequestMsg`, the viewer's paged reads, the
   shell's lifecycle and `panel.RereadDoneMsg` implement it;
   `panel.BackgroundMsg` counts as background too.
+- `examples/files`, a two-panel file browser over the local file system,
+  built only from tui packages, with a test that runs it in
+  `cmd/bubbleheadless`.
 
 ## v0.2.0 - 2026-11-29
 

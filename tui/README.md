@@ -15,8 +15,7 @@ tui is at v0, and its API may still change. Before v1, a change that breaks
 callers raises the minor version (v0.4.x to v0.5.0), and additions and fixes
 raise the patch version. [CHANGELOG.md](CHANGELOG.md) lists every version,
 with the breaking changes first and what a caller has to change. v1 comes
-once the rest of kc's mc interface has moved here (see [Next](#next)) and
-the API has held still for a while.
+once the API has held still for a while (see [Next](#next)).
 
 ## Install
 
@@ -34,9 +33,10 @@ libraries:
 | `charm.land/bubbles/v2` | v2.2.2 |
 | `charm.land/glamour/v2` | v2.0.1 |
 
-The repository's CI tests tui on Linux and macOS. `shell`, `shell/hook`
-and `cmd/bubbleheadless` need a Unix system; the other packages also compile
-for Windows, but nothing tests them there.
+The repository's CI tests tui on Linux and macOS. `shell`, `shell/hook`,
+`app` (which holds the shell), `examples/files` and `cmd/bubbleheadless`
+need a Unix system; the other packages also compile for Windows, but nothing
+tests them there.
 
 ## Packages
 
@@ -65,6 +65,14 @@ for Windows, but nothing tests them there.
 | [`cmd/bubbleheadless`](https://pkg.go.dev/github.com/stokaro/kc/tui/cmd/bubbleheadless) | A headless terminal that runs a program and takes keys and screenshots, for tests. |
 
 Each library package has runnable examples on pkg.go.dev.
+
+## Examples
+
+| Example | What it shows |
+| --- | --- |
+| [`examples/files`](examples/files) | A two-panel file browser over the local file system, built only from this module: `app.Screen` with two panels of the list widget, F3 in the viewer, F7 and F8 in dialogs, the F9 menu bar and the C-o shell. A test runs it in `cmd/bubbleheadless`. |
+
+To try it from a checkout of the repository: `cd tui && go run ./examples/files [directory]`.
 
 ## Quick start
 
@@ -143,11 +151,11 @@ go get github.com/stokaro/kc/tui@v0.1.0
 
 ## Next
 
-The last step of
+With the two-panel screen and the example, the plan of
 [ADR 0431](https://github.com/stokaro/kc/blob/main/docs/adr/0431-tui-module.md)
-is an example program, a two-panel file browser. Until then,
-[kc](https://github.com/stokaro/kc) is the program that shows how the
-packages fit together.
+is done: kc's mc interface lives in this module. v1 follows once the API
+has held still for a while. [kc](https://github.com/stokaro/kc) remains
+the larger program that shows how the packages fit together.
 
 ## License
 
