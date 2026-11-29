@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 
+	"github.com/stokaro/kc/tui/panel"
 	table "github.com/stokaro/kc/tui/table"
 )
 
@@ -84,7 +85,7 @@ func (b *BaseFolder) ItemByID(ctx context.Context, id string) (Item, bool) {
 	if id == "" {
 		return nil, false
 	}
-	if b.hasBack() && id == "__back__" {
+	if b.hasBack() && id == panel.BackID {
 		return BackItem{}, true
 	}
 	src := b.rowSource()
@@ -136,7 +137,7 @@ func (b *BaseFolder) Above(ctx context.Context, id string, n int) []table.Row {
 	if src == nil {
 		return nil
 	}
-	if !b.hasBack() || id == "__back__" {
+	if !b.hasBack() || id == panel.BackID {
 		return src.Above(ctx, id, n)
 	}
 	return src.Above(ctx, id, n)
@@ -151,7 +152,7 @@ func (b *BaseFolder) Below(ctx context.Context, id string, n int) []table.Row {
 	if src == nil {
 		return nil
 	}
-	if b.hasBack() && id == "__back__" {
+	if b.hasBack() && id == panel.BackID {
 		return src.Lines(ctx, 0, n)
 	}
 	return src.Below(ctx, id, n)
@@ -177,7 +178,7 @@ func (b *BaseFolder) Find(ctx context.Context, id string) (int, table.Row, bool)
 		return -1, nil, false
 	}
 	if b.hasBack() {
-		if id == "__back__" {
+		if id == panel.BackID {
 			return 0, BackItem{}, true
 		}
 		idx, row, ok := src.Find(ctx, id)

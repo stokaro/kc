@@ -14,6 +14,7 @@ import (
 
 	models "github.com/stokaro/kc/internal/models"
 	panelcontent "github.com/stokaro/kc/internal/ui/panelcontent"
+	"github.com/stokaro/kc/tui/panel"
 	uistyles "github.com/stokaro/kc/tui/styles"
 	table "github.com/stokaro/kc/tui/table"
 )
@@ -361,7 +362,7 @@ func (w *Widget) folderRowDetails(ctx context.Context) string {
 	if len(rows) == 0 {
 		return ""
 	}
-	if id, _, _, ok := rows[0].Columns(); !ok || id == "__back__" {
+	if id, _, _, ok := rows[0].Columns(); !ok || id == panel.BackID {
 		return ""
 	}
 	if detailer, ok := rows[0].(interface{ Details() string }); ok {
@@ -796,7 +797,7 @@ func (w *Widget) ResetSelection(ctx context.Context) {
 // folder has one.
 func (w *Widget) firstRowID(ctx context.Context) (string, bool) {
 	if w.folderHasBack {
-		return "__back__", true
+		return panel.BackID, true
 	}
 	rows := w.folderLines(ctx, 0, 1)
 	if len(rows) == 0 {

@@ -12,6 +12,15 @@ version's heading.
 
 ## Unreleased
 
+### Added
+
+- `panel`, the row source that kc's folders implement, formerly in kc:
+  `Item`, `Folder`, `Enterable`, `Back` with `BackID`, `ExplicitFinder`,
+  `FolderRereader` (kc's `Rereader`, renamed to keep it apart from the
+  widget's reread), `DirtyObservable` and `Viewable`.
+- `viewer.File`, a file for F3 whole or as a paged source, formerly kc's
+  `FileView`.
+
 ## v0.1.0 - 2026-11-29
 
 The first version: the packages of kc that were already free of kc and
