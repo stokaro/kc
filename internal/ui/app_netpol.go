@@ -74,6 +74,12 @@ func (a *App) handleNetpolLoaded(msg netpolLoadedMsg) tea.Cmd {
 	if a.activeIndex() != msg.panel {
 		a.setActivePanel(msg.panel, "network policy loaded")
 	}
+	// The screen gives no focus to a hidden panel; the result would land
+	// on the other panel, which did not ask for it.
+	if a.activeIndex() != msg.panel {
+		msg.folder.Close()
+		return a.ShowInfo("NetworkPolicies read while their panel was hidden; press C-x n again", 3*time.Second)
+	}
 	a.handleFolderNav(false, msg.selID, msg.folder)
 	a.invalidateView("network policy opened")
 	a.invalidateFunctionBar("network policy opened")

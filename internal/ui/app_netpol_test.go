@@ -69,3 +69,28 @@ func TestNetpolLoadedPushesAndBackRestores(t *testing.T) {
 		t.Errorf("selection after back = %q", id)
 	}
 }
+
+// The screen gives no focus to a hidden panel. A result for the left panel
+// that arrives while the right one fills the screen must not land on the
+// right panel, which reads another folder, maybe of another connection.
+func TestNetpolLoadedWhileItsPanelIsHidden(t *testing.T) {
+	a, origin := explainApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	right := a.rightPanel.Folder()
+	a.setActivePanel(1, "test")
+	_ = a.setPanelWidthPercent(1, 100)
+	if a.screen.SetFocus(0); a.activeIndex() != 1 {
+		t.Fatal("the hidden left panel took the focus")
+	}
+	folder := pairFolder(t)
+	cmd := a.handleNetpolLoaded(netpolLoadedMsg{panel: 0, origin: origin, selID: "default/web", folder: folder})
+	if a.rightPanel.Folder() != right || a.leftPanel.Folder() != origin {
+		t.Fatal("the result moved a panel")
+	}
+	if cmd == nil {
+		t.Fatal("no message for the dropped result")
+	}
+	if msg, ok := cmd().(showToastMsg); !ok || !msg.Info {
+		t.Errorf("msg = %#v, want an info toast", msg)
+	}
+}
