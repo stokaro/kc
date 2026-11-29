@@ -18,7 +18,7 @@ TEST_PACKAGES = $(if $(PACKAGES),$(PACKAGES),$(ALL_PACKAGES))
 RACE_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./internal/cluster ./internal/tablecache ./internal/logmux ./internal/logresume ./internal/ui/... ./tui/...)
 TUI_PACKAGES = $(if $(PACKAGES),$(PACKAGES),./internal/ui/... ./tui/...)
 
-.PHONY: all build test test-unit test-integration test-race test-tui test-headless test-fuzz test-changed test-plan check-agents check-tui check-drift check-modules release-check check-buildinfo tui-release-check vet lint lint-golangci lint-nolintguard lint-fix
+.PHONY: all build test test-unit test-integration test-race test-tui test-headless test-fuzz test-changed test-plan check-agents check-tui check-drift check-tui-released check-modules release-check check-buildinfo tui-release-check vet lint lint-golangci lint-nolintguard lint-fix
 
 all: build test lint check-agents
 
@@ -87,6 +87,12 @@ check-tui:
 # next tui tag this may fail; CI reports that as a warning only.
 check-drift:
 	GOWORK=off go build ./...
+
+# The tui files kc builds with are those of the tui tag kc requires. A tui
+# fix that adds no API passes check-drift, yet a kc release would not have
+# it until tui is tagged and kc's requirement bumped.
+check-tui-released:
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) scripts/tui-unreleased.py
 
 check-modules: check-tui check-drift
 

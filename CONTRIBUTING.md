@@ -26,6 +26,7 @@ Read [AGENTS.md](AGENTS.md) for repository invariants. The four skills in `.agen
 | `make build` | Compile all packages of both modules |
 | `make check-tui` | The tui module alone with `GOWORK=off`: `go mod tidy -diff`, build, vet and tests, including the import boundary test |
 | `make check-drift` | kc built with its `go.mod` alone, against the tui version it requires; may fail between a tui change and the next tui tag |
+| `make check-tui-released` | The tui files kc builds with match the tui tag kc requires; differs between a tui change and the next tui tag |
 | `make release-check` | What a kc release needs: tidy, build and unit tests of kc with `GOWORK=off` (see [docs/RELEASING.md](docs/RELEASING.md)) |
 
 `make check-modules` runs `check-tui` and `check-drift`. `make test` aliases `test-integration`; missing envtest assets fail instead of silently skipping integration coverage. `test-unit`, `test-integration`, `test-tui` and `test-race` accept `PACKAGES`, `GO_TEST_FLAGS` and `TEST_TIMEOUT` (default `5m` per package):
