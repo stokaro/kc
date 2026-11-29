@@ -1,6 +1,6 @@
 # 0380. A port forward ends with its pod
 
-- Status: Accepted
+- Status: Accepted; the message of decision 1 amended by [0380](0380-no-retry-for-a-deleted-pod.md)
 - Date: 2026-11-28
 - Issue: #380 (port forwards of deleted pods; the lists, the frame of a
   bad connection and the message log are separate changes)
