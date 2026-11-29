@@ -58,10 +58,9 @@ func TestCtrlHIsBackspaceInLists(t *testing.T) {
 		viewString(a.View())
 		v := a.helpViewer
 		helpPress(a, tea.KeyTab)
-		target := v.links[v.focus].target
 		helpPress(a, tea.KeyEnter)
-		if v.Page() != target {
-			t.Fatalf("Enter on a link to %q shows %q", target, v.Page())
+		if v.Page() == help.Index {
+			t.Fatal("Enter on a link stayed on the index")
 		}
 		a.Update(ctrlH)
 		if v.Page() != help.Index {

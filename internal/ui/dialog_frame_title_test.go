@@ -30,7 +30,7 @@ func TestDialogTitleFitsItsFrame(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			m := NewModal(title, NewHelpViewer(""))
+			m := NewModal(title, newHelpWindow(""))
 			m.SetDimensions(tc.screen, 30)
 			bg := lipgloss.NewStyle().Width(tc.screen).Height(30).Render("")
 			m.SetWindowed(40, 8, bg)

@@ -122,7 +122,7 @@ func TestEveryDialogHasAHelpPage(t *testing.T) {
 			t.Errorf("dialog %q has no help page: add it to modalHelpPages", name)
 			continue
 		}
-		if _, ok := help.Lookup(page); !ok {
+		if _, ok := help.Book().Lookup(page); !ok {
 			t.Errorf("dialog %q: page %q does not exist", name, page)
 		}
 	}
@@ -144,7 +144,7 @@ func TestEveryPanelModeHasAHelpPage(t *testing.T) {
 			t.Errorf("panel mode %s has no help page", modeLabel(mode))
 			continue
 		}
-		if _, ok := help.Lookup(page); !ok {
+		if _, ok := help.Book().Lookup(page); !ok {
 			t.Errorf("panel mode %s: page %q does not exist", modeLabel(mode), page)
 		}
 	}
@@ -176,7 +176,7 @@ func TestEveryFolderTypeHasAHelpPage(t *testing.T) {
 			t.Errorf("folder type %s has no help page: add it to folderHelpPages", name)
 			continue
 		}
-		if _, ok := help.Lookup(page); !ok {
+		if _, ok := help.Book().Lookup(page); !ok {
 			t.Errorf("folder type %s: page %q does not exist", name, page)
 		}
 	}
@@ -190,7 +190,7 @@ func TestEveryFolderTypeHasAHelpPage(t *testing.T) {
 func TestRowHelpPagesExist(t *testing.T) {
 	t.Parallel()
 	for seg, page := range rowHelpPages {
-		if _, ok := help.Lookup(page); !ok {
+		if _, ok := help.Book().Lookup(page); !ok {
 			t.Errorf("row %q: page %q does not exist", seg, page)
 		}
 	}
@@ -218,35 +218,6 @@ func TestRowHelpPage(t *testing.T) {
 			got, ok := rowHelpPage(tc.item)
 			if got != tc.want || ok != tc.ok {
 				t.Fatalf("rowHelpPage = %q, %v; want %q, %v", got, ok, tc.want, tc.ok)
-			}
-		})
-	}
-}
-
-func TestEveryPageRenders(t *testing.T) {
-	t.Parallel()
-	for _, topic := range help.Topics() {
-		t.Run(string(topic.ID), func(t *testing.T) {
-			t.Parallel()
-			for _, width := range []int{helpTextWidth, 40} {
-				lines, links := renderHelpPage(topic.Markdown, width)
-				if len(lines) < 3 {
-					t.Fatalf("width %d: %d lines", width, len(lines))
-				}
-				for n, line := range lines {
-					if strings.ContainsAny(line, helpLinkOpen+helpLinkClose) {
-						t.Fatalf("width %d, line %d keeps a link marker", width, n)
-					}
-				}
-				want := help.Links(topic.Markdown)
-				if len(links) != len(want) {
-					t.Fatalf("width %d: %d links rendered, the page has %d", width, len(links), len(want))
-				}
-				for i, l := range links {
-					if l.target != want[i].Target || len(l.spans) == 0 {
-						t.Fatalf("width %d: link %d = %+v, want %q", width, i, l, want[i].Target)
-					}
-				}
 			}
 		})
 	}

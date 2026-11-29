@@ -1,18 +1,26 @@
 package ui
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/stokaro/kc/internal/help"
+	tuihelp "github.com/stokaro/kc/tui/help"
 )
+
+// helpText is the screen's text with each run of blanks as one space:
+// the rendered page sets code spans off with a blank on each side.
+func helpText(a *App) string {
+	return strings.Join(strings.Fields(strings.Join(helpScreen(a), "\n")), " ")
+}
 
 // The F1 help had no search (#386): a reader had to know which page holds
 // a key or a setting. F7 types a text on the last row of the window, Enter
 // lists the pages that hold it with links, and F3 comes back to the list.
+// The viewer's search keys are tested in tui/help; this test runs them
+// through kc's help dialog on kc's pages.
 func TestHelpSearchListsThePagesThatHoldTheText(t *testing.T) {
 	t.Parallel()
 	a := helpTestApp(t, 100, 30)
@@ -20,45 +28,44 @@ func TestHelpSearchListsThePagesThatHoldTheText(t *testing.T) {
 
 	helpPress(a, tea.KeyF7)
 	helpType(a, "escTimeout")
-	screen := helpScreen(a)
-	if last := strings.Join(screen, "\n"); !strings.Contains(last, "Search: escTimeout") {
-		t.Fatalf("the window does not show the search text:\n%s", last)
+	screen := helpText(a)
+	if !strings.Contains(screen, "Search: escTimeout") {
+		t.Fatalf("the window does not show the search text:\n%s", screen)
 	}
 	if a.helpViewer.Page() != help.Index {
 		t.Fatalf("typing changed the page to %q", a.helpViewer.Page())
 	}
 
 	helpPress(a, tea.KeyEnter)
-	if a.helpViewer.Page() != help.SearchID {
+	if a.helpViewer.Page() != tuihelp.SearchID {
 		t.Fatalf("Enter showed %q, want the search results", a.helpViewer.Page())
 	}
-	var targets []help.ID
-	for _, l := range a.helpViewer.links {
-		targets = append(targets, l.target)
-	}
-	if !slices.Contains(targets, help.TerminalSetup) || !slices.Contains(targets, help.Dashboard) {
-		t.Fatalf("results link %v, want Terminal setup and Dashboard among them", targets)
+	screen = helpText(a)
+	for _, want := range []string{"Search: escTimeout", "Terminal setup", "Dashboard"} {
+		if !strings.Contains(screen, want) {
+			t.Fatalf("the results do not show %q:\n%s", want, screen)
+		}
 	}
 
 	// Enter follows the selected result; F3 returns to the results.
 	helpPress(a, tea.KeyEnter)
-	if a.helpViewer.Page() != targets[0] {
-		t.Fatalf("Enter on the first result opened %q, want %q", a.helpViewer.Page(), targets[0])
+	first := a.helpViewer.Page()
+	if first == tuihelp.SearchID {
+		t.Fatal("Enter on the first result stayed on the results")
+	}
+	if matches := help.Book().Search("escTimeout"); len(matches) == 0 || matches[0].Page.ID != first {
+		t.Fatalf("Enter on the first result opened %q, want the best match", first)
 	}
 	helpPress(a, tea.KeyF3)
-	if a.helpViewer.Page() != help.SearchID || !strings.Contains(a.helpViewer.md, "escTimeout") {
-		t.Fatalf("F3 returned to %q:\n%s", a.helpViewer.Page(), a.helpViewer.md)
+	if a.helpViewer.Page() != tuihelp.SearchID || !strings.Contains(helpText(a), "Search: escTimeout") {
+		t.Fatalf("F3 returned to %q", a.helpViewer.Page())
 	}
 
-	// F7 again offers the last text selected, as a prefilled input does:
-	// typing replaces it.
+	// F7 again offers the last text selected: typing replaces it.
 	helpPress(a, tea.KeyF7)
-	if !a.helpViewer.query.Selected() || a.helpViewer.query.Value() != "escTimeout" {
-		t.Fatalf("F7 again: query %q, selected %v", a.helpViewer.query.Value(), a.helpViewer.query.Selected())
-	}
 	helpType(a, "zz")
-	if got := a.helpViewer.query.Value(); got != "zz" {
-		t.Fatalf("typing over the selected text gave %q, want zz", got)
+	if screen := helpText(a); !strings.Contains(screen, "Search: zz") || strings.Contains(screen, "Search: escTimeoutzz") {
+		t.Fatalf("typing over the offered text:\n%s", screen)
 	}
 	if a.View().Cursor == nil {
 		t.Fatal("the search line shows no cursor")
@@ -73,11 +80,11 @@ func TestHelpSearchEscEndsTheSearchOnly(t *testing.T) {
 	a.showHelp(help.Panels)
 	helpType(a, "/")
 	helpType(a, "quit")
-	if a.helpViewer.query.Value() != "quit" || a.modalManager.TopName() != helpModalName {
-		t.Fatalf("query %q, top %q: q must be text while searching", a.helpViewer.query.Value(), a.modalManager.TopName())
+	if !strings.Contains(helpText(a), "Search: quit") || a.modalManager.TopName() != helpModalName {
+		t.Fatalf("top %q: q must be text while searching", a.modalManager.TopName())
 	}
 	helpPress(a, tea.KeyEscape)
-	if a.helpViewer.searching {
+	if strings.Contains(helpText(a), "Search: quit") {
 		t.Fatal("Esc did not end the search")
 	}
 	if a.modalManager.TopName() != helpModalName || a.helpViewer.Page() != help.Panels {

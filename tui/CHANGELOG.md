@@ -14,6 +14,19 @@ version's heading.
 
 ### Added
 
+- `skin`, formerly part of kc: skin files that set the panel palette
+  (`Parse`, `File`, `ParseColor`), the built-in skins `mc` and `dark`
+  (`Builtins`), and `Load`, which takes a skin from the program's skin
+  directory before a built-in one. Skins are decoded with
+  `go.yaml.in/yaml/v3`: unknown keys are refused, keys are lower case, and
+  every unknown key is reported with its line.
+- `skin.Rules`: label color rules, a glob or a regular expression to a
+  color, with the first match winning. kc colors a panel frame by the
+  kubeconfig context name with them.
+- `help`, the F1 help viewer, formerly in kc: a `Book` of Markdown pages read
+  from an `fs.FS`, with `Search`, `SearchPage` and `Check`, and a `Viewer`
+  that shows it with mc's keys (Tab, Enter, F1, F2, F3, F7 to search, F10)
+  and link colors. The module now requires `charm.land/glamour/v2`.
 - `panel`, the row source that kc's folders implement, formerly in kc:
   `Item`, `Folder`, `Enterable`, `Back` with `BackID`, `ExplicitFinder`,
   `FolderRereader` (kc's `Rereader`, renamed to keep it apart from the

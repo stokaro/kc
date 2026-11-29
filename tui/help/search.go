@@ -8,16 +8,12 @@ import (
 	"unicode/utf8"
 )
 
-// SearchID names the page SearchPage builds. No file has it, so Lookup
-// does not find it.
-const SearchID ID = "search"
-
 // excerptRunes bounds the line a search result quotes.
 const excerptRunes = 64
 
 // Match is a page that holds the searched text.
 type Match struct {
-	Topic Topic
+	Page  Page
 	Count int    // how often the text occurs, link targets not counted
 	Line  string // the first line that holds it, without markup
 }
@@ -25,23 +21,23 @@ type Match struct {
 // Search returns the pages whose text holds query, ignoring case: the
 // pages whose title holds it first, then those with the most matches,
 // then by title. Link targets do not count, only the link text.
-func Search(query string) []Match {
+func (b *Book) Search(query string) []Match {
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
 		return nil
 	}
 	var out []Match
-	for _, t := range Topics() {
-		body := strings.TrimPrefix(plainText(t.Markdown), t.Title)
-		n := strings.Count(strings.ToLower(t.Title), q) + strings.Count(strings.ToLower(body), q)
+	for _, p := range b.Pages() {
+		body := strings.TrimPrefix(plainText(p.Markdown), p.Title)
+		n := strings.Count(strings.ToLower(p.Title), q) + strings.Count(strings.ToLower(body), q)
 		if n == 0 {
 			continue
 		}
-		out = append(out, Match{Topic: t, Count: n, Line: matchLine(body, q)})
+		out = append(out, Match{Page: p, Count: n, Line: matchLine(body, q)})
 	}
 	slices.SortFunc(out, func(a, b Match) int {
-		at := strings.Contains(strings.ToLower(a.Topic.Title), q)
-		bt := strings.Contains(strings.ToLower(b.Topic.Title), q)
+		at := strings.Contains(strings.ToLower(a.Page.Title), q)
+		bt := strings.Contains(strings.ToLower(b.Page.Title), q)
 		if at != bt {
 			if at {
 				return -1
@@ -51,34 +47,35 @@ func Search(query string) []Match {
 		if c := cmp.Compare(b.Count, a.Count); c != 0 {
 			return c
 		}
-		return strings.Compare(a.Topic.Title, b.Topic.Title)
+		return strings.Compare(a.Page.Title, b.Page.Title)
 	})
 	return out
 }
 
-// SearchPage returns the page of the matches of query: a link to each
-// page with the number of matches and the first line that holds it.
-func SearchPage(query string) string {
+// SearchPage returns the Markdown of a page of the matches of query: a
+// link to each page with the number of matches and the first line that
+// holds it. With no match it links the index.
+func (b *Book) SearchPage(query string) string {
 	query = strings.Join(strings.Fields(query), " ")
 	shown := strings.ReplaceAll(query, "`", "'")
-	matches := Search(query)
-	var b strings.Builder
-	fmt.Fprintf(&b, "# Search: `%s`\n\n", shown)
+	matches := b.Search(query)
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "# Search: `%s`\n\n", shown)
 	switch len(matches) {
 	case 0:
-		fmt.Fprintf(&b, "No page holds `%s`. The [index](index.md) lists every page.\n", shown)
-		return b.String()
+		fmt.Fprintf(&sb, "No page holds `%s`. The [index](%s.md) lists every page.\n", shown, Index)
+		return sb.String()
 	case 1:
-		fmt.Fprintf(&b, "One page holds `%s`.\n\n", shown)
+		fmt.Fprintf(&sb, "One page holds `%s`.\n\n", shown)
 	default:
-		fmt.Fprintf(&b, "%d pages hold `%s`, the best match first.\n\n", len(matches), shown)
+		fmt.Fprintf(&sb, "%d pages hold `%s`, the best match first.\n\n", len(matches), shown)
 	}
 	// The line under each link is a hard line break (a trailing
 	// backslash), so it stays in the list item.
 	for _, m := range matches {
-		fmt.Fprintf(&b, "- [%s](%s.md), %s\\\n  %s\n", m.Topic.Title, m.Topic.ID, matchCount(m.Count), escapeMarkdown(m.Line))
+		fmt.Fprintf(&sb, "- [%s](%s.md), %s\\\n  %s\n", m.Page.Title, m.Page.ID, matchCount(m.Count), escapeMarkdown(m.Line))
 	}
-	return b.String()
+	return sb.String()
 }
 
 func matchCount(n int) string {

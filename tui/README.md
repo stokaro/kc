@@ -32,6 +32,7 @@ libraries:
 | `charm.land/bubbletea/v2` | v2.1.2 |
 | `charm.land/lipgloss/v2` | v2.1.1 |
 | `charm.land/bubbles/v2` | v2.2.2 |
+| `charm.land/glamour/v2` | v2.0.1 |
 
 The repository's CI tests tui on Linux and macOS. `shell/hook` and
 `cmd/bubbleheadless` need a Unix system; the other packages also compile
@@ -45,9 +46,11 @@ for Windows, but nothing tests them there.
 | [`dialog`](https://pkg.go.dev/github.com/stokaro/kc/tui/dialog) | The widgets and keys of mc's dialogs: input lines, check boxes, rules and buttons in a form. |
 | [`menubar`](https://pkg.go.dev/github.com/stokaro/kc/tui/menubar) | The F9 pull-down menu bar, with menus described as data. |
 | [`viewer`](https://pkg.go.dev/github.com/stokaro/kc/tui/viewer) | The F3 text viewer with syntax highlighting and search, for text in memory and for files too large for it. |
+| [`help`](https://pkg.go.dev/github.com/stokaro/kc/tui/help) | The F1 help: a book of linked Markdown pages, its search, and a viewer with mc's keys and colors. |
 | [`pagedfile`](https://pkg.go.dev/github.com/stokaro/kc/tui/pagedfile) | Block-wise reading of large text files, with a bounded cache and a streaming search. |
 | [`overlay`](https://pkg.go.dev/github.com/stokaro/kc/tui/overlay) | One block of styled terminal text drawn over another, as a dialog over the panels. |
 | [`styles`](https://pkg.go.dev/github.com/stokaro/kc/tui/styles) | The colors and lipgloss styles of the mc look, with a replaceable panel palette. |
+| [`skin`](https://pkg.go.dev/github.com/stokaro/kc/tui/skin) | Panel palettes from YAML skin files, built in or the user's own, and rules that give labels such as a cluster name a color. |
 | [`kittygfx`](https://pkg.go.dev/github.com/stokaro/kc/tui/kittygfx) | Images through the Unicode placeholders of the Kitty graphics protocol. |
 | [`panel`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel) | The row source a panel browses: folders of rows, rows that open folders, the ".." row, and what a folder or row can do besides. |
 | [`panel/reload`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel/reload) | Loading and refreshing panel content in the background, one load at a time. |
@@ -137,9 +140,9 @@ More of kc's interface moves into this module, as
 [ADR 0431](https://github.com/stokaro/kc/blob/main/docs/adr/0431-tui-module.md)
 plans it: the panels and the list widget, the two-panel screen, the stack of
 open dialogs with mc's Esc handling, the function key bar and key prefixes,
-the embedded shell behind `C-o`, a help viewer for Markdown pages, skins and
-navigation. An example program, a two-panel file browser, comes last. Until
-then, [kc](https://github.com/stokaro/kc) is the program that shows how the
+the embedded shell behind `C-o` and navigation. An example program, a
+two-panel file browser, comes last. Until then,
+[kc](https://github.com/stokaro/kc) is the program that shows how the
 packages fit together.
 
 ## License
