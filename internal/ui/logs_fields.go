@@ -466,7 +466,7 @@ func (d *logsFieldsDialog) finish(err error) tea.Cmd {
 // showLogsFieldsModal opens the fields dialog for the record the viewer
 // points at.
 func (a *App) showLogsFieldsModal(v *LogsViewer) tea.Cmd {
-	if a.modalManager == nil || v == nil {
+	if v == nil {
 		return nil
 	}
 	seq, ok := v.focusRecord()
@@ -474,7 +474,7 @@ func (a *App) showLogsFieldsModal(v *LogsViewer) tea.Cmd {
 		v.note = "no line to inspect"
 		return nil
 	}
-	behind := a.modalManager.Active()
+	behind := a.screen.Modals().Active()
 	d, err := newLogsFieldsDialog(v, seq, func() { a.hideModalName(logsFieldsModalName) })
 	if err != nil {
 		v.note = err.Error()
@@ -482,7 +482,7 @@ func (a *App) showLogsFieldsModal(v *LogsViewer) tea.Cmd {
 	}
 	modal := NewModal("Log fields", d)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(logsFieldsModalName, modal)
+	a.screen.Modals().Register(logsFieldsModalName, modal)
 	background := ""
 	if behind != nil {
 		background = viewString(behind.View())

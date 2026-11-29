@@ -21,7 +21,7 @@ func newLocalPanelApp(t *testing.T, dir, name string) *App {
 	a := newTransferApp(t)
 	ctx := t.Context()
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	a.activePanel = 0
+	a.screen.SetFocus(0)
 	a.leftPanel.UseFolder(ctx, true)
 	a.handleFolderNav(false, "", models.NewLocalDirFolder(models.Deps{Ctx: ctx}, dir))
 	want := filepath.Join(dir, name)
@@ -80,7 +80,7 @@ func TestLocalFileF3OpensViewer(t *testing.T) {
 		t.Fatal("F3 is disabled on a local file")
 	}
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if !a.modalManager.IsVisible() {
+	if !a.screen.Modals().IsVisible() {
 		t.Fatal("F3 on a local file opened no viewer")
 	}
 	if !strings.Contains(a.View().Content, "hello local") {
@@ -103,7 +103,7 @@ func TestLocalF3RefusesWithMessage(t *testing.T) {
 		t.Run(tc.entry, func(t *testing.T) {
 			a := newLocalPanelApp(t, dir, tc.entry)
 			a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-			if a.modalManager.IsVisible() {
+			if a.screen.Modals().IsVisible() {
 				t.Fatal("F3 opened a viewer")
 			}
 			// The viewer queues its error; the next message delivers it.

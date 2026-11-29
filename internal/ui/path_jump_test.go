@@ -69,7 +69,7 @@ func newJumpApp(t *testing.T, tr *jumpTree) *App {
 // enter moves the active panel into the row id, as the user does.
 func enter(t *testing.T, a *App, id string) {
 	t.Helper()
-	nav := a.navigatorFor(a.activePanel)
+	nav := a.navigatorFor(a.activeIndex())
 	item, ok := nav.Current().ItemByID(t.Context(), id)
 	if !ok {
 		t.Fatalf("row %q not in %v", id, nav.Current().Path())
@@ -211,7 +211,7 @@ func TestJumpStopsWhenUserMoves(t *testing.T) {
 
 func hotlistPicker(t *testing.T, a *App) *ScopePickerModel {
 	t.Helper()
-	modal := a.modalManager.Window(hotlistModalKey)
+	modal := a.screen.Modals().Window(hotlistModalKey)
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("hotlist is not open")
 	}
@@ -288,7 +288,7 @@ func TestHistoryKeys(t *testing.T) {
 	}
 
 	a.Update(tea.KeyPressMsg{Code: 'H', Mod: tea.ModAlt})
-	modal := a.modalManager.Window(historyModalKey)
+	modal := a.screen.Modals().Window(historyModalKey)
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("M-H did not open the history list")
 	}

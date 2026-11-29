@@ -65,7 +65,7 @@ func TestHelpOverADialogHidesTheDialog(t *testing.T) {
 		t.Fatal("the investigation window dialog does not show")
 	}
 	// The dialog's top-left corner lies outside the help window.
-	win := a.modalManager.Window(windowModalKey).Drawn()
+	win := a.screen.Modals().Window(windowModalKey).Drawn()
 	corner := func() string {
 		return ansi.Cut(helpScreen(a)[win.Y], win.X, win.X+1)
 	}

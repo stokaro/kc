@@ -20,7 +20,7 @@ func helpTestApp(t *testing.T, width, height int) *App {
 	t.Helper()
 	a := NewApp()
 	t.Cleanup(a.cancel)
-	a.width, a.height = width, height
+	setScreenSize(a, width, height)
 	return a
 }
 
@@ -171,7 +171,7 @@ func TestHelpLinksPrevIndexAndQuit(t *testing.T) {
 		t.Fatalf("key bar = %q, want the viewer's keys", bar)
 	}
 	helpPress(a, tea.KeyF10)
-	if a.modalManager.IsVisible() {
+	if a.screen.Modals().IsVisible() {
 		t.Fatal("F10 did not close the help")
 	}
 }
@@ -187,8 +187,8 @@ func TestF1InADialogOpensItsPageAndKeepsTheDialog(t *testing.T) {
 		t.Fatalf("the dialog's key bar has no F1 Help: %q", helpScreen(a)[39])
 	}
 	helpPress(a, tea.KeyF1)
-	if a.modalManager.TopName() != helpModalName {
-		t.Fatalf("top dialog = %q, want the help", a.modalManager.TopName())
+	if a.screen.Modals().TopName() != helpModalName {
+		t.Fatalf("top dialog = %q, want the help", a.screen.Modals().TopName())
 	}
 	if a.helpViewer.Page() != help.InvestigationWindow {
 		t.Fatalf("F1 opened %q, want %q", a.helpViewer.Page(), help.InvestigationWindow)
@@ -197,12 +197,12 @@ func TestF1InADialogOpensItsPageAndKeepsTheDialog(t *testing.T) {
 		t.Fatal("the help page does not show")
 	}
 	helpPress(a, tea.KeyEscape)
-	if a.modalManager.TopName() != windowModalKey {
-		t.Fatalf("after Esc the top dialog is %q, want the investigation window", a.modalManager.TopName())
+	if a.screen.Modals().TopName() != windowModalKey {
+		t.Fatalf("after Esc the top dialog is %q, want the investigation window", a.screen.Modals().TopName())
 	}
-	input, ok := a.modalManager.Window(windowModalKey).Content().(*TextInputModal)
+	input, ok := a.screen.Modals().Window(windowModalKey).Content().(*TextInputModal)
 	if !ok {
-		t.Fatalf("content is %T", a.modalManager.Window(windowModalKey).Content())
+		t.Fatalf("content is %T", a.screen.Modals().Window(windowModalKey).Content())
 	}
 	if got := input.Value(); !strings.Contains(got, "15m") {
 		t.Fatalf("the dialog lost the typed text: %q", got)
@@ -235,13 +235,13 @@ func TestF1InAPanelOpensTheModePage(t *testing.T) {
 		t.Run(modeLabel(mode), func(t *testing.T) {
 			t.Parallel()
 			a, _ := pinApp(t, mode)
-			a.activePanel = 1
+			a.screen.SetFocus(1)
 			if mode == PanelModeList {
-				a.activePanel = 0
+				a.screen.SetFocus(0)
 			}
 			helpPress(a, tea.KeyF1)
-			if a.modalManager.TopName() != helpModalName {
-				t.Fatalf("F1 opened %q", a.modalManager.TopName())
+			if a.screen.Modals().TopName() != helpModalName {
+				t.Fatalf("F1 opened %q", a.screen.Modals().TopName())
 			}
 			if got, want := a.helpViewer.Page(), modeHelpPages[mode]; got != want {
 				t.Fatalf("F1 in a %s panel opened %q, want %q", modeLabel(mode), got, want)
@@ -253,13 +253,13 @@ func TestF1InAPanelOpensTheModePage(t *testing.T) {
 func TestF1InAFrozenPanel(t *testing.T) {
 	t.Parallel()
 	a, _ := pinApp(t, PanelModeInfo)
-	a.activePanel = 1
+	a.screen.SetFocus(1)
 	a.toggleFreeze()
 	if a.rightPanel.freeze == nil {
 		t.Skip("the Info panel did not freeze in this setup")
 	}
 	helpPress(a, tea.KeyF1)
-	if a.helpViewer.Page() != help.ModeInfo || a.modalManager.TopName() != helpModalName {
-		t.Fatalf("F1 in a frozen panel: top %q, page %q", a.modalManager.TopName(), a.helpViewer.Page())
+	if a.helpViewer.Page() != help.ModeInfo || a.screen.Modals().TopName() != helpModalName {
+		t.Fatalf("F1 in a frozen panel: top %q, page %q", a.screen.Modals().TopName(), a.helpViewer.Page())
 	}
 }

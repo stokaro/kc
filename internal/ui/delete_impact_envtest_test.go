@@ -239,8 +239,8 @@ func namespacesApp(t *testing.T, names ...string) *App {
 	app.cancel()
 	app.ctx, app.cancel = context.WithCancel(ctx)
 	t.Cleanup(app.cancel)
-	app.width, app.height = 120, 40
-	model, _ := app.Update(tea.WindowSizeMsg{Width: app.width, Height: app.height})
+	setScreenSize(app, 120, 40)
+	model, _ := app.Update(tea.WindowSizeMsg{Width: app.screenWidth(), Height: app.screenHeight()})
 	app = model.(*App)
 	app.clPool = kccluster.NewPool(time.Minute, 0)
 	app.clPool.Start()
@@ -313,8 +313,8 @@ func TestDeleteNamespaceThroughTheDialogEnvtest(t *testing.T) {
 
 	app.leftPanel.SelectByRowID(ctx, victim)
 	_, count := app.Update(keyF8)
-	if app.modalManager.TopName() != "delete_confirm" || app.pendingDelete == nil || app.pendingDelete.uid != victimNS.UID {
-		t.Fatalf("F8 opened %q for %+v, want the instance %s", app.modalManager.TopName(), app.pendingDelete, victimNS.UID)
+	if app.screen.Modals().TopName() != "delete_confirm" || app.pendingDelete == nil || app.pendingDelete.uid != victimNS.UID {
+		t.Fatalf("F8 opened %q for %+v, want the instance %s", app.screen.Modals().TopName(), app.pendingDelete, victimNS.UID)
 	}
 	deliverCount(t, app, count)
 	if view := deleteDialogText(app); !strings.Contains(view, "It holds 1 configmap.") {

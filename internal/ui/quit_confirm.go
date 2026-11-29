@@ -115,7 +115,7 @@ func (a *App) requestQuit() tea.Cmd {
 	}
 	m.Notes = sessions.notes
 	modal := newQuestionModal("Quit", m)
-	a.modalManager.Register(quitModal, modal)
+	a.screen.Modals().Register(quitModal, modal)
 	a.showQuestion(quitModal, modal, -1)
 	return nil
 }

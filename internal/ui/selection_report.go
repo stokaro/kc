@@ -23,7 +23,7 @@ type selectionKey struct {
 // every message, so a follower hears about a move in the Update that made
 // it and its frame and content change together (ADR 0377, 0403).
 func (a *App) reportMovedSelections() tea.Cmd {
-	if a.ctx == nil || a.showTerminal {
+	if a.ctx == nil || a.screen.ShellFull() {
 		// The panels are hidden behind the full-screen terminal; the
 		// first Update after it closes reports what moved meanwhile.
 		return nil

@@ -74,8 +74,7 @@ func TestConfirmModelShowsKubectlCommand(t *testing.T) {
 
 func TestClusterActionRunsOffTheUpdateLoop(t *testing.T) {
 	action := &fakeClusterAction{}
-	app := &App{ctx: t.Context(), width: 100, height: 30, modalManager: NewModalManager(nil),
-		leftPanel: NewPanel("l"), rightPanel: NewPanel("r"), leftPanelWidthPercent: 50, rightPanelWidthPercent: 50}
+	app := withScreen(t, &App{ctx: t.Context(), leftPanel: NewPanel("l"), rightPanel: NewPanel("r")}, 100, 30)
 
 	app.showClusterActionConfirm(action, 0, "")
 	if cmd := app.handleConfirmResult(confirmResultMsg{ok: false}); cmd != nil || action.runs != 0 {

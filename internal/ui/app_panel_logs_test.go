@@ -61,7 +61,7 @@ func testPodItem() models.Item {
 // which the panel shows.
 func TestLogsPanelFollowsOtherPanel(t *testing.T) {
 	app := NewApp()
-	app.width, app.height = 100, 30
+	setScreenSize(app, 100, 30)
 	if cmd := app.setPanelMode(t.Context(), app.rightPanel, PanelModeLogs, "test"); cmd != nil {
 		drainPanelLogs(t, app, cmd, 0)
 	}

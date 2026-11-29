@@ -22,15 +22,15 @@ func TestNewApp(t *testing.T) {
 		t.Error("Right panel is nil")
 	}
 
-	if app.terminal == nil {
+	if app.screen.Shell() == nil {
 		t.Error("Terminal is nil")
 	}
 
-	if app.activePanel != 0 {
-		t.Errorf("Expected active panel to be 0, got %d", app.activePanel)
+	if app.activeIndex() != 0 {
+		t.Errorf("Expected active panel to be 0, got %d", app.activeIndex())
 	}
 
-	if app.showTerminal {
+	if app.screen.ShellFull() {
 		t.Error("Expected showTerminal to be false initially")
 	}
 }
@@ -89,10 +89,9 @@ func TestPanelHelpAndMenuActions(t *testing.T) {
 
 func TestDeleteConfirmEnterTriggersMessage(t *testing.T) {
 	app := NewApp()
-	app.width = 80
-	app.height = 24
+	setScreenSize(app, 80, 24)
 
-	modal := app.modalManager.Window("delete_confirm")
+	modal := app.screen.Modals().Window("delete_confirm")
 	if modal == nil {
 		t.Fatalf("delete_confirm modal not registered")
 	}
@@ -108,13 +107,13 @@ func TestDeleteConfirmEnterTriggersMessage(t *testing.T) {
 	app.deleteConfirm.Configure("pod default/demo", "kind-dev")
 	app.deleteConfirm.SetDimensions(40, 8)
 	modal.SetContent(app.deleteConfirm)
-	modal.SetDimensions(app.width, app.height)
+	modal.SetDimensions(app.screenWidth(), app.screenHeight())
 	modal.SetWindowed(50, 8, "")
 	modal.SetOnClose(func() tea.Cmd {
 		app.pendingDelete = nil
 		return nil
 	})
-	app.modalManager.Show("delete_confirm")
+	app.screen.Modals().Show("delete_confirm")
 
 	// Move focus to "Yes".
 	model, _ := app.Update(tea.KeyPressMsg{Code: tea.KeyLeft})

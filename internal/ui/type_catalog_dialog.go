@@ -84,9 +84,6 @@ func (a *App) syncTypeMark(idx int) {
 // a dialog, so it never becomes part of a path, a hotlist entry or the
 // history.
 func (a *App) showTypeCatalog(idx int, otherOnly bool) tea.Cmd {
-	if a.modalManager == nil {
-		return nil
-	}
 	list, ok := nearestTypeList(a.navigatorFor(idx))
 	if !ok {
 		return a.ShowToast("No list of resource types here", 2*time.Second)
@@ -121,7 +118,7 @@ func (a *App) showTypeCatalog(idx int, otherOnly bool) tea.Cmd {
 	})
 	modal := NewModal(title, picker)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(typeCatalogModalKey, modal)
+	a.screen.Modals().Register(typeCatalogModalKey, modal)
 	a.configureModalWindow(modal, idx, "", 84, typeCatalogHeight(len(entries)))
 	a.showModal(typeCatalogModalKey)
 	return nil

@@ -27,8 +27,8 @@ type netpolLoadedMsg struct {
 // name and UID when the key is pressed, so moving a cursor afterwards does
 // not change the result.
 func (a *App) explainNetworkPolicy() tea.Cmd {
-	src, dst := a.activePanelRef(), a.panelByIndex(1-a.activePanel)
-	if src == nil || dst == nil || a.showTerminal || src.Mode() != PanelModeList || dst.Mode() != PanelModeList {
+	src, dst := a.activePanelRef(), a.panelByIndex(1-a.activeIndex())
+	if src == nil || dst == nil || a.screen.ShellFull() || src.Mode() != PanelModeList || dst.Mode() != PanelModeList {
 		return a.ShowToast(models.ErrNotPodPair.Error(), 4*time.Second)
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
@@ -42,7 +42,7 @@ func (a *App) explainNetworkPolicy() tea.Cmd {
 	}
 	// Traffic between two pods is a question about one cluster: the
 	// policies of one cluster say nothing about a pod of another.
-	if from, to := a.ownConn(a.activePanel), a.ownConn(1-a.activePanel); from.clusterKey() != to.clusterKey() {
+	if from, to := a.ownConn(a.activeIndex()), a.ownConn(1-a.activeIndex()); from.clusterKey() != to.clusterKey() {
 		return a.ShowToast(fmt.Sprintf("NetworkPolicy check needs both pods in one cluster: the panels show %s and %s", from.name(), to.name()), 4*time.Second)
 	}
 	origin := src.Folder()
@@ -50,7 +50,7 @@ func (a *App) explainNetworkPolicy() tea.Cmd {
 	if !ok {
 		return a.ShowToast("NetworkPolicy check needs a cluster connection", 3*time.Second)
 	}
-	msg := netpolLoadedMsg{panel: a.activePanel, origin: origin, selID: src.currentSelectionID(ctx)}
+	msg := netpolLoadedMsg{panel: a.activeIndex(), origin: origin, selID: src.currentSelectionID(ctx)}
 	root := a.ctx
 	return a.withBusy("Reading NetworkPolicies", 300*time.Millisecond, func() tea.Msg {
 		ctx, cancel := context.WithTimeout(root, requestTimeout)
@@ -71,7 +71,7 @@ func (a *App) handleNetpolLoaded(msg netpolLoadedMsg) tea.Cmd {
 		msg.folder.Close()
 		return a.ShowInfo("NetworkPolicies read after the panel moved; press C-x n again", 3*time.Second)
 	}
-	if a.activePanel != msg.panel {
+	if a.activeIndex() != msg.panel {
 		a.setActivePanel(msg.panel, "network policy loaded")
 	}
 	a.handleFolderNav(false, msg.selID, msg.folder)

@@ -87,9 +87,6 @@ func (a *App) reloadPanelTypes(idx int) {
 // on the profile the panel lists under now. It lists the types of the
 // panel's context from cached discovery, in both scopes.
 func (a *App) showVisibilityEditor(idx int) tea.Cmd {
-	if a.modalManager == nil {
-		return nil
-	}
 	panel := a.panelByIndex(idx)
 	list, ok := nearestTypeList(a.navigatorFor(idx))
 	if panel == nil || !ok {
@@ -122,7 +119,7 @@ func (a *App) showVisibilityEditor(idx int) tea.Cmd {
 	// A lone Esc waits for a digit, so Esc 2 saves on a terminal without
 	// function keys; Esc with a filter clears it first.
 	modal.SetEsc(tuimodal.EscTimeout)
-	a.modalManager.Register(visibilityEditorModalKey, modal)
+	a.screen.Modals().Register(visibilityEditorModalKey, modal)
 	a.configureModalWindow(modal, -1, "", 0, 0)
 	a.showModal(visibilityEditorModalKey)
 	return nil
@@ -138,7 +135,7 @@ func (a *App) showVisibilitySave(idx int, editor *VisibilityEditorModel, name st
 		return nil
 	}
 	modal := NewModal("Save profile", save)
-	a.modalManager.Register(visibilitySaveModalKey, modal)
+	a.screen.Modals().Register(visibilitySaveModalKey, modal)
 	a.configureModalWindow(modal, -1, "", 0, 0)
 	a.showModal(visibilitySaveModalKey)
 	return save.FocusName()
@@ -197,7 +194,7 @@ func (a *App) showVisibilityProfiles(editor *VisibilityEditorModel) tea.Cmd {
 	})
 	modal := NewModal("Profiles", picker)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(visibilityProfilesModalKey, modal)
+	a.screen.Modals().Register(visibilityProfilesModalKey, modal)
 	a.configureModalWindow(modal, -1, "", 60, min(max(len(choices), 4)+3, 20))
 	a.showModal(visibilityProfilesModalKey)
 	return nil

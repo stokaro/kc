@@ -67,7 +67,7 @@ func renderRowFilter(label, dash string, maxWidth int) string {
 // panelKeysFree reports whether a panel shortcut may take a key: the
 // terminal, a command or typed shell input do not have the keyboard.
 func (a *App) panelKeysFree() bool {
-	return !a.showTerminal && !a.interactiveCommandActive() && (a.terminal == nil || !a.terminal.HasInput())
+	return !a.screen.ShellFull() && !a.interactiveCommandActive() && (a.screen.Shell() == nil || !a.screen.Shell().HasInput())
 }
 
 // rowFilterTarget returns the active panel when it shows a list that can
@@ -87,7 +87,7 @@ func (a *App) rowFilterTarget() (*Panel, bool) {
 // showRowFilterDialog opens the Filter dialog for the active panel.
 func (a *App) showRowFilterDialog() tea.Cmd {
 	p, ok := a.rowFilterTarget()
-	if !ok || a.modalManager == nil {
+	if !ok {
 		return nil
 	}
 	idx := a.panelIndex(p)
@@ -97,11 +97,11 @@ func (a *App) showRowFilterDialog() tea.Cmd {
 		check = v.ValidateRowFilter
 	}
 	model := newRowFilterModelFor(idx, current.Text(), check)
-	modal := a.modalManager.Window(rowFilterModal)
+	modal := a.screen.Modals().Window(rowFilterModal)
 	if modal == nil {
 		modal = NewModal("Filter", model)
 		modal.SetEsc(tuimodal.EscOnce)
-		a.modalManager.Register(rowFilterModal, modal)
+		a.screen.Modals().Register(rowFilterModal, modal)
 	} else {
 		modal.SetContent(model)
 	}

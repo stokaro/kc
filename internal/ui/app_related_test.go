@@ -32,7 +32,7 @@ func relatedTestApp(t *testing.T, rows []table.Row) (*App, models.Folder) {
 	a.leftNav = nav.NewNavigator(root)
 	a.leftPanel.UseFolder(ctx, true)
 	a.leftPanel.SetFolder(ctx, root, false)
-	a.activePanel = 0
+	a.screen.SetFocus(0)
 	return a, root
 }
 
@@ -94,7 +94,7 @@ func TestHandleRelatedFolder(t *testing.T) {
 			a, root := relatedTestApp(t, []table.Row{obj})
 			result := &closeCounter{Folder: modeltesting.NewStaticFolder("/web/owners", nil, resultRows)}
 			if tc.changePane {
-				a.activePanel = 1
+				a.screen.SetFocus(1)
 			}
 			a.handleRelatedFolder(tc.msg(root, result))
 			opened := a.leftNav.Current() == models.Folder(result)
@@ -130,7 +130,7 @@ func TestRelatedKeysNeedAnObject(t *testing.T) {
 	t.Parallel()
 	for _, key := range []rune{'j', 'b', 'd'} {
 		a, _ := relatedTestApp(t, []table.Row{models.NewRowItem("plain", []string{"plain"}, nil, nil)})
-		_, cmd := a.handleKeyMsg(tea.KeyPressMsg{Code: key, Mod: tea.ModAlt}, nil)
+		cmd := a.screen.Update(tea.KeyPressMsg{Code: key, Mod: tea.ModAlt})
 		if cmd == nil {
 			t.Fatalf("M-%c: no command", key)
 		}

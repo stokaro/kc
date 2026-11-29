@@ -230,10 +230,10 @@ func TestAppRoutesLogStreamPastTheOptionsDialog(t *testing.T) {
 	streams := &fakeLogStreams{text: func(models.LogsSpec) string { return "a\nb\n" }}
 	v := NewLogsViewer("t", testLogsSpec(), streams.open, "dracula")
 	logs := NewModal("logs", v)
-	app.modalManager.Register("logs_viewer", logs)
+	app.screen.Modals().Register("logs_viewer", logs)
 	app.showModal("logs_viewer")
 	app.showViewerOptionsModal(v)
-	if top := app.modalManager.Active(); top == logs {
+	if top := app.screen.Modals().Active(); top == logs {
 		t.Fatal("the options dialog is not on top")
 	}
 

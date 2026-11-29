@@ -244,7 +244,7 @@ func (a *App) showNamespacePicker(msg namespacesLoadedMsg) tea.Cmd {
 	}
 	modal := NewModal(title, picker)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register("namespace_picker", modal)
+	a.screen.Modals().Register("namespace_picker", modal)
 	a.configureModalWindow(modal, idx, "", 40, min(len(names)+4, 20))
 	a.showModal("namespace_picker")
 	return toast
@@ -287,7 +287,7 @@ func (a *App) setPanelScope(idx int, ns string) tea.Cmd {
 	a.cancelJump(idx)
 	a.showNavigatorRoot(idx)
 	a.syncPanelScopeLabels()
-	if idx == a.activePanel {
+	if idx == a.activeIndex() {
 		a.ensureTermContext()
 	}
 	a.recordHistory(idx)
@@ -396,10 +396,10 @@ func (a *App) setNavigator(idx int, nav *navui.Navigator) {
 
 // syncActivity pauses background refreshes while a dialog or menu is open.
 func (a *App) syncActivity() {
-	if a.activity == nil || a.modalManager == nil {
+	if a.activity == nil {
 		return
 	}
-	open := a.modalManager.IsVisible()
+	open := a.screen.Modals().IsVisible()
 	if open == a.activity.Paused() {
 		return
 	}

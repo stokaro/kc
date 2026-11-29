@@ -91,9 +91,9 @@ func (a *App) compareSelectedObjects() tea.Cmd {
 	view.SetOnOptions(func() tea.Cmd { return a.showViewerOptionsModal(view) })
 	modal := NewModal(fmt.Sprintf("compare %s / %s", left.Name(), right.Name()), view)
 	modal.SetMode(ModalModeFullscreen)
-	modal.SetDimensions(a.width, a.height)
+	modal.SetDimensions(a.screenWidth(), a.screenHeight())
 	modal.SetEsc(tuimodal.EscTimeout)
-	a.modalManager.Register("compare_viewer", modal)
+	a.screen.Modals().Register("compare_viewer", modal)
 	a.showModal("compare_viewer")
 	return view.Start()
 }

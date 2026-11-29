@@ -22,12 +22,12 @@ func dialogScreen(t *testing.T, a *App) string {
 	t.Helper()
 	frame := viewString(a.View())
 	lines := strings.Split(frame, "\n")
-	if len(lines) != a.height {
-		t.Fatalf("frame has %d lines, screen has %d", len(lines), a.height)
+	if len(lines) != a.screenHeight() {
+		t.Fatalf("frame has %d lines, screen has %d", len(lines), a.screenHeight())
 	}
 	for i, l := range lines {
-		if w := ansi.StringWidth(l); w > a.width {
-			t.Fatalf("line %d is %d columns wide, screen has %d", i, w, a.width)
+		if w := ansi.StringWidth(l); w > a.screenWidth() {
+			t.Fatalf("line %d is %d columns wide, screen has %d", i, w, a.screenWidth())
 		}
 	}
 	return ansi.Strip(frame)
@@ -67,7 +67,7 @@ func TestOpenDialogsAreDrawn(t *testing.T) {
 					model:     NewTransferModel(details, "/home/user/projects/kc/some/deeper/directory/for/the/copy", nil),
 					req:       filexfer.Request{Dir: "/data", Entries: fileEntries("a.txt")},
 					source:    &fakeTransferSource{sess: &transferFS{}},
-					destPanel: 1 - a.activePanel,
+					destPanel: 1 - a.activeIndex(),
 				})
 				return []string{"Copy from the container?", "to:", "[< OK >] [ Cancel ]"}
 			},
@@ -78,7 +78,7 @@ func TestOpenDialogsAreDrawn(t *testing.T) {
 				job, model := uploadJob(t, &uploadFS{}, 1, "a.txt")
 				model.details = details
 				model.commands = []string{"kubectl cp /home/user/projects/kc/some/deeper/directory/for/the/copy/a.txt demo/bashpod:/data/a.txt -c bash"}
-				job.destPanel = 1 - a.activePanel
+				job.destPanel = 1 - a.activeIndex()
 				a.openTransfer(job)
 				return []string{"Copy into the container?", "[ OK ] [< Cancel >]"}
 			},
@@ -87,7 +87,7 @@ func TestOpenDialogsAreDrawn(t *testing.T) {
 			name: "copy result after a failed copy into a container",
 			run: func(t *testing.T, a *App) []string {
 				job, _ := uploadJob(t, &uploadFS{}, 0, "a.txt")
-				job.destPanel = 1 - a.activePanel
+				job.destPanel = 1 - a.activeIndex()
 				a.openTransfer(job)
 				dialogScreen(t, a)
 				job.running = true
@@ -100,9 +100,9 @@ func TestOpenDialogsAreDrawn(t *testing.T) {
 			run: func(t *testing.T, a *App) []string {
 				view := newDrainProgressModel([]string{"kind-worker"}, func() {})
 				modal := NewModal("Drain", view)
-				a.modalManager.Register(nodeDrainModal, modal)
-				w, h := view.PreferredSize(a.width, a.height)
-				a.configureModalWindow(modal, a.activePanel, "", w+2, h+2)
+				a.screen.Modals().Register(nodeDrainModal, modal)
+				w, h := view.PreferredSize(a.screenWidth(), a.screenHeight())
+				a.configureModalWindow(modal, a.activeIndex(), "", w+2, h+2)
 				a.showModal(nodeDrainModal)
 				a.Update(nodeDrainProgressMsg{view: view, ch: make(chan tea.Msg), p: nodeaction.Progress{Nodes: []nodeaction.NodeProgress{{
 					Node: "kind-worker", Phase: nodeaction.PhaseEvicting, Remaining: 1,
@@ -128,7 +128,7 @@ func TestOpenDialogsAreDrawn(t *testing.T) {
 					t.Parallel()
 					a := newTransferApp(t)
 					a.Update(tea.WindowSizeMsg{Width: width, Height: 40})
-					a.activePanel = panel
+					a.screen.SetFocus(panel)
 					want := tc.run(t, a)
 					requireDrawn(t, dialogScreen(t, a), want...)
 				})

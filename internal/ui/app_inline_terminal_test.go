@@ -4,8 +4,7 @@ import "testing"
 
 func TestInlineTerminalVisibleInCommandMode(t *testing.T) {
 	app := NewApp()
-	app.width = 80
-	app.height = 24
+	setScreenSize(app, 80, 24)
 
 	ctx := t.Context()
 	app.leftPanel.SetMode(ctx, PanelModeCommand)
@@ -15,7 +14,7 @@ func TestInlineTerminalVisibleInCommandMode(t *testing.T) {
 	}
 
 	panelHeight := app.panelsHeight()
-	expectedPanelHeight := app.height - (1 + app.menuBarRows() + app.inlineTerminalHeight() + app.commandLineHeight())
+	expectedPanelHeight := app.screenHeight() - (1 + app.menuBarRows() + app.inlineTerminalHeight() + app.commandLineHeight())
 	if panelHeight != expectedPanelHeight {
 		t.Fatalf("unexpected panel height with inline terminal visible: got %d, want %d", panelHeight, expectedPanelHeight)
 	}

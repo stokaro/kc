@@ -124,10 +124,10 @@ func TestCustomWorkloadInfoAndDashboardEnvtest(t *testing.T) {
 	app.goToNamespace(ns)
 	_, _ = app.Update(tea.WindowSizeMsg{Width: 160, Height: 40})
 	// The link opens in the other panel: the Rollout row in the left one.
-	app.activePanel = 1
+	app.screen.SetFocus(1)
 	runLinkCmds(t, app, app.openObjectRef(app.ownConn(1), 1, models.ObjectRef{GVR: rollouts, Namespaced: true, Namespace: ns, Name: "web"}, ""))
 	_ = app.setPanelMode(t.Context(), app.rightPanel, PanelModeInfo, "test")
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 
 	// The right panel's Info runs the overview engine of the namespace:
 	// it learns the Rollout kind from the pod's chain and then shows it.
@@ -171,9 +171,9 @@ func TestCustomWorkloadInfoAndDashboardEnvtest(t *testing.T) {
 
 	// A row of a kind that owns no pods opens the namespace dashboard,
 	// whose workload list has the Rollout.
-	app.activePanel = 1
+	app.screen.SetFocus(1)
 	runLinkCmds(t, app, app.openObjectRef(app.ownConn(1), 1, models.ObjectRef{GVR: widgets, Namespaced: true, Namespace: ns, Name: "w"}, ""))
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	_, _ = app.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
 	_, _ = app.Update(tea.KeyPressMsg{Code: 'g', Text: "g"})
 	if got := app.dash.model.Root(); got.Kind != dashboard.KindScope || got.Namespace != ns {

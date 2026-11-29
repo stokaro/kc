@@ -93,7 +93,7 @@ func newStartApp(t *testing.T) *App {
 		if app.clPool != nil {
 			app.clPool.Stop()
 		}
-		_ = app.terminal.Close()
+		_ = app.screen.Shell().Close()
 		app.closeKubeconfigFiles()
 		app.cancel()
 	})

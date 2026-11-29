@@ -61,9 +61,9 @@ func (m mockItemFB) ViewContent() (title, body, lang, mime, filename string, err
 
 func TestAppFunctionBarUpdate(t *testing.T) {
 	app := NewApp()
-	app.width = 100
-	app.height = 30
-	model, _ := app.Update(tea.WindowSizeMsg{Width: app.width, Height: app.height})
+	setScreenSize(app, 100, 30)
+
+	model, _ := app.Update(tea.WindowSizeMsg{Width: app.screenWidth(), Height: app.screenHeight()})
 	app = model.(*App)
 	ctx := t.Context()
 
@@ -114,14 +114,14 @@ func TestAppFunctionBarUpdate(t *testing.T) {
 	disabledF3 := uistyles.FunctionBarKeyStyle.Render(" 3") + uistyles.FunctionBarDisabledStyle.Render("View")
 
 	// Test App switching
-	app.activePanel = 0 // Left active
+	app.screen.SetFocus(0) // Left active
 	app.invalidateFunctionBar("test: left active")
 	barLeft := app.renderFunctionKeys()
 	if !strings.Contains(barLeft, enabledF3) {
 		t.Fatalf("expected enabled F3 entry in function bar, got:\n%s", barLeft)
 	}
 
-	app.activePanel = 1 // Switch to Right
+	app.screen.SetFocus(1) // Switch to Right
 	app.invalidateFunctionBar("test: right active")
 	barRight := app.renderFunctionKeys()
 	if !strings.Contains(barRight, disabledF3) {

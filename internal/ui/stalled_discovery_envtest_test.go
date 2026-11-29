@@ -51,7 +51,7 @@ func TestStalledDiscoveryRefreshDoesNotBlockDrawing(t *testing.T) {
 	p := NewPanel("")
 	p.UseFolder(ctx, true)
 	p.SetFolder(ctx, folder, true)
-	a := &App{ctx: ctx, leftPanel: p, width: 120}
+	a := withScreen(t, &App{ctx: ctx, leftPanel: p}, 120, 24)
 	_ = p.Render(ctx, 100, 20, true)
 	_ = a.renderCommandLine()
 

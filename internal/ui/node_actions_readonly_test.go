@@ -22,19 +22,19 @@ func TestReadOnlyRefusesNodeActions(t *testing.T) {
 		node := models.NewObjectRow("n1", []string{"n1"}, nil, nodeaction.NodesGVR, "", "n1", nil)
 		node.SetResourceVerbs([]string{"get", "list", "patch"})
 		app.leftPanel = panelWith(t, &nodeListFolder{mockFolder{items: []models.Item{node}}}, "n1")
-		app.activePanel = 0
+		app.screen.SetFocus(0)
 		cmd, handled := app.openNodeActions()
 		if !handled {
 			t.Fatal("M-n on a node list must be handled")
 		}
 		if !writable {
 			wantRefusal(t, cmd, "Node actions")
-			if app.modalManager.IsVisible() {
+			if app.screen.Modals().IsVisible() {
 				t.Fatal("read-only mode opened the node action menu")
 			}
 			continue
 		}
-		if isRefusal(cmd) || !app.modalManager.IsVisible() {
+		if isRefusal(cmd) || !app.screen.Modals().IsVisible() {
 			t.Fatal("writable: M-n did not open the node action menu")
 		}
 	}

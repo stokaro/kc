@@ -45,7 +45,7 @@ func stampMsg(p *Panel, msg tea.Msg) tea.Msg {
 func (a *App) handlePanelOrigin(m panelOriginMsg) tea.Cmd {
 	idx, ok := a.panelIndexFor(m.panel)
 	if !ok {
-		idx = a.activePanel
+		idx = a.activeIndex()
 	}
 	panel := a.panelByIndex(idx)
 	switch req := m.msg.(type) {

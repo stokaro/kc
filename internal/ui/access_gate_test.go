@@ -79,8 +79,8 @@ func newAccessTestApp(t *testing.T, srv *ssarServer) (*App, stubObject) {
 	t.Helper()
 	app := NewApp()
 	t.Cleanup(app.cancel)
-	app.width, app.height = 120, 30
-	model, _ := app.Update(tea.WindowSizeMsg{Width: app.width, Height: app.height})
+	setScreenSize(app, 120, 30)
+	model, _ := app.Update(tea.WindowSizeMsg{Width: app.screenWidth(), Height: app.screenHeight()})
 	app = model.(*App)
 	app.accessState().override = srv.reviewer()
 
@@ -97,7 +97,7 @@ func newAccessTestApp(t *testing.T, srv *ssarServer) (*App, stubObject) {
 	app.leftPanel.UseFolder(ctx, true)
 	app.leftPanel.SetFolder(ctx, newStubFolder([]models.Item{obj}), false)
 	app.leftPanel.SelectByRowID(ctx, obj.id)
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	return app, obj
 }
 
@@ -236,7 +236,7 @@ func TestAccessViewShowsResultsAndCommand(t *testing.T) {
 	app.kubectlCtx = ""
 
 	_, cmd := app.Update(tea.KeyPressMsg{Code: 'k', Mod: tea.ModAlt})
-	modal := app.modalManager.Active()
+	modal := app.screen.Modals().Active()
 	if modal == nil {
 		t.Fatal("access view did not open")
 	}

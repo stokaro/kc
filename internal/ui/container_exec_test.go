@@ -41,14 +41,14 @@ func collectMsgs[T any](cmd tea.Cmd) []T {
 func execTestApp(t *testing.T, rows ...table.Row) *App {
 	t.Helper()
 	app := NewApp()
-	app.width, app.height = 100, 30
+	setScreenSize(app, 100, 30)
 	ctx := t.Context()
 	app.leftPanel.Update(tea.WindowSizeMsg{Width: 50, Height: 20})
 	app.leftPanel.UseFolder(ctx, true)
 	app.leftPanel.SetFolder(ctx, &namesFolder{rows: rows}, false)
 	// The app installs the real handler once a cluster is up; Enter needs one.
 	app.leftPanel.SetFolderNavHandler(func(bool, string, models.Folder) {})
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	return app
 }
 

@@ -34,7 +34,7 @@ func TestInfoTopPodOpensInTheOtherPanelEnvtest(t *testing.T) {
 		t.Fatalf("right panel mode = %v, want Info", app.rightPanel.Mode())
 	}
 	_, _ = app.Update(tea.WindowSizeMsg{Width: 120, Height: 30})
-	app.activePanel = 1
+	app.screen.SetFocus(1)
 
 	// Two clicks on the Info panel: the hidden list stays where it was.
 	before := app.rightPanel.GetCurrentPath()
@@ -63,7 +63,7 @@ func TestInfoTopPodOpensInTheOtherPanelEnvtest(t *testing.T) {
 	if sel != "web-0" {
 		t.Fatalf("left panel selection = %q, want web-0", sel)
 	}
-	if app.activePanel != 1 || app.rightPanel.Mode() != PanelModeInfo {
-		t.Fatalf("active panel %d, right mode %v; want the Info panel to keep the focus and its mode", app.activePanel, app.rightPanel.Mode())
+	if app.activeIndex() != 1 || app.rightPanel.Mode() != PanelModeInfo {
+		t.Fatalf("active panel %d, right mode %v; want the Info panel to keep the focus and its mode", app.activeIndex(), app.rightPanel.Mode())
 	}
 }

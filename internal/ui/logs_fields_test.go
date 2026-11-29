@@ -284,8 +284,8 @@ func TestTraceURL(t *testing.T) {
 // a template says so and stays open; c copies the value.
 func TestAppLogsFieldsDialogOverViewer(t *testing.T) {
 	v := newFieldsViewer(t)
-	mm := NewModalManager(nil)
-	app := &App{ctx: t.Context(), modalManager: mm, width: 100, height: 30}
+	app := withScreen(t, &App{ctx: t.Context()}, 100, 30)
+	mm := app.screen.Modals()
 	app.setupLogFields(v)
 	logs := NewModal("logs", v)
 	logs.SetMode(ModalModeFullscreen)

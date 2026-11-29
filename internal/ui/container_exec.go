@@ -116,16 +116,11 @@ func (a *App) launchContainerSession(target models.ExecTarget, mode models.ExecM
 
 	// Return to the panels first, as kubectl edit does, so the screen kc
 	// comes back to is the one the session started from.
-	if a.modalManager != nil {
-		for a.modalManager.IsVisible() {
-			a.hideModal()
-		}
+	for a.screen.Modals().IsVisible() {
+		a.hideModal()
 	}
-	if a.showTerminal {
-		a.showTerminal = false
-		if a.terminal != nil {
-			a.terminal.SetShowPanels(true)
-		}
+	if a.screen.ShellFull() {
+		a.screen.SetShellFull(false)
 		a.invalidateView("container session exit terminal")
 		a.invalidateFunctionBar("terminal exit")
 		a.invalidateTerminalArea("terminal exit")
@@ -174,8 +169,8 @@ func (a *App) confirmAttach(target models.ExecTarget) tea.Cmd {
 	}
 	m.Notes = attachNotes(target)
 	modal := newQuestionModal("Attach", m)
-	a.modalManager.Register(attachModal, modal)
-	a.showQuestion(attachModal, modal, a.activePanel)
+	a.screen.Modals().Register(attachModal, modal)
+	a.showQuestion(attachModal, modal, a.activeIndex())
 	return nil
 }
 

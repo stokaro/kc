@@ -127,7 +127,7 @@ func TestStampOriginWrapsPanelRequests(t *testing.T) {
 func TestConfirmUsesTheOriginPanelContext(t *testing.T) {
 	app, _ := readOnlyTestApp(t, false)
 	useTestCluster(app, testContext("dev"), nil, 1)
-	app.activePanel = 1
+	app.screen.SetFocus(1)
 	confirmed := false
 	action := stubConfirmed{confirmed: &confirmed}
 
@@ -137,7 +137,7 @@ func TestConfirmUsesTheOriginPanelContext(t *testing.T) {
 		t.Fatal("eu-prod's request opened a confirmation in the writable panel")
 	}
 
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	fromRight := panelOriginMsg{panel: app.rightPanel, msg: models.ConfirmRequest{Action: action}}
 	if cmd := app.handlePanelOrigin(fromRight); isRefusal(cmd) {
 		t.Fatal("dev's request was refused under eu-prod's policy")
@@ -240,7 +240,7 @@ func TestLogsViewerReleasesItsHold(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			app := NewApp()
 			t.Cleanup(app.cancel)
-			app.width, app.height = 100, 30
+			setScreenSize(app, 100, 30)
 			conn := useTestCluster(app, testContext("dev"), nil, 0)
 			before := conn.holders()
 			app.presentLogsViewer(NewLogsViewer("t", testLogsSpec(), nil, "dracula"), "t", conn.hold())
@@ -275,7 +275,7 @@ func TestNamespaceCreateKeepsTheDialogsConnection(t *testing.T) {
 	if cmd := app.createNamespaceForPanel(panel); isRefusal(cmd) {
 		t.Fatal("F7 refused in a writable context")
 	}
-	if !app.modalManager.IsVisible() {
+	if !app.screen.Modals().IsVisible() {
 		t.Fatal("F7 opened no dialog")
 	}
 	useTestCluster(app, testContext("dev"), nil, 0)
@@ -294,7 +294,7 @@ func TestNamespaceCreateKeepsTheDialogsConnection(t *testing.T) {
 func TestNamespaceCommandStaysInItsContext(t *testing.T) {
 	app := NewApp()
 	t.Cleanup(app.cancel)
-	app.width, app.height = 120, 30
+	setScreenSize(app, 120, 30)
 	dev := useTestCluster(app, testContext("dev"), nil, 0)
 	useTestCluster(app, testContext("prod"), nil, 1)
 	cfg := appconfig.CommandConfig{Name: "Top Pods", Type: appconfig.CommandTypeNamespace}
@@ -354,7 +354,7 @@ func TestListPanelHasNoBorrowedRow(t *testing.T) {
 	if item, conn := app.selectedRow(ctx, app.rightPanel); item != nil {
 		t.Fatalf("right selectedRow = %v from %q, want none", item, conn.name())
 	}
-	app.activePanel = 1
+	app.screen.SetFocus(1)
 	app.deleteResourceForPanel(app.rightPanel)
 	if app.pendingDelete != nil {
 		t.Fatalf("delete prepared %+v from a panel with no row", *app.pendingDelete)

@@ -11,8 +11,7 @@ import (
 
 func TestPanelWidthsForDistributions(t *testing.T) {
 	app := NewApp()
-	app.leftPanelWidthPercent = 50
-	app.rightPanelWidthPercent = 50
+	app.screen.SetSplit(50)
 
 	left, right := app.panelWidthsFor(120)
 	if left != 60 || right != 60 {
@@ -48,13 +47,13 @@ func TestPanelWidthsForDistributions(t *testing.T) {
 // the even split, so a panel at full width is never stuck there.
 func TestCyclePanelWidthSequence(t *testing.T) {
 	app := NewApp()
-	app.width, app.height = 80, 24
+	setScreenSize(app, 80, 24)
 	metaW := tea.KeyPressMsg{Code: 'w', Mod: tea.ModAlt}
 
 	for _, expected := range []int{66, 75, 100, 50, 66} {
 		app.Update(metaW)
-		if app.leftPanelWidthPercent != expected {
-			t.Fatalf("left cycle expected %d, got %d", expected, app.leftPanelWidthPercent)
+		if app.screen.Split() != expected {
+			t.Fatalf("left cycle expected %d, got %d", expected, app.screen.Split())
 		}
 	}
 
@@ -62,19 +61,19 @@ func TestCyclePanelWidthSequence(t *testing.T) {
 	app.setActivePanel(1, "test")
 	for _, expected := range []int{66, 75, 100, 50} {
 		app.Update(metaW)
-		if app.rightPanelWidthPercent != expected {
-			t.Fatalf("right cycle expected %d, got %d", expected, app.rightPanelWidthPercent)
+		if 100-app.screen.Split() != expected {
+			t.Fatalf("right cycle expected %d, got %d", expected, 100-app.screen.Split())
 		}
 	}
-	if app.activePanel != 1 {
-		t.Fatalf("active panel = %d after the right panel's cycle, want 1", app.activePanel)
+	if app.activeIndex() != 1 {
+		t.Fatalf("active panel = %d after the right panel's cycle, want 1", app.activeIndex())
 	}
 
 	// From a width below the even split, M-w widens first.
 	_ = app.setPanelWidthPercent(1, 25)
 	app.Update(metaW)
-	if app.rightPanelWidthPercent != 33 {
-		t.Fatalf("M-w from 25%% gave %d, want 33", app.rightPanelWidthPercent)
+	if 100-app.screen.Split() != 33 {
+		t.Fatalf("M-w from 25%% gave %d, want 33", 100-app.screen.Split())
 	}
 }
 
@@ -83,18 +82,18 @@ func TestCyclePanelWidthSequence(t *testing.T) {
 func TestTabBringsHiddenPanelBack(t *testing.T) {
 	for _, full := range []int{0, 1} {
 		app := NewApp()
-		app.width, app.height = 80, 24
+		setScreenSize(app, 80, 24)
 		_ = app.setPanelWidthPercent(full, 100)
-		if app.activePanel != full {
-			t.Fatalf("active panel = %d at full width, want %d", app.activePanel, full)
+		if app.activeIndex() != full {
+			t.Fatalf("active panel = %d at full width, want %d", app.activeIndex(), full)
 		}
 		app.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 		left, right := app.panelWidths()
 		if left != 40 || right != 40 {
 			t.Fatalf("panel %d at full width: Tab gave widths %d/%d, want 40/40", full, left, right)
 		}
-		if app.activePanel != 1-full {
-			t.Fatalf("panel %d at full width: Tab made panel %d active, want %d", full, app.activePanel, 1-full)
+		if app.activeIndex() != 1-full {
+			t.Fatalf("panel %d at full width: Tab made panel %d active, want %d", full, app.activeIndex(), 1-full)
 		}
 	}
 }
@@ -105,7 +104,7 @@ func TestTabBringsHiddenPanelBack(t *testing.T) {
 func TestFullWidthPanelSaysHowToShowBoth(t *testing.T) {
 	app := NewApp()
 	t.Cleanup(app.cancel)
-	app.width, app.height = 100, 24
+	setScreenSize(app, 100, 24)
 	topBorder := func() string {
 		t.Helper()
 		app.invalidateView("test")
@@ -130,17 +129,17 @@ func TestFullWidthPanelSaysHowToShowBoth(t *testing.T) {
 		}
 	}
 
-	app.width = 32
+	setScreenSize(app, 32, app.screenHeight())
 	if top := topBorder(); !strings.Contains(top, " M-w: both panels ──┐") || lipgloss.Width(top) != 32 {
 		t.Fatalf("at 32 columns, top border = %q", top)
 	}
-	app.width = 20
+	setScreenSize(app, 20, app.screenHeight())
 	if top := topBorder(); strings.Contains(top, "both") || strings.Contains(top, "M-w") {
 		t.Fatalf("at 20 columns, top border = %q", top)
 	}
 
 	_ = app.setPanelWidthPercent(0, 50)
-	app.width = 100
+	setScreenSize(app, 100, app.screenHeight())
 	if top := topBorder(); strings.Contains(top, "both panels") {
 		t.Fatalf("back at 50%%, top border = %q", top)
 	}
@@ -149,19 +148,19 @@ func TestFullWidthPanelSaysHowToShowBoth(t *testing.T) {
 func TestAltFDisallowedWhenPanelHidden(t *testing.T) {
 	app := NewApp()
 	_ = app.setPanelWidthPercent(1, 100) // right full, left hidden
-	app.activePanel = 1
-	if app.modalManager.IsVisible() {
+	app.screen.SetFocus(1)
+	if app.screen.Modals().IsVisible() {
 		t.Fatalf("modal should not be visible before test")
 	}
 	app.Update(tea.KeyPressMsg{Code: tea.KeyF1, Mod: tea.ModAlt})
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatalf("left view options should not open when left panel hidden")
 	}
 
 	_ = app.setPanelWidthPercent(0, 100) // left full, right hidden
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	app.Update(tea.KeyPressMsg{Code: tea.KeyF2, Mod: tea.ModAlt})
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatalf("right view options should not open when right panel hidden")
 	}
 }

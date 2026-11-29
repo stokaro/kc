@@ -21,8 +21,8 @@ func TestViewOptionsCommitKeepsPendingCommands(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			app := NewApp()
-			app.width, app.height = 120, 30
-			app.Update(tea.WindowSizeMsg{Width: app.width, Height: app.height})
+			setScreenSize(app, 120, 30)
+			app.Update(tea.WindowSizeMsg{Width: app.screenWidth(), Height: app.screenHeight()})
 			app.showModal("view_options")
 			app.enqueueCmd(func() tea.Msg { return pendingProbeMsg{} })
 

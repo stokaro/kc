@@ -24,7 +24,7 @@ func TestVisibilityEditorOnlyProfileListsEmptyMembers(t *testing.T) {
 	if cmd := app.showVisibilityEditor(0); cmd != nil {
 		t.Fatalf("opening the editor reported %v", cmd())
 	}
-	modal := app.modalManager.Window(visibilityEditorModalKey)
+	modal := app.screen.Modals().Window(visibilityEditorModalKey)
 	if modal == nil || !modal.IsVisible() {
 		t.Fatalf("the editor is not open")
 	}
@@ -75,7 +75,7 @@ func TestVisibilityEditorOnlyProfileListsEmptyMembers(t *testing.T) {
 	})
 
 	edKeys(editor, "f2")
-	saveModal := app.modalManager.Window(visibilitySaveModalKey)
+	saveModal := app.screen.Modals().Window(visibilitySaveModalKey)
 	if saveModal == nil || !saveModal.IsVisible() {
 		t.Fatalf("F2 did not open the save dialog")
 	}

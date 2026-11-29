@@ -157,8 +157,8 @@ func TestDeleteMarkedNeverTakesTheCursorRow(t *testing.T) {
 					t.Fatalf("F8 answered %#v, want the dialog", msg)
 				}
 			}
-			if app.modalManager.TopName() != "delete_confirm" {
-				t.Fatalf("F8 opened %q, want the delete dialog", app.modalManager.TopName())
+			if app.screen.Modals().TopName() != "delete_confirm" {
+				t.Fatalf("F8 opened %q, want the delete dialog", app.screen.Modals().TopName())
 			}
 			if got := pendingNames(app); !slices.Equal(got, tc.want) {
 				t.Fatalf("a Yes would delete %v, want %v", got, tc.want)
@@ -178,8 +178,8 @@ func TestDeleteMarkedNeverTakesTheCursorRow(t *testing.T) {
 					t.Fatalf("y answered %#v", msg)
 				}
 			}
-			if app.modalManager.TopName() != "delete_confirm" || app.terminal.HasInput() {
-				t.Fatalf("after y: dialog %q, shell line typed %v", app.modalManager.TopName(), app.terminal.HasInput())
+			if app.screen.Modals().TopName() != "delete_confirm" || app.screen.Shell().HasInput() {
+				t.Fatalf("after y: dialog %q, shell line typed %v", app.screen.Modals().TopName(), app.screen.Shell().HasInput())
 			}
 			var answer *DeleteConfirmMsg
 			for _, msg := range pressApp(app, tea.KeyPressMsg{Code: 'y', Mod: tea.ModAlt}) {
@@ -263,8 +263,8 @@ func TestDeleteMarkedRefusesTheWholeSet(t *testing.T) {
 			if !slices.Equal(toasts, []string{tc.want}) {
 				t.Fatalf("F8 said %q, want %q", toasts, tc.want)
 			}
-			if app.modalManager.IsVisible() || app.pendingDeleteSet != nil || app.pendingDelete != nil {
-				t.Fatalf("a refused set opened %q with %v pending", app.modalManager.TopName(), pendingNames(app))
+			if app.screen.Modals().IsVisible() || app.pendingDeleteSet != nil || app.pendingDelete != nil {
+				t.Fatalf("a refused set opened %q with %v pending", app.screen.Modals().TopName(), pendingNames(app))
 			}
 		})
 	}

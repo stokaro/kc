@@ -69,7 +69,7 @@ func panelsOf(a *App) panelState {
 		paths:  [2]string{a.leftPanel.GetCurrentPath(), a.rightPanel.GetCurrentPath()},
 		modes:  [2]PanelViewMode{a.leftPanel.Mode(), a.rightPanel.Mode()},
 		scopes: [2]string{a.panelScope[0], a.panelScope[1]},
-		active: a.activePanel,
+		active: a.activeIndex(),
 	}
 }
 
@@ -124,10 +124,10 @@ func TestDashboardOpensOverUnchangedPanelsEnvtest(t *testing.T) {
 	app := pooledTestApp(t, ns)
 	app.goToNamespace(ns)
 	_, _ = app.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	deployments := schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "deployments"}
 	runLinkCmds(t, app, app.openObjectRef(app.ownConn(0), 0, models.ObjectRef{GVR: deployments, Namespaced: true, Namespace: ns, Name: "web"}, ""))
-	app.activePanel = 1
+	app.screen.SetFocus(1)
 	before := panelsOf(app)
 
 	_, _ = app.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
@@ -163,11 +163,11 @@ func TestDashboardOpensOverUnchangedPanelsEnvtest(t *testing.T) {
 
 	// F1 shows the dashboard's help over it; Esc closes the help only.
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyF1})
-	if !strings.Contains(dashboardScreen(app), "Dashboard") || !app.modalManager.IsVisible() {
+	if !strings.Contains(dashboardScreen(app), "Dashboard") || !app.screen.Modals().IsVisible() {
 		t.Fatal("F1 did not show the help over the dashboard")
 	}
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if !app.dashboardOpen() || app.modalManager.IsVisible() {
+	if !app.dashboardOpen() || app.screen.Modals().IsVisible() {
 		t.Fatal("Esc in the help must close the help and keep the dashboard")
 	}
 
@@ -177,11 +177,11 @@ func TestDashboardOpensOverUnchangedPanelsEnvtest(t *testing.T) {
 		t.Fatalf("no F-key bar: %q", lines[len(lines)-1])
 	}
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyF2})
-	if !app.menuBar.IsOpen() || !strings.Contains(dashboardScreen(app), "Last 1 hour") {
+	if !app.screen.Menu().IsOpen() || !strings.Contains(dashboardScreen(app), "Last 1 hour") {
 		t.Fatalf("F2 did not open the Range menu:\n%s", dashboardScreen(app))
 	}
 	_, _ = app.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
-	if !app.dashboardOpen() || app.menuBar.IsOpen() {
+	if !app.dashboardOpen() || app.screen.Menu().IsOpen() {
 		t.Fatal("Esc in the menu must close the menu and keep the dashboard")
 	}
 
@@ -217,8 +217,8 @@ func TestDashboardOpensOverUnchangedPanelsEnvtest(t *testing.T) {
 	if app.dashboardOpen() {
 		t.Fatal("o did not leave the dashboard")
 	}
-	if app.activePanel != 0 || app.leftPanel.GetCurrentPath() != "/deployments" {
-		t.Fatalf("active panel %d at %q, want the left panel at /deployments", app.activePanel, app.leftPanel.GetCurrentPath())
+	if app.activeIndex() != 0 || app.leftPanel.GetCurrentPath() != "/deployments" {
+		t.Fatalf("active panel %d at %q, want the left panel at /deployments", app.activeIndex(), app.leftPanel.GetCurrentPath())
 	}
 	sctx, scancel := context.WithTimeout(t.Context(), time.Second)
 	defer scancel()
@@ -266,10 +266,10 @@ func TestDashboardEventsAndLogsAroundEnvtest(t *testing.T) {
 	app := pooledTestApp(t, ns)
 	app.goToNamespace(ns)
 	_, _ = app.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	deployments := schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "deployments"}
 	runLinkCmds(t, app, app.openObjectRef(app.ownConn(0), 0, models.ObjectRef{GVR: deployments, Namespaced: true, Namespace: ns, Name: "web"}, ""))
-	app.activePanel = 1
+	app.screen.SetFocus(1)
 	openDash := func() {
 		t.Helper()
 		_, _ = app.Update(tea.KeyPressMsg{Code: 'x', Mod: tea.ModCtrl})
@@ -290,8 +290,8 @@ func TestDashboardEventsAndLogsAroundEnvtest(t *testing.T) {
 
 	_, cmd := app.Update(tea.KeyPressMsg{Code: 'o', Text: "o"})
 	toasts := runLinkCmds(t, app, cmd)
-	if app.dashboardOpen() || app.activePanel != 0 || app.leftPanel.GetCurrentPath() != "/deployments" {
-		t.Fatalf("o: open %v, active %d at %q; want the Deployment in the left panel", app.dashboardOpen(), app.activePanel, app.leftPanel.GetCurrentPath())
+	if app.dashboardOpen() || app.activeIndex() != 0 || app.leftPanel.GetCurrentPath() != "/deployments" {
+		t.Fatalf("o: open %v, active %d at %q; want the Deployment in the left panel", app.dashboardOpen(), app.activeIndex(), app.leftPanel.GetCurrentPath())
 	}
 	if !slices.ContainsFunc(toasts, func(s string) bool { return strings.Contains(s, "its revisions are in /rollout") }) {
 		t.Errorf("toasts = %q, want the Deployment's revisions pointed at /rollout", toasts)

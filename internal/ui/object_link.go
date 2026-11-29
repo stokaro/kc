@@ -21,7 +21,7 @@ const linkToastTTL = 6 * time.Second
 // namespace scope and type list, with the object selected. Focus stays on
 // the panel with the link, so the user can walk through the links.
 func (a *App) openLinkedObject(link models.ObjectLink) tea.Cmd {
-	return a.openLinkedObjectFrom(a.activePanel, link)
+	return a.openLinkedObjectFrom(a.activeIndex(), link)
 }
 
 // openLinkedObjectFrom follows a link of panel from: the link names an

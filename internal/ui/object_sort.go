@@ -41,7 +41,7 @@ func reverseSortOrder(_ []string, applied string) string {
 // goes on to the shell line as before.
 func (a *App) changeObjectSort(next func(keys []string, applied string) string) bool {
 	panel := a.activePanelRef()
-	if panel == nil || a.showTerminal {
+	if panel == nil || a.screen.ShellFull() {
 		return false
 	}
 	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
@@ -61,7 +61,7 @@ func (a *App) changeObjectSort(next func(keys []string, applied string) string) 
 // panel shows no list that spans namespaces.
 func (a *App) toggleNamespaceGrouping() bool {
 	panel := a.activePanelRef()
-	if panel == nil || a.showTerminal {
+	if panel == nil || a.screen.ShellFull() {
 		return false
 	}
 	on, applies := panel.NamespaceGrouping()

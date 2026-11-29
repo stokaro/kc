@@ -88,9 +88,9 @@ func (a *App) showConfirmation(c models.Confirmation, pending *pendingConfirmati
 	modal := NewModal("Confirm", model)
 	modal.SetDanger(true)
 	a.pendingConfirm = pending
-	a.modalManager.Register("confirm_action", modal)
-	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(model.Size()))
-	a.modalManager.Show("confirm_action")
+	a.screen.Modals().Register("confirm_action", modal)
+	a.configureModalWindowFunc(modal, a.activeIndex(), "", a.contentWindow(model.Size()))
+	a.screen.Modals().Show("confirm_action")
 	a.invalidateView("confirm action")
 	return nil
 }

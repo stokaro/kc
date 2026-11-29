@@ -505,7 +505,7 @@ func formatLabels(m map[string]string) string {
 // scope of the active panel, and runs the report at once: the checks are a
 // handful of bounded requests the user asked for by opening it.
 func (a *App) showMetricSources() tea.Cmd {
-	conn := a.ownConn(a.activePanel)
+	conn := a.ownConn(a.activeIndex())
 	if conn.cluster() == nil {
 		if a.toastLogger != nil {
 			return a.toastLogger.Errorf("Metric sources: not connected to a cluster")
@@ -513,13 +513,13 @@ func (a *App) showMetricSources() tea.Cmd {
 		return nil
 	}
 	key := conn.clusterKey()
-	ns := a.overviewNamespace(a.activePanel)
+	ns := a.overviewNamespace(a.activeIndex())
 	b, configured := a.cfg.MetricsHistory.BackendFor(key.ContextName)
 	d := newMetricSourcesDialog(a, key.ContextName, ns, b, configured)
 	d.conn = conn
 	modal := NewModal("Metric sources", d)
 	modal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register(metricSourcesModalName, modal)
+	a.screen.Modals().Register(metricSourcesModalName, modal)
 	a.configureModalWindow(modal, -1, "", 96, 26)
 	a.showModal(metricSourcesModalName)
 	return tea.Batch(d.Init(), d.test())
@@ -537,7 +537,7 @@ func (a *App) routeMetricSources(msg tea.Msg) (tea.Cmd, bool) {
 	default:
 		return nil, false
 	}
-	m := a.modalManager.Window(metricSourcesModalName)
+	m := a.screen.Modals().Window(metricSourcesModalName)
 	if m == nil {
 		return nil, true
 	}

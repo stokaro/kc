@@ -38,8 +38,8 @@ func configDeleteTestApp(t *testing.T, file string, override ReadOnlyOverride) (
 	app.cfgStore = appconfig.NewStore(p)
 	app.loadConfig()
 	app.readOnlyOverride = override
-	app.width, app.height = 120, 30
-	model, _ := app.Update(tea.WindowSizeMsg{Width: app.width, Height: app.height})
+	setScreenSize(app, 120, 30)
+	model, _ := app.Update(tea.WindowSizeMsg{Width: app.screenWidth(), Height: app.screenHeight()})
 	app = model.(*App)
 	useTestCluster(app, &kubeconfig.Context{Name: "eu-prod", Kubeconfig: &kubeconfig.Kubeconfig{Path: "/nonexistent/kubeconfig"}}, nil)
 	panel := app.leftPanel
@@ -53,7 +53,7 @@ func configDeleteTestApp(t *testing.T, file string, override ReadOnlyOverride) (
 	panel.SetFolder(ctx, newStubFolder([]models.Item{readOnlyTestObject}), false)
 	panel.SelectByRowID(ctx, readOnlyTestObject.id)
 	panel.SetCurrentPath("/namespaces")
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 	return app, panel
 }
 
@@ -113,7 +113,7 @@ func TestConfigThatDoesNotLoadKeepsReadOnly(t *testing.T) {
 			cmd := app.deleteResourceForPanel(panel)
 			if tc.readOnly {
 				wantRefusal(t, cmd, "Delete")
-				if app.pendingDelete != nil || app.modalManager.IsVisible() {
+				if app.pendingDelete != nil || app.screen.Modals().IsVisible() {
 					t.Fatal("F8 went past the read-only gate")
 				}
 				return
@@ -121,7 +121,7 @@ func TestConfigThatDoesNotLoadKeepsReadOnly(t *testing.T) {
 			if isRefusal(cmd) {
 				t.Fatal("F8 refused in a writable context")
 			}
-			if app.pendingDelete == nil && !app.modalManager.IsVisible() {
+			if app.pendingDelete == nil && !app.screen.Modals().IsVisible() {
 				t.Fatal("F8 did not ask to delete in a writable context")
 			}
 		})
@@ -166,13 +166,13 @@ func TestConfigErrorStaysOnScreen(t *testing.T) {
 	if rows != 2 {
 		t.Fatalf("configErrorRows() = %d at 120 columns, want 2", rows)
 	}
-	want120 := app.height - 1 - app.menuBarRows() - rows - app.inlineTerminalHeight() - app.commandLineHeight()
+	want120 := app.screenHeight() - 1 - app.menuBarRows() - rows - app.inlineTerminalHeight() - app.commandLineHeight()
 	if got := app.panelsHeight(); got != want120 {
 		t.Fatalf("panelsHeight() = %d, want %d", got, want120)
 	}
 	lines := screenLines(app)
-	if len(lines) != app.height {
-		t.Fatalf("view has %d lines, want %d", len(lines), app.height)
+	if len(lines) != app.screenHeight() {
+		t.Fatalf("view has %d lines, want %d", len(lines), app.screenHeight())
 	}
 	bottom := app.menuBarRows() + app.panelsHeight() - 1
 	if !strings.HasPrefix(lines[bottom], "└") {
@@ -203,11 +203,11 @@ func TestConfigErrorStaysOnScreen(t *testing.T) {
 	}
 
 	// The full-screen terminal has no command line and no bar.
-	app.showTerminal = true
+	app.screen.SetShellFull(true)
 	if got := app.configErrorRows(); got != 0 {
 		t.Fatalf("configErrorRows() = %d with the terminal full screen, want 0", got)
 	}
-	app.showTerminal = false
+	app.screen.SetShellFull(false)
 
 	// kc reads the file at start; once it loads, the bar is gone and the
 	// panels take its rows back.

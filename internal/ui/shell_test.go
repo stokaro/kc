@@ -31,7 +31,7 @@ func newAppLoop(t *testing.T, app *App) *appLoop {
 	l := &appLoop{t: t, app: app, msgs: make(chan tea.Msg), done: make(chan struct{})}
 	t.Cleanup(func() {
 		close(l.done)
-		_ = app.terminal.Close()
+		_ = app.screen.Shell().Close()
 	})
 	return l
 }
@@ -81,7 +81,7 @@ func (l *appLoop) handle(msg tea.Msg) {
 }
 
 // screen is the shell line under the panels: the line with the cursor.
-func (l *appLoop) screen() string { return ansi.Strip(l.app.terminal.View().Content) }
+func (l *appLoop) screen() string { return ansi.Strip(l.app.screen.Shell().View().Content) }
 
 // typeLine types s at the panels and presses Enter.
 func (l *appLoop) typeLine(s string) {
@@ -206,7 +206,7 @@ func TestShellEventNotices(t *testing.T) {
 
 	app.toggleTerminal()
 	got = toasts(shell.Event{Exit: &shell.Exit{Command: "/bin/sh", Status: "exit status 1", Quick: true, QuickExits: 1}})
-	if app.showTerminal {
+	if app.screen.ShellFull() {
 		t.Fatal("kc stayed in the full-screen terminal after its shell exited")
 	}
 	if len(got) != 1 || got[0].Info || got[0].Text != "The shell /bin/sh exited at once (exit status 1); kc started a new one." {
@@ -214,11 +214,11 @@ func TestShellEventNotices(t *testing.T) {
 	}
 
 	done := &shell.Done{Status: 1, HaveStatus: true, LastLine: "error: boom"}
-	app.showTerminal = true
+	app.screen.SetShellFull(true)
 	if got := toasts(shell.Event{Done: done}); len(got) != 0 {
 		t.Fatalf("the full-screen terminal showed %+v", got)
 	}
-	app.showTerminal = false
+	app.screen.SetShellFull(false)
 	got = toasts(shell.Event{Done: done})
 	if len(got) != 1 || got[0].Info || got[0].Text != "exit 1 · error: boom · C-o shows all" {
 		t.Fatalf("toasts %+v, want the red exit notice", got)
@@ -242,8 +242,8 @@ func TestShellExitAtOnceReturnsToPanels(t *testing.T) {
 	t.Cleanup(app.cancel)
 	l := newAppLoop(t, app)
 	app.toggleTerminal()
-	l.run(app.terminal.Init())
-	l.until(10*time.Second, "the return to the panels", func() bool { return !app.showTerminal && len(l.toasts) > 0 })
+	l.run(app.screen.Shell().Init())
+	l.until(10*time.Second, "the return to the panels", func() bool { return !app.screen.ShellFull() && len(l.toasts) > 0 })
 	want := "The shell " + sh + " exited at once (exit status 1); kc started a new one."
 	if l.toasts[0].Text != want || l.toasts[0].Info {
 		t.Fatalf("toasts %+v, want the red notice %q first", l.toasts, want)
@@ -262,14 +262,14 @@ func TestShellLineReportsCommands(t *testing.T) {
 	app := execTestApp(t)
 	t.Cleanup(app.cancel)
 	l := newAppLoop(t, app)
-	l.run(app.terminal.Init())
+	l.run(app.screen.Shell().Init())
 	l.until(10*time.Second, "the prompt", func() bool { return strings.Contains(l.screen(), "$") })
 
 	l.typeLine("sleep 2")
 	l.until(10*time.Second, "the running line", func() bool {
 		return strings.HasPrefix(l.commandLine(), " running: sleep 2 · C-o view · C-c stop")
 	})
-	if app.commandLineCopyHit(app.width - 2) {
+	if app.commandLineCopyHit(app.screenWidth() - 2) {
 		t.Fatal("the copy button answers while the line shows the running command")
 	}
 	l.until(10*time.Second, "the end of sleep", l.toastSaid("done · C-o shows all"))
@@ -312,7 +312,7 @@ done
 	app := execTestApp(t)
 	t.Cleanup(app.cancel)
 	l := newAppLoop(t, app)
-	l.run(app.terminal.Init())
+	l.run(app.screen.Shell().Init())
 	l.until(10*time.Second, "the prompt", func() bool { return strings.Contains(l.screen(), "$") })
 
 	l.typeLine("kubectl get nosuchthing")

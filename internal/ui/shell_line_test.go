@@ -31,9 +31,9 @@ func cdApp(t *testing.T, root models.Folder) *App {
 // nowhere; a test that attached its own reads C-u and s.
 func typeOnShellLine(a *App, s string) {
 	// Attach fails when there is an emulator already.
-	_, _ = a.terminal.Attach(strings.NewReader(""), discardCloser{})
-	a.terminal.DiscardLine()
-	a.terminal.Update(tea.PasteMsg{Content: s})
+	_, _ = a.screen.Shell().Attach(strings.NewReader(""), discardCloser{})
+	a.screen.Shell().DiscardLine()
+	a.screen.Shell().Update(tea.PasteMsg{Content: s})
 }
 
 // discardCloser is an emulator's input that goes nowhere.
@@ -50,11 +50,11 @@ func TestShellCdMovesActivePanel(t *testing.T) {
 	enter := tea.KeyPressMsg{Code: tea.KeyEnter}
 
 	typeOnShellLine(a, "cd web")
-	_, cmd := a.handleKeyMsg(enter, nil)
+	cmd := a.screen.Update(enter)
 	if cmd == nil {
 		t.Fatalf("cd returned no command; want a wait tick")
 	}
-	if a.terminal.HasInput() {
+	if a.screen.Shell().HasInput() {
 		t.Fatalf("shell line still marked as typed after cd")
 	}
 	if got := a.leftPanel.GetCurrentPath(); got != "/" {
@@ -70,12 +70,12 @@ func TestShellCdMovesActivePanel(t *testing.T) {
 	}
 
 	typeOnShellLine(a, "cd -")
-	a.handleKeyMsg(enter, nil)
+	a.screen.Update(enter)
 	if got := a.leftPanel.GetCurrentPath(); got != "/" {
 		t.Fatalf("cd - went to %s, want /", got)
 	}
 	typeOnShellLine(a, "cd -")
-	a.handleKeyMsg(enter, nil)
+	a.screen.Update(enter)
 	if got := a.leftPanel.GetCurrentPath(); got != "/web" {
 		t.Fatalf("second cd - went to %s, want /web", got)
 	}
@@ -92,7 +92,7 @@ func TestShellCdIsRecordedInHistory(t *testing.T) {
 	a.recordHistory(0)
 
 	typeOnShellLine(a, "cd web")
-	a.handleKeyMsg(tea.KeyPressMsg{Code: tea.KeyEnter}, nil)
+	a.screen.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 	if got := a.leftPanel.GetCurrentPath(); got != "/web" {
 		t.Fatalf("panel path = %s, want /web", got)
 	}
@@ -112,7 +112,7 @@ func TestShellLineOtherCommandsReachTheShell(t *testing.T) {
 		t.Fatalf("ls was intercepted")
 	}
 	// After Tab the shell's line editor has changed the line.
-	a.terminal.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	a.screen.Shell().Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	if _, ok := a.interceptShellCd(); ok {
 		t.Fatalf("an unknown line was intercepted")
 	}

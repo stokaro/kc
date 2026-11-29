@@ -57,8 +57,7 @@ func (f *fakeChooser) Choose(v string) (workloadaction.Change, error) {
 }
 
 func newWorkloadTestApp(t *testing.T) *App {
-	return &App{ctx: t.Context(), width: 100, height: 30, modalManager: NewModalManager(nil),
-		leftPanel: NewPanel("l"), rightPanel: NewPanel("r"), leftPanelWidthPercent: 50, rightPanelWidthPercent: 50}
+	return withScreen(t, &App{ctx: t.Context(), leftPanel: NewPanel("l"), rightPanel: NewPanel("r")}, 100, 30)
 }
 
 // collect runs cmd and the commands it batches, and returns the messages.
@@ -85,7 +84,7 @@ func collect(cmd tea.Cmd) []tea.Msg {
 // pressDialog sends keys to the open dialog and returns its messages.
 func pressDialog(t *testing.T, app *App, keys ...tea.KeyPressMsg) []tea.Msg {
 	t.Helper()
-	modal := app.modalManager.Active()
+	modal := app.screen.Modals().Active()
 	if modal == nil {
 		t.Fatal("no dialog open")
 	}
@@ -119,8 +118,8 @@ func deliver(t *testing.T, app *App, msgs []tea.Msg) []tea.Msg {
 }
 
 func dialogText(app *App) string {
-	modal := app.modalManager.Active()
-	if modal == nil || !app.modalManager.IsVisible() {
+	modal := app.screen.Modals().Active()
+	if modal == nil || !app.screen.Modals().IsVisible() {
 		return ""
 	}
 	return ansi.Strip(viewString(modal.View()))
@@ -153,7 +152,7 @@ func TestWorkloadScaleAsksThenConfirmsThenRuns(t *testing.T) {
 
 	// Enter on the default button cancels.
 	deliver(t, app, pressDialog(t, app, keyEnter))
-	if len(runs) != 0 || app.modalManager.IsVisible() {
+	if len(runs) != 0 || app.screen.Modals().IsVisible() {
 		t.Fatalf("cancel ran the change (%v) or left a dialog open", runs)
 	}
 }
@@ -178,7 +177,7 @@ func TestWorkloadConfirmRunsOnce(t *testing.T) {
 	if toast != "Set to 7" {
 		t.Errorf("result message = %q, want the change's message", toast)
 	}
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Error("dialog still open after the run")
 	}
 }
@@ -215,11 +214,11 @@ func TestWorkloadEscCancelsEveryStep(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			app := newWorkloadTestApp(t)
 			deliver(t, app, []tea.Msg{workloadStepMsg{change: change, ask: true}})
-			if !app.modalManager.IsVisible() {
+			if !app.screen.Modals().IsVisible() {
 				t.Fatal("no dialog open")
 			}
 			deliver(t, app, pressDialog(t, app, keyEsc))
-			if app.modalManager.IsVisible() {
+			if app.screen.Modals().IsVisible() {
 				t.Fatalf("one Esc left the dialog open:\n%s", dialogText(app))
 			}
 		})
@@ -253,7 +252,7 @@ func TestWorkloadPrepareErrorShowsToast(t *testing.T) {
 	if len(rest) != 1 || !strings.Contains(rest[0].(showToastMsg).Text, "paused") {
 		t.Fatalf("messages = %#v, want one failure toast", rest)
 	}
-	if app.modalManager.IsVisible() {
+	if app.screen.Modals().IsVisible() {
 		t.Fatal("a failed prepare opened a dialog")
 	}
 }

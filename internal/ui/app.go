@@ -54,7 +54,6 @@ import (
 	tuiapp "github.com/stokaro/kc/tui/app"
 	tuihelp "github.com/stokaro/kc/tui/help"
 	tuikeys "github.com/stokaro/kc/tui/keys"
-	"github.com/stokaro/kc/tui/menubar"
 	tuimodal "github.com/stokaro/kc/tui/modal"
 	listwidget "github.com/stokaro/kc/tui/panel/list"
 	tuitoast "github.com/stokaro/kc/tui/toast"
@@ -188,24 +187,17 @@ type logOptionsTarget interface {
 
 // App represents the main application state
 type App struct {
+	// screen is tui's two-panel screen: the size, the focus, the split,
+	// the dialogs, the F9 menu bar, the embedded shell and the Esc and
+	// C-x prefixes. kc's panels wrap its panels (screen.go).
+	screen       *tuiapp.Screen
 	leftPanel    *Panel
 	rightPanel   *Panel
-	terminal     *Terminal
 	execFiles    *execctx.Files // kubeconfigs for subprocesses; see exec_context.go
-	modalManager *ModalManager
-	width        int
-	height       int
-	activePanel  int // 0 = left, 1 = right
-	showTerminal bool
 	allResources []schema.GroupVersionKind
-	// prefixes is the Esc or C-x prefix that waits for its key at the
-	// panels and the dashboard (key_prefix.go).
-	prefixes tuikeys.Prefixes
 	// optionHintShown is set once the hint about Option not sending Meta
 	// has been shown (see optionMetaHint).
 	optionHintShown bool
-	// menuBar is the F9 pull-down menu bar (see menu_bar.go).
-	menuBar menubar.Bar
 	// Data providers
 	kubeMgr *kubeconfig.Manager
 	clPool  *kccluster.Pool
@@ -283,8 +275,6 @@ type App struct {
 	// namespaceCreateConn is the connection of that panel when the dialog
 	// opened; the namespace goes there or nowhere.
 	namespaceCreateConn    *panelConn
-	leftPanelWidthPercent  int
-	rightPanelWidthPercent int
 	leftFolderDirtyCancel  func()
 	rightFolderDirtyCancel func()
 	viewerOptionsTarget    viewerOptionsTarget
@@ -387,26 +377,21 @@ func NewApp() *App {
 	workloadaction.RegisterRows()
 	cfg := appconfig.Default()
 	app := &App{
-		cfg:                    cfg,
-		execProcess:            tea.ExecProcess,
-		functionBar:            newFunctionBar(),
-		modalManager:           NewModalManager(cfg),
-		activePanel:            0,
-		showTerminal:           false,
-		allResources:           make([]schema.GroupVersionKind, 0),
-		viewConfig:             NewViewConfig(),
-		namespaceCreatePanel:   -1,
-		leftPanelWidthPercent:  50,
-		rightPanelWidthPercent: 50,
-		folderDirtyCh:          make(chan FolderDirtyMsg, 64),
-		readErrCh:              make(chan error, 16),
+		cfg:                  cfg,
+		execProcess:          tea.ExecProcess,
+		functionBar:          newFunctionBar(),
+		allResources:         make([]schema.GroupVersionKind, 0),
+		viewConfig:           NewViewConfig(),
+		namespaceCreatePanel: -1,
+		folderDirtyCh:        make(chan FolderDirtyMsg, 64),
+		readErrCh:            make(chan error, 16),
 	}
 	app.ctx, app.cancel = context.WithCancel(context.Background())
 	app.activity = &models.Activity{}
 	app.usage = models.NewUsageMetrics()
 	app.leftPanel = NewPanel("", app.cfg)
 	app.rightPanel = NewPanel("", app.cfg)
-	app.terminal = newTerminal(app)
+	app.screen = app.newScreen(newTerminal(app))
 	app.toastLogger = tuitoast.NewLimiter(2 * time.Second)
 	app.leftPanel.SetCommandFocusHandler(func(f bool) tea.Cmd { return app.onCommandFocusChanged(0, f) })
 	app.rightPanel.SetCommandFocusHandler(func(f bool) tea.Cmd { return app.onCommandFocusChanged(1, f) })
@@ -443,10 +428,9 @@ func NewApp() *App {
 // holds back the panels' commands until the panels open.
 func (a *App) Init() tea.Cmd {
 	cfg := a.cfg
-	a.modalManager.SetEscTimeout(cfg.Input.EscTimeout.Duration)
-	leftPercent, rightPercent := tuiapp.NormalizePercents(cfg.Panel.Width.LeftPercent, cfg.Panel.Width.RightPercent)
-	a.leftPanelWidthPercent = leftPercent
-	a.rightPanelWidthPercent = rightPercent
+	a.screen.Modals().SetEscTimeout(cfg.Input.EscTimeout.Duration)
+	leftPercent, _ := tuiapp.NormalizePercents(cfg.Panel.Width.LeftPercent, cfg.Panel.Width.RightPercent)
+	split := a.screen.SetSplit(leftPercent)
 	var lookErr tea.Cmd
 	skinsDir, _ := defaultSkinsDir() // no home dir: only built-in skins
 	if err := a.applyLook(cfg, skinsDir); err != nil {
@@ -465,9 +449,9 @@ func (a *App) Init() tea.Cmd {
 	if st := a.startup; st != nil {
 		st.deferred = []tea.Cmd{lookErr, visibilityErr}
 		connect := a.connectStartup(st)
-		return tea.Batch(func() tea.Msg { return connect() }, startupTick())
+		return tea.Batch(split, func() tea.Msg { return connect() }, startupTick())
 	}
-	return tea.Batch(lookErr, visibilityErr, a.panelCmds())
+	return tea.Batch(split, lookErr, visibilityErr, a.panelCmds())
 }
 
 // panelCmds starts what the panels screen runs: the panels, the shell,
@@ -477,13 +461,13 @@ func (a *App) panelCmds() tea.Cmd {
 	// Focus the terminal initially since it's the main input area. It is
 	// focused here, on the update loop: the shell's emulator changes when
 	// the shell restarts, so no command goroutine may touch it.
-	a.terminal.Focus()
-	a.terminal.SetHookRoot(a.terminalHookRoot())
+	a.screen.Shell().Focus()
+	a.screen.Shell().SetHookRoot(a.terminalHookRoot())
 	return tea.Batch(
 		a.loadCommandHotkeys(),
 		a.loadHealthConfig(),
 		a.initPanels(),
-		a.terminal.Init(),
+		a.screen.Shell().Init(),
 		a.waitFolderDirtyEvents(),
 		a.waitReadErrors(),
 		a.loadHotlist(),
@@ -648,7 +632,7 @@ func (a *App) ensurePanelConfig(panel *Panel) *appconfig.Config {
 
 // activePanelRef returns the currently focused panel.
 func (a *App) activePanelRef() *Panel {
-	if a.activePanel == 1 {
+	if a.activeIndex() == 1 {
 		return a.rightPanel
 	}
 	return a.leftPanel
@@ -695,10 +679,13 @@ func (a *App) setActivePanel(idx int, reason string) {
 	if idx < 0 || idx > 1 {
 		return
 	}
-	if a.activePanel == idx {
+	if a.activeIndex() == idx {
 		return
 	}
-	a.activePanel = idx
+	// The screen gives no focus to a hidden panel.
+	if a.screen.SetFocus(idx); a.activeIndex() != idx {
+		return
+	}
 	// The shell follows the active panel's context and namespace.
 	a.ensureTermContext()
 	a.invalidateView(reason)
@@ -719,29 +706,20 @@ func (a *App) setPanelFolder(ctx context.Context, panelIdx int, folder models.Fo
 }
 
 func (a *App) showModal(key string) {
-	if a.modalManager == nil {
-		return
-	}
 	// A dialog always covers the menu bar; it must not come back under it.
-	a.menuBar.Close()
-	a.modalManager.Show(key)
+	a.screen.Menu().Close()
+	a.screen.Modals().Show(key)
 	a.invalidateView("show modal " + key)
 }
 
 func (a *App) hideModal() {
-	if a.modalManager == nil {
-		return
-	}
-	a.modalManager.Hide()
+	a.screen.Modals().Hide()
 	a.activeCommandSelector = nil
 	a.invalidateView("hide modal")
 }
 
 func (a *App) hideModalName(name string) {
-	if a.modalManager == nil {
-		return
-	}
-	a.modalManager.HideName(name)
+	a.screen.Modals().HideName(name)
 	if name == "command_menu" {
 		a.activeCommandSelector = nil
 	}
@@ -800,14 +778,10 @@ func (a *App) panelIndexFor(panel *Panel) (int, bool) {
 	return -1, false
 }
 
+// inlineTerminalHeight is the height of the shell line under the panels:
+// none while the shell is full screen.
 func (a *App) inlineTerminalHeight() int {
-	if a == nil || a.terminal == nil {
-		return 0
-	}
-	if a.showTerminal {
-		return 0
-	}
-	return inlineTerminalLines
+	return a.layout().Shell
 }
 
 // panelHeaderOffset is the number of frame rows of a panel above its first
@@ -819,96 +793,88 @@ func (a *App) panelsHeight() int {
 	return a.layout().PanelsHeight()
 }
 
-// layout is the arrangement of the screen: the visible menu bar, the
-// configuration error bar and the command line under the panels, and the
-// shell line. A toast replaces the function key bar; it takes no row of
-// its own.
+// layout is the arrangement of the screen (screenLayout).
 func (a *App) layout() tuiapp.Layout {
-	return tuiapp.Layout{
-		Width:   a.width,
-		Height:  a.height,
-		MenuBar: a.menuBarRows() > 0,
-		Extra:   a.configErrorRows() + a.commandLineHeight(),
-		Shell:   a.inlineTerminalHeight(),
-	}
+	return a.screen.Layout()
+}
+
+// screenLayout is kc's arrangement of the screen (tuiapp.Options.Layout):
+// the visible menu bar, and the configuration error bar and the command
+// line under the panels. A toast replaces the function key bar; it takes
+// no row of its own.
+func (a *App) screenLayout(l tuiapp.Layout) tuiapp.Layout {
+	l.MenuBar = a.menuBarRows() > 0
+	l.Extra = a.configErrorRows() + a.commandLineHeight()
+	return l
 }
 
 // panelWidths returns the widths of the left and right panels.
 func (a *App) panelWidths() (left, right int) {
-	return a.panelWidthsFor(a.width)
+	return a.panelWidthsFor(a.screenWidth())
 }
 
 func (a *App) panelWidthPercentFor(panelIdx int) int {
 	if panelIdx == 1 {
-		return clampPercent(a.rightPanelWidthPercent)
+		return clampPercent(100 - a.screen.Split())
 	}
-	return clampPercent(a.leftPanelWidthPercent)
+	return clampPercent(a.screen.Split())
 }
 
 func (a *App) panelWidthsFor(total int) (leftWidth, rightWidth int) {
-	return tuiapp.Split(total, a.leftPanelWidthPercent, a.rightPanelWidthPercent)
+	return tuiapp.Split(total, a.screen.Split(), 100-a.screen.Split())
 }
 
 func (a *App) setPanelWidthPercent(panelIdx, percent int) []tea.Cmd {
 	percent = clampPercent(percent)
-	switch panelIdx {
-	case 1:
-		left, right := tuiapp.NormalizePercents(100-percent, percent)
-		a.leftPanelWidthPercent = left
-		a.rightPanelWidthPercent = right
-	default:
-		left, right := tuiapp.NormalizePercents(percent, 100-percent)
-		a.leftPanelWidthPercent = left
-		a.rightPanelWidthPercent = right
+	left := percent
+	if panelIdx == 1 {
+		left = 100 - percent
 	}
+	// The screen moves the focus off a panel the split hides and resizes
+	// the panels.
+	focus := a.activeIndex()
+	cmd := a.screen.SetSplit(left)
+	left, right := a.screen.Split(), 100-a.screen.Split()
 	if a.leftConfig != nil {
-		a.leftConfig.Panel.Width.LeftPercent = a.leftPanelWidthPercent
-		a.leftConfig.Panel.Width.RightPercent = a.rightPanelWidthPercent
+		a.leftConfig.Panel.Width.LeftPercent = left
+		a.leftConfig.Panel.Width.RightPercent = right
 	}
 	if a.rightConfig != nil {
-		a.rightConfig.Panel.Width.LeftPercent = a.leftPanelWidthPercent
-		a.rightConfig.Panel.Width.RightPercent = a.rightPanelWidthPercent
+		a.rightConfig.Panel.Width.LeftPercent = left
+		a.rightConfig.Panel.Width.RightPercent = right
 	}
-	if a.leftPanelWidthPercent == 0 && a.rightPanelWidthPercent == 100 {
-		a.setActivePanel(1, "panel width forced right")
-	} else if a.leftPanelWidthPercent == 100 && a.rightPanelWidthPercent == 0 {
-		a.setActivePanel(0, "panel width forced left")
+	if a.activeIndex() != focus {
+		// The shell follows the active panel's context and namespace.
+		a.ensureTermContext()
+		a.invalidateFunctionBar("active panel change")
 	}
-	cmds := a.resizePanelsForCurrentLayout()
+	a.logPanelSizes()
 	a.invalidateView("panel width percent")
-	return cmds
+	if cmd == nil {
+		return nil
+	}
+	return []tea.Cmd{cmd}
 }
 
+// resizePanelsForCurrentLayout gives the panels the size the layout leaves
+// them, after a change of the rows under them or of the menu bar row.
 func (a *App) resizePanelsForCurrentLayout() []tea.Cmd {
 	if a == nil {
 		return nil
 	}
+	cmd := a.screen.Relayout()
+	a.logPanelSizes()
+	if cmd == nil {
+		return nil
+	}
+	return []tea.Cmd{cmd}
+}
+
+// logPanelSizes logs the sizes the screen gave the panels.
+func (a *App) logPanelSizes() {
 	leftWidth, rightWidth := a.panelWidths()
-	panelHeight := a.panelsHeight()
-	ctx, cancel := context.WithTimeout(a.ctx, panelContextTimeout)
-	defer cancel()
-	log := ctrllog.FromContext(ctx).WithName("ui").WithName("panelResize")
-	var cmds []tea.Cmd
-	if a.leftPanel != nil {
-		model, cmd := a.leftPanel.Update(tea.WindowSizeMsg{Width: leftWidth, Height: panelHeight})
-		if model != nil {
-			a.leftPanel = updatedModel(a.leftPanel, model)
-		}
-		if cmd != nil {
-			cmds = append(cmds, cmd)
-		}
-	}
-	if a.rightPanel != nil {
-		model, cmd := a.rightPanel.Update(tea.WindowSizeMsg{Width: rightWidth, Height: panelHeight})
-		if model != nil {
-			a.rightPanel = updatedModel(a.rightPanel, model)
-		}
-		if cmd != nil {
-			cmds = append(cmds, cmd)
-		}
-	}
-	log.V(1).Info("panels resized", "leftWidth", leftWidth, "rightWidth", rightWidth, "panelHeight", panelHeight)
-	return cmds
+	ctrllog.FromContext(a.ctx).WithName("ui").WithName("panelResize").V(1).Info("panels resized",
+		"leftWidth", leftWidth, "rightWidth", rightWidth, "panelHeight", a.panelsHeight())
 }
 
 var panelWidthCycle = panelWidthPercentOptions
@@ -1090,18 +1056,18 @@ func (a *App) setupModals() {
 		PanelIndex:        0,
 		PanelModes:        []PanelViewMode{PanelModeList},
 		ActivePanelMode:   PanelModeList,
-		PanelWidthPercent: a.leftPanelWidthPercent,
+		PanelWidthPercent: a.screen.Split(),
 		TableMode:         "scroll",
 	})
 	viewModal := NewModal("View Options", viewOpts)
-	a.modalManager.Register("view_options", viewModal)
+	a.screen.Modals().Register("view_options", viewModal)
 
 	// Namespace creation modal (configured on open)
 	nsModel := NewNamespaceCreateModel()
 	nsModal := NewModal("Create Namespace", nsModel)
 	nsModal.SetEsc(tuimodal.EscOnce)
 	nsModal.SetDanger(true)
-	a.modalManager.Register("namespace_create", nsModal)
+	a.screen.Modals().Register("namespace_create", nsModal)
 	a.namespaceInput = nsModel
 
 	// Delete confirmation modal
@@ -1109,14 +1075,14 @@ func (a *App) setupModals() {
 	delModal := NewModal("Confirm Delete", delModel)
 	delModal.SetEsc(tuimodal.EscOnce)
 	delModal.SetDanger(true)
-	a.modalManager.Register("delete_confirm", delModal)
+	a.screen.Modals().Register("delete_confirm", delModal)
 	a.deleteConfirm = delModel
 
 	// Copy-to-local modal
 	copyModel := NewCopyToLocalModel()
 	copyModal := NewModal("Copy", copyModel)
 	copyModal.SetEsc(tuimodal.EscOnce)
-	a.modalManager.Register("copy_local", copyModal)
+	a.screen.Modals().Register("copy_local", copyModal)
 	a.copyInput = copyModel
 
 	helpWin := newHelpWindow(help.Index)
@@ -1126,8 +1092,8 @@ func (a *App) setupModals() {
 		a.hideModalName(helpModalName)
 		return nil
 	})
-	a.modalManager.Register(helpModalName, helpModal)
-	a.modalManager.SetHelp(
+	a.screen.Modals().Register(helpModalName, helpModal)
+	a.screen.Modals().SetHelp(
 		func(name string) bool { return modalHelpPage(name) != "" },
 		func(name string) tea.Cmd { return a.showHelp(modalHelpPage(name)) },
 	)
@@ -1291,11 +1257,11 @@ func (a *App) postFromPanel(idx int) func(tea.Msg) {
 }
 
 func (a *App) onCommandFocusChanged(panelIdx int, focused bool) tea.Cmd {
-	if a.terminal != nil {
+	if a.screen.Shell() != nil {
 		if focused {
-			a.terminal.Blur()
+			a.screen.Shell().Blur()
 		} else {
-			a.terminal.Focus()
+			a.screen.Shell().Focus()
 		}
 	}
 	a.invalidateFunctionBar("command focus change")
@@ -1432,29 +1398,6 @@ func (a *App) setPanelMode(ctx context.Context, panel *Panel, mode PanelViewMode
 	return tea.Batch(cmd, follow)
 }
 
-func (a *App) updatePanelsWithMsg(msg tea.Msg) []tea.Cmd {
-	var cmds []tea.Cmd
-	if a.leftPanel != nil {
-		model, cmd := a.leftPanel.Update(msg)
-		if model != nil {
-			a.leftPanel = updatedModel(a.leftPanel, model)
-		}
-		if cmd != nil {
-			cmds = append(cmds, cmd)
-		}
-	}
-	if a.rightPanel != nil {
-		model, cmd := a.rightPanel.Update(msg)
-		if model != nil {
-			a.rightPanel = updatedModel(a.rightPanel, model)
-		}
-		if cmd != nil {
-			cmds = append(cmds, cmd)
-		}
-	}
-	return cmds
-}
-
 func (a *App) cyclePanelMode(idx int) tea.Cmd {
 	panel := a.panelByIndex(idx)
 	if panel == nil {
@@ -1500,7 +1443,7 @@ func (a *App) showViewOptionsModalForPanel(panel *Panel) tea.Cmd {
 
 	panelIdx, ok := a.panelIndexFor(panel)
 	if !ok {
-		panelIdx = a.activePanel
+		panelIdx = a.activeIndex()
 	}
 	if panel.Mode() == PanelModeLogs {
 		if w := panel.logsWidget(); w != nil {
@@ -1612,10 +1555,10 @@ func (a *App) showViewOptionsModalForPanel(panel *Panel) tea.Cmd {
 		Command:           cmdConfig,
 	})
 
-	modal := a.modalManager.Window("view_options")
+	modal := a.screen.Modals().Window("view_options")
 	if modal == nil {
 		modal = NewModal("View Options", content)
-		a.modalManager.Register("view_options", modal)
+		a.screen.Modals().Register("view_options", modal)
 	} else {
 		modal.SetContent(content)
 		modal.SetTitle("View Options")
@@ -1668,11 +1611,11 @@ func (a *App) showViewerOptionsModal(target viewerOptionsTarget) tea.Cmd {
 		return nil
 	}
 	content := NewViewOptionsModel(a.viewerOptionsConfig(target))
-	modal := a.modalManager.Window("viewer_options")
+	modal := a.screen.Modals().Window("viewer_options")
 	if modal == nil {
 		modal = NewModal("Viewer Options", content)
 		modal.SetEsc(tuimodal.EscOnce)
-		a.modalManager.Register("viewer_options", modal)
+		a.screen.Modals().Register("viewer_options", modal)
 	} else {
 		modal.SetContent(content)
 		modal.SetTitle("Viewer Options")
@@ -1684,7 +1627,7 @@ func (a *App) showViewerOptionsModal(target viewerOptionsTarget) tea.Cmd {
 	// The viewer behind is drawn live, at the size of the screen: a
 	// snapshot kept its old size after a resize.
 	base := ""
-	behind := a.modalManager.Active()
+	behind := a.screen.Modals().Active()
 	if behind != nil {
 		base = viewString(behind.View())
 	}
@@ -1799,7 +1742,7 @@ func (a *App) layoutViewOptionsModal(modal *Modal, content *ViewOptionsModel, pa
 			panelWidth = rightPanelWidth
 		}
 		if panelWidth <= 0 {
-			panelWidth = max(24, max(a.width/2, a.width))
+			panelWidth = max(24, max(a.screenWidth()/2, a.screenWidth()))
 		}
 		return max(panelWidth/2, 36), max(content.ContentHeight()+2, 6)
 	})
@@ -1814,14 +1757,14 @@ func (a *App) modalPanelMetrics(panelIdx int) (panelWidth, panelOffset int, cent
 	panelWidth = leftWidth
 	centered = panelIdx < 0
 	if centered {
-		panelWidth = a.width
+		panelWidth = a.screenWidth()
 		panelOffset = 0
 	} else if panelIdx == 1 {
 		panelWidth = rightWidth
 		panelOffset = leftWidth
 	}
 	if panelWidth <= 0 {
-		panelWidth = max(24, max(a.width/2, a.width))
+		panelWidth = max(24, max(a.screenWidth()/2, a.screenWidth()))
 		panelOffset = 0
 	}
 	return panelWidth, panelOffset, centered
@@ -1869,7 +1812,7 @@ func (a *App) configureModalWindowFunc(modal *Modal, panelIdx int, background st
 // as wide as the content, within the screen less three columns on each
 // side, and at least 30 columns.
 func (a *App) contentWindow(w, h int) func() (winW, winH int) {
-	return func() (int, int) { return min(w+2, max(30, a.width-6)), h + 2 }
+	return func() (int, int) { return min(w+2, max(30, a.screenWidth()-6)), h + 2 }
 }
 
 // fitModalWindow sizes and places the window of a dialog that belongs to
@@ -1878,8 +1821,8 @@ func (a *App) contentWindow(w, h int) func() (winW, winH int) {
 func (a *App) fitModalWindow(m *Modal, panelIdx, fallbackWinW, fallbackWinH int) {
 	panelWidth, panelOffset, centered := a.modalPanelMetrics(panelIdx)
 	m.Fit(tuimodal.Area{
-		Width:       a.width,
-		Height:      a.height,
+		Width:       a.screenWidth(),
+		Height:      a.screenHeight(),
 		PanelX:      panelOffset,
 		PanelWidth:  panelWidth,
 		PanelHeight: a.panelsHeight(),
@@ -1914,7 +1857,7 @@ func (a *App) createNamespaceForPanel(panel *Panel) tea.Cmd {
 	}
 	a.namespaceCreatePanel = a.panelIndex(panel)
 	a.namespaceCreateConn = conn
-	modal := a.modalManager.Window("namespace_create")
+	modal := a.screen.Modals().Window("namespace_create")
 	if modal == nil {
 		a.namespaceCreatePanel = -1
 		a.namespaceCreateConn = nil
@@ -1940,7 +1883,7 @@ func (a *App) createNamespaceForPanel(panel *Panel) tea.Cmd {
 }
 
 func (a *App) deleteResourceForPanel(panel *Panel) tea.Cmd {
-	panelIdx := a.activePanel
+	panelIdx := a.activeIndex()
 	if panel == nil {
 		panel = a.activePanelRef()
 	} else {
@@ -1983,7 +1926,7 @@ func (a *App) deleteResourceForPanel(panel *Panel) tea.Cmd {
 // With named, an object whose delete takes others with it, the dialog asks
 // for its name and the returned command counts what goes with it.
 func (a *App) showDeleteDialog(configure func(*DeleteConfirmModel), named *deleteTarget) tea.Cmd {
-	modal := a.modalManager.Window("delete_confirm")
+	modal := a.screen.Modals().Window("delete_confirm")
 	if modal == nil {
 		return nil
 	}
@@ -2016,15 +1959,15 @@ func (a *App) showDeleteDialog(configure func(*DeleteConfirmModel), named *delet
 // layoutDeleteDialog sizes the F8 dialog's window to its content, which
 // grows when the count of what goes with the object arrives.
 func (a *App) layoutDeleteDialog() {
-	modal := a.modalManager.Window("delete_confirm")
+	modal := a.screen.Modals().Window("delete_confirm")
 	if modal == nil || a.deleteConfirm == nil {
 		return
 	}
-	a.deleteConfirm.SetDimensions(max(20, a.width-4), max(5, a.height-6))
-	modal.SetDimensions(a.width, a.height)
-	winW := max(min(max(50, a.width/2), a.width-4), 40)
+	a.deleteConfirm.SetDimensions(max(20, a.screenWidth()-4), max(5, a.screenHeight()-6))
+	modal.SetDimensions(a.screenWidth(), a.screenHeight())
+	winW := max(min(max(50, a.screenWidth()/2), a.screenWidth()-4), 40)
 	// The frame fits the content exactly: two border lines around it.
-	winH := min(a.deleteConfirm.Height(winW-2)+2, max(5, a.height-4))
+	winH := min(a.deleteConfirm.Height(winW-2)+2, max(5, a.screenHeight()-4))
 	modal.SetWindowed(winW, winH, "")
 }
 
@@ -2197,7 +2140,7 @@ func (a *App) openFileView(panel *Panel, item models.Item, paged models.PagedVie
 	pv.SetOnOptions(func() tea.Cmd { return a.showViewerOptionsModal(pv) })
 	pv.SetReopen(paged.OpenFileView)
 	a.showViewerModal(a.modalTitleFromItem(item, view.Title), pv, pv.Close)
-	pv.SetDimensions(a.width, max(1, a.height-1))
+	pv.SetDimensions(a.screenWidth(), max(1, a.screenHeight()-1))
 	return pv.Init()
 }
 
@@ -2227,7 +2170,7 @@ func (a *App) showViewerModal(title string, content tea.Model, onClose func()) {
 	a.closeViewer = onClose
 	modal := NewModal(title, content)
 	modal.SetMode(ModalModeFullscreen)
-	modal.SetDimensions(a.width, a.height)
+	modal.SetDimensions(a.screenWidth(), a.screenHeight())
 	modal.SetEsc(tuimodal.EscTimeout)
 	if onClose != nil {
 		modal.SetOnClose(func() tea.Cmd {
@@ -2235,7 +2178,7 @@ func (a *App) showViewerModal(title string, content tea.Model, onClose func()) {
 			return nil
 		})
 	}
-	a.modalManager.Register("yaml_viewer", modal)
+	a.screen.Modals().Register("yaml_viewer", modal)
 	a.showModal("yaml_viewer")
 }
 
@@ -2301,7 +2244,7 @@ func (a *App) presentLogsViewer(logsViewer *LogsViewer, modalTitle string, relea
 	})
 	modal := NewModal(modalTitle, logsViewer)
 	modal.SetMode(ModalModeFullscreen)
-	modal.SetDimensions(a.width, a.height)
+	modal.SetDimensions(a.screenWidth(), a.screenHeight())
 	modal.SetEsc(tuimodal.EscTimeout)
 	modal.SetOnClose(func() tea.Cmd {
 		logsViewer.Close()
@@ -2311,17 +2254,14 @@ func (a *App) presentLogsViewer(logsViewer *LogsViewer, modalTitle string, relea
 	// Register drops a viewer still open under the name without its
 	// OnClose, and with it the stream and the hold.
 	closeOld := a.closeOpenModal("logs_viewer")
-	a.modalManager.Register("logs_viewer", modal)
+	a.screen.Modals().Register("logs_viewer", modal)
 	a.showModal("logs_viewer")
 	return tea.Batch(closeOld, logsViewer.Init())
 }
 
 // closeOpenModal hides the dialog shown under name and runs its OnClose.
 func (a *App) closeOpenModal(name string) tea.Cmd {
-	if a.modalManager == nil {
-		return nil
-	}
-	old := a.modalManager.Window(name)
+	old := a.screen.Modals().Window(name)
 	if old == nil || !old.IsVisible() {
 		return nil
 	}
@@ -2364,7 +2304,7 @@ func (a *App) viewerTheme() string {
 }
 
 func (a *App) editSelectionForPanel(panel *Panel) tea.Cmd {
-	panelIdx := a.activePanel
+	panelIdx := a.activeIndex()
 	if panel == nil {
 		panel = a.activePanelRef()
 	} else {
@@ -2454,16 +2394,11 @@ func (a *App) runKubectlEdit(conn *panelConn, panelIdx int, panelPath string, ob
 // leaveForEditor returns the UI to the panels before an editor takes the
 // terminal.
 func (a *App) leaveForEditor(reason string) {
-	if a.modalManager != nil {
-		for a.modalManager.IsVisible() {
-			a.hideModal()
-		}
+	for a.screen.Modals().IsVisible() {
+		a.hideModal()
 	}
-	if a.showTerminal {
-		a.showTerminal = false
-		if a.terminal != nil {
-			a.terminal.SetShowPanels(true)
-		}
+	if a.screen.ShellFull() {
+		a.screen.SetShellFull(false)
 		a.invalidateView(reason)
 		a.invalidateFunctionBar("terminal exit")
 		a.invalidateTerminalArea("terminal exit")
@@ -3066,10 +3001,10 @@ func viewContentCopyRequest(subject, filename, body string) *copyRequest {
 }
 
 func (a *App) showCopyDialog(req *copyRequest) tea.Cmd {
-	if req == nil || req.fetch == nil || a.copyInput == nil || a.modalManager == nil {
+	if req == nil || req.fetch == nil || a.copyInput == nil {
 		return nil
 	}
-	modal := a.modalManager.Window("copy_local")
+	modal := a.screen.Modals().Window("copy_local")
 	if modal == nil {
 		return nil
 	}
@@ -3324,6 +3259,7 @@ func Run(ctx context.Context, cfg RunConfig) error {
 		cfg.SwitchToFileLogger()
 		// Refresh contexts so logs use the file-only, unnamed logger (no lingering "startup" name).
 		app.ctx = ctrllog.IntoContext(app.ctx, baseLog)
+		app.screen.SetContext(app.ctx)
 	}
 
 	// Ensure terminal is reset on exit
@@ -3332,8 +3268,8 @@ func Run(ctx context.Context, cfg RunConfig) error {
 		// carries the logger.
 		app.closeNodeShell()
 		// Close the embedded terminal/PTY to restore its raw mode
-		if app.terminal != nil {
-			_ = app.terminal.Close()
+		if app.screen.Shell() != nil {
+			_ = app.screen.Shell().Close()
 		}
 		// Stop background resources
 		app.releasePanelConns()
@@ -3470,6 +3406,8 @@ func (a *App) beginStartup(ctx context.Context) (*startup, error) {
 	// Prepare app context and cluster pool; cluster will be started via pool.Acquire
 	a.cancel()
 	a.ctx, a.cancel = context.WithCancel(ctx)
+	// The panels get the new context from the screen.
+	a.screen.SetContext(a.ctx)
 	// Forwards live as long as the app context; StopAll ends them on exit.
 	a.portForwards = a.newPortForwardRegistry()
 	a.clPool = kccluster.NewPool(
@@ -3676,7 +3614,7 @@ func (a *App) handleFolderNav(back bool, selID string, next models.Folder) {
 	var panelSelectByID func(context.Context, string)
 	var panelReset func(context.Context)
 	var panelRef *Panel
-	if a.activePanel == 0 {
+	if a.activeIndex() == 0 {
 		if a.leftNav == nil {
 			a.leftNav = a.newScopedNavigator(0)
 		}
@@ -3699,7 +3637,7 @@ func (a *App) handleFolderNav(back bool, selID string, next models.Folder) {
 		panelReset = func(ctx context.Context) { a.rightPanel.ResetSelectionTop(ctx) }
 		panelRef = a.rightPanel
 	}
-	a.cancelJump(a.activePanel)
+	a.cancelJump(a.activeIndex())
 	if back {
 		nav.Back()
 	} else if next != nil {
@@ -3720,7 +3658,7 @@ func (a *App) handleFolderNav(back bool, selID string, next models.Folder) {
 	panelSet(ctxPanel, cur, hasBack)
 	cancelPanel()
 	// Update breadcrumbs from navigator state
-	if a.activePanel == 0 {
+	if a.activeIndex() == 0 {
 		a.leftPanel.SetCurrentPath(a.navigatorPath(nav))
 	} else {
 		a.rightPanel.SetCurrentPath(a.navigatorPath(nav))
@@ -3743,7 +3681,7 @@ func (a *App) handleFolderNav(back bool, selID string, next models.Folder) {
 	}
 	a.applyResourceOptions(panelRef)
 	a.ensureTermContext()
-	a.recordHistory(a.activePanel)
+	a.recordHistory(a.activeIndex())
 }
 
 // namespaceExists returns true if the namespace exists in the cluster of
@@ -3863,7 +3801,10 @@ func (a *App) invalidateTerminalArea(reason string) {
 
 const namespacePlaceholder = "(no namespace)"
 
-func (a *App) swapPanels() {
+// swapPanels swaps the panels with their content, connections and
+// history (C-u); the focus stays with the content, and the screen gives
+// the panels the sizes of their new sides.
+func (a *App) swapPanels() tea.Cmd {
 	// Swap panel pointers
 	a.leftPanel, a.rightPanel = a.rightPanel, a.leftPanel
 
@@ -3913,8 +3854,8 @@ func (a *App) swapPanels() {
 	a.invalidateView("swap panels")
 	a.invalidateFunctionBar("swap panels")
 
-	// Toggle active panel so focus follows the content
-	a.activePanel = (a.activePanel + 1) % 2
+	// The screen swaps its panels and moves the focus with the content.
+	return a.screen.Swap()
 }
 
 // panelNamespaces is a panel's selection and the namespaces it implies.
@@ -4226,7 +4167,7 @@ func (a *App) showContextMenuForPanel(p *Panel) tea.Cmd {
 	modal.SetEsc(tuimodal.EscOnce)
 	panelIdx := a.panelIndex(p)
 	// Rebuild each time so we pick up fresh command lists and selection state.
-	a.modalManager.Register("command_menu", modal)
+	a.screen.Modals().Register("command_menu", modal)
 	a.activeCommandSelector = selector
 	// Size and position like other panel-scoped modals.
 	a.configureModalWindow(modal, panelIdx, "", 48, len(selector.entries)+3)

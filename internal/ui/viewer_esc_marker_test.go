@@ -20,7 +20,7 @@ func TestViewerKeyBarShowsThePendingEsc(t *testing.T) {
 	}
 	a := newLocalPanelApp(t, dir, "notes.txt")
 	a.Update(tea.KeyPressMsg{Code: tea.KeyF3})
-	if !a.modalManager.IsVisible() {
+	if !a.screen.Modals().IsVisible() {
 		t.Fatal("F3 opened no viewer")
 	}
 	if line := bottomLine(a); strings.Contains(line, "Esc-") {
@@ -39,9 +39,9 @@ func TestViewerKeyBarShowsThePendingEsc(t *testing.T) {
 	// With the marker shown, a click on F10 hits F10.
 	a.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 	x := strings.Index(bottomLine(a), "10Close") + 2
-	a.Update(tea.MouseClickMsg{X: x, Y: a.height - 1, Button: tea.MouseLeft})
-	a.Update(tea.MouseReleaseMsg{X: x, Y: a.height - 1, Button: tea.MouseLeft})
-	if a.modalManager.IsVisible() {
+	a.Update(tea.MouseClickMsg{X: x, Y: a.screenHeight() - 1, Button: tea.MouseLeft})
+	a.Update(tea.MouseReleaseMsg{X: x, Y: a.screenHeight() - 1, Button: tea.MouseLeft})
+	if a.screen.Modals().IsVisible() {
 		t.Fatalf("a click on F10 at column %d with the marker shown did not close the viewer", x)
 	}
 }

@@ -31,9 +31,9 @@ func (w *recordingWidget) Teardown(context.Context)       {}
 
 func TestCommandWidgetResizedWhenPanelWidthChangesViaViewOptions(t *testing.T) {
 	app := NewApp()
-	app.width = 120
-	app.height = 30
-	model, cmd := app.Update(tea.WindowSizeMsg{Width: app.width, Height: app.height})
+	setScreenSize(app, 120, 30)
+
+	model, cmd := app.Update(tea.WindowSizeMsg{Width: app.screenWidth(), Height: app.screenHeight()})
 	app = model.(*App)
 	if cmd != nil {
 		_ = cmd()

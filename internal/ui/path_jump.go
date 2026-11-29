@@ -141,7 +141,7 @@ func (a *App) jumpToView(idx int, target navui.Location, record bool, view *hotl
 		a.panelScope[idx] = target.Namespace
 		nav = a.newScopedNavigator(idx)
 		a.replaceNavigator(idx, nav)
-		if idx == a.activePanel {
+		if idx == a.activeIndex() {
 			a.ensureTermContext()
 		}
 	} else if cur, ok := a.panelLocation(idx); ok {
@@ -267,7 +267,7 @@ func (a *App) finishJump(j pathJump) {
 
 // historyBack moves the active panel to the previous location of its history.
 func (a *App) historyBack() tea.Cmd {
-	idx := a.activePanel
+	idx := a.activeIndex()
 	loc, ok := a.panelHistory(idx).Back()
 	if !ok {
 		return nil
@@ -277,7 +277,7 @@ func (a *App) historyBack() tea.Cmd {
 
 // historyForward moves the active panel to the next location of its history.
 func (a *App) historyForward() tea.Cmd {
-	idx := a.activePanel
+	idx := a.activeIndex()
 	loc, ok := a.panelHistory(idx).Forward()
 	if !ok {
 		return nil

@@ -62,8 +62,8 @@ func TestPanelStartModes(t *testing.T) {
 			if got := app.rightPanel.Mode(); got != tc.wantRight {
 				t.Fatalf("right mode = %v, want %v", modeLabel(got), modeLabel(tc.wantRight))
 			}
-			if app.activePanel != 0 {
-				t.Fatalf("active panel = %d, want the left panel", app.activePanel)
+			if app.activeIndex() != 0 {
+				t.Fatalf("active panel = %d, want the left panel", app.activeIndex())
 			}
 		})
 	}
@@ -83,8 +83,8 @@ func TestInfoStartModeWithoutCluster(t *testing.T) {
 	}
 	model, _ := app.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	app = model.(*App)
-	if app.activePanel != 1 || app.rightPanel.Mode() != PanelModeInfo {
-		t.Fatalf("after Tab: active panel = %d, right mode = %v; want 1, Info", app.activePanel, modeLabel(app.rightPanel.Mode()))
+	if app.activeIndex() != 1 || app.rightPanel.Mode() != PanelModeInfo {
+		t.Fatalf("after Tab: active panel = %d, right mode = %v; want 1, Info", app.activeIndex(), modeLabel(app.rightPanel.Mode()))
 	}
 }
 
@@ -182,8 +182,8 @@ func TestStartTargetsKeepTheRightStartModeEnvtest(t *testing.T) {
 			if got := app.rightPanel.Mode(); got != tc.wantRight {
 				t.Fatalf("right mode = %v, want %v", modeLabel(got), modeLabel(tc.wantRight))
 			}
-			if app.activePanel != 0 {
-				t.Fatalf("active panel = %d, want the left panel", app.activePanel)
+			if app.activeIndex() != 0 {
+				t.Fatalf("active panel = %d, want the left panel", app.activeIndex())
 			}
 		})
 	}

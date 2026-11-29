@@ -195,7 +195,7 @@ func (a *App) compareWholeListWithContext() tea.Cmd {
 }
 
 func (a *App) compareWithContextPicker(whole bool) tea.Cmd {
-	side, ok := a.panelListSide(a.activePanel, whole)
+	side, ok := a.panelListSide(a.activeIndex(), whole)
 	if !ok {
 		return a.ShowToast("Compare with context: open an object list in the active panel", 3*time.Second)
 	}
@@ -203,7 +203,7 @@ func (a *App) compareWithContextPicker(whole bool) tea.Cmd {
 		return nil
 	}
 	contexts := a.kubeMgr.GetContexts()
-	choices := otherContextChoices(contexts, a.ownConn(a.activePanel).kctxOrNil())
+	choices := otherContextChoices(contexts, a.ownConn(a.activeIndex()).kctxOrNil())
 	if len(choices) == 0 {
 		return a.ShowToast("Compare with context: kubeconfig has no other context", 3*time.Second)
 	}
@@ -225,9 +225,9 @@ func (a *App) compareWithContextPicker(whole bool) tea.Cmd {
 	// The title stays short so it fits the frame; the list it compares is
 	// the one the active panel shows.
 	modal := NewModal("Compare with context", picker)
-	a.modalManager.Register("compare_context_picker", modal)
-	a.configureModalWindow(modal, a.activePanel, "", min(width, 90), min(len(choices)+3, 20))
-	a.modalManager.Show("compare_context_picker")
+	a.screen.Modals().Register("compare_context_picker", modal)
+	a.configureModalWindow(modal, a.activeIndex(), "", min(width, 90), min(len(choices)+3, 20))
+	a.screen.Modals().Show("compare_context_picker")
 	a.invalidateView("compare context picker")
 	return nil
 }
@@ -379,8 +379,8 @@ func (a *App) showSetCompare(msg setCompareMsg) {
 	})
 	modal := NewModal(setCompareTitle(r), picker)
 	modal.SetMode(ModalModeFullscreen)
-	modal.SetDimensions(a.width, a.height)
-	a.modalManager.Register("compare_lists", modal)
+	modal.SetDimensions(a.screenWidth(), a.screenHeight())
+	a.screen.Modals().Register("compare_lists", modal)
 	a.showModal("compare_lists")
 }
 
@@ -403,9 +403,9 @@ func (a *App) openPairDiff(row setdiff.Row, msg setCompareMsg) tea.Cmd {
 	view.SetOnOptions(func() tea.Cmd { return a.showViewerOptionsModal(view) })
 	modal := NewModal("compare "+row.Key, view)
 	modal.SetMode(ModalModeFullscreen)
-	modal.SetDimensions(a.width, a.height)
+	modal.SetDimensions(a.screenWidth(), a.screenHeight())
 	modal.SetEsc(tuimodal.EscTimeout)
-	a.modalManager.Register("compare_lists_diff", modal)
+	a.screen.Modals().Register("compare_lists_diff", modal)
 	a.showModal("compare_lists_diff")
 	return view.Start()
 }

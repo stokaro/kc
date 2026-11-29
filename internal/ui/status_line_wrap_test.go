@@ -37,16 +37,16 @@ func panelScreen(t *testing.T, a *App) []string {
 	t.Helper()
 	a.invalidateView("test")
 	lines := strings.Split(ansi.Strip(viewString(a.View())), "\n")
-	if len(lines) != a.height {
-		t.Fatalf("screen has %d lines, want %d", len(lines), a.height)
+	if len(lines) != a.screenHeight() {
+		t.Fatalf("screen has %d lines, want %d", len(lines), a.screenHeight())
 	}
 	out := make([]string, len(lines))
 	for i, l := range lines {
-		if w := ansi.StringWidth(l); w > a.width {
-			t.Fatalf("line %d is %d cells wide, want at most %d: %q", i, w, a.width, l)
+		if w := ansi.StringWidth(l); w > a.screenWidth() {
+			t.Fatalf("line %d is %d cells wide, want at most %d: %q", i, w, a.screenWidth(), l)
 		}
 		r := []rune(l)
-		out[i] = string(r[:min(len(r), a.width/2)])
+		out[i] = string(r[:min(len(r), a.screenWidth()/2)])
 	}
 	return out
 }
@@ -87,7 +87,7 @@ func moveTo(t *testing.T, a *App, id string) {
 func TestStatusLineWrapsAndKeepsItsHeight(t *testing.T) {
 	ctx := t.Context()
 	a := NewApp()
-	a.width, a.height = 80, 24
+	setScreenSize(a, 80, 24)
 	model, _ := a.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	a = model.(*App)
 	long := "Container app of pod report-6c9f7d-x2x4q cannot pull its image: ImagePullBackOff, back-off 5m0s"
@@ -97,7 +97,7 @@ func TestStatusLineWrapsAndKeepsItsHeight(t *testing.T) {
 	a.leftPanel.SetFolder(ctx, folder, false)
 	a.leftPanel.Init()
 	a.leftPanel.RefreshFolder(ctx)
-	a.activePanel = 0
+	a.screen.SetFocus(0)
 
 	a.leftPanel.SelectByRowID(ctx, "row-00")
 	short := panelScreen(t, a)

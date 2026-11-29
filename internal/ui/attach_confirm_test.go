@@ -57,7 +57,7 @@ func TestAttachAsksFirst(t *testing.T) {
 			if len(rec.sessions) != 0 {
 				t.Fatal("kubectl attach ran before the user answered")
 			}
-			if got := app.modalManager.TopName(); got != attachModal {
+			if got := app.screen.Modals().TopName(); got != attachModal {
 				t.Fatalf("open dialog %q, want the attach question", got)
 			}
 			view := viewString(app.View())
@@ -90,15 +90,15 @@ func TestAttachQuestionNoDoesNotAttach(t *testing.T) {
 			app, rec := attachTestApp(t)
 			// A letter alone answers nothing (ADR 0373).
 			app.Update(tea.KeyPressMsg{Code: 'y', Text: "y"})
-			if len(rec.sessions) != 0 || app.modalManager.TopName() != attachModal {
+			if len(rec.sessions) != 0 || app.screen.Modals().TopName() != attachModal {
 				t.Fatal("y alone answered the attach question")
 			}
 			app.Update(tc.key)
 			if len(rec.sessions) != 0 {
 				t.Fatalf("%s ran kubectl attach", tc.name)
 			}
-			if app.modalManager.IsVisible() {
-				t.Fatalf("%s left %q open", tc.name, app.modalManager.TopName())
+			if app.screen.Modals().IsVisible() {
+				t.Fatalf("%s left %q open", tc.name, app.screen.Modals().TopName())
 			}
 		})
 	}
@@ -115,8 +115,8 @@ func TestAttachQuestionYesAttaches(t *testing.T) {
 	if want := "--context dev attach -it web-0 -n shop -c app"; args != want {
 		t.Fatalf("kubectl %s, want kubectl %s", args, want)
 	}
-	if app.modalManager.IsVisible() {
-		t.Fatalf("%q still open after Yes", app.modalManager.TopName())
+	if app.screen.Modals().IsVisible() {
+		t.Fatalf("%q still open after Yes", app.screen.Modals().TopName())
 	}
 }
 
@@ -150,8 +150,8 @@ func TestShellDoesNotAsk(t *testing.T) {
 	if len(rec.sessions) != 1 || !strings.Contains(strings.Join(rec.sessions[0].args, " "), " exec ") {
 		t.Fatalf("M-x ran %d sessions, want one shell at once", len(rec.sessions))
 	}
-	if app.modalManager.IsVisible() {
-		t.Fatalf("M-x opened %q", app.modalManager.TopName())
+	if app.screen.Modals().IsVisible() {
+		t.Fatalf("M-x opened %q", app.screen.Modals().TopName())
 	}
 }
 

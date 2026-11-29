@@ -69,9 +69,9 @@ func TestCreateNamespaceDialogNamesTheContext(t *testing.T) {
 	if cmd := app.createNamespaceForPanel(panel); isRefusal(cmd) {
 		t.Fatal("F7 refused in a writable context")
 	}
-	modal := app.modalManager.Active()
-	if app.modalManager.TopName() != "namespace_create" || modal == nil {
-		t.Fatalf("F7 opened %q, want the namespace dialog", app.modalManager.TopName())
+	modal := app.screen.Modals().Active()
+	if app.screen.Modals().TopName() != "namespace_create" || modal == nil {
+		t.Fatalf("F7 opened %q, want the namespace dialog", app.screen.Modals().TopName())
 	}
 	if !modal.Danger() {
 		t.Fatal("the dialog that creates a namespace is not red")

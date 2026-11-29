@@ -260,7 +260,7 @@ func (a *App) targetScope(idx int) string {
 
 // activeConn is the connection of what the active panel shows.
 func (a *App) activeConn() *panelConn {
-	return a.targetConn(a.activePanel)
+	return a.targetConn(a.activeIndex())
 }
 
 // connByID finds a connection a panel, a pin or a follower holds. A
@@ -300,7 +300,7 @@ func (a *App) connDeps(c *panelConn, cfg *appconfig.Config) models.Deps {
 // connNamed is the connection of a panel that shows the context called
 // name, the active panel's first; nil when neither does.
 func (a *App) connNamed(name string) *panelConn {
-	for _, idx := range []int{a.activePanel, 1 - a.activePanel} {
+	for _, idx := range []int{a.activeIndex(), 1 - a.activeIndex()} {
 		if c := a.targetConn(idx); c != nil && c.name() == name {
 			return c
 		}

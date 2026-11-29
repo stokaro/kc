@@ -47,7 +47,7 @@ func (a *App) overviewNamespace(idx int) string {
 // openOverview opens /overview in the active panel, scoped to the namespace
 // of the list it shows. Esc goes back to the panel root.
 func (a *App) openOverview() tea.Cmd {
-	idx := a.activePanel
+	idx := a.activeIndex()
 	return a.NavigatePanel(idx, overviewPath(a.overviewNamespace(idx)), func(err error) tea.Cmd {
 		if err != nil {
 			a.notifyIntentErrorf("overview: %v", err)

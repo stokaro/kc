@@ -18,9 +18,9 @@ func TestDialogDrawsThePanelsLive(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
 	view := newDrainProgressModel([]string{"kind-worker"}, func() {})
 	modal := NewModal("Drain", view)
-	a.modalManager.Register(nodeDrainModal, modal)
-	w, h := view.PreferredSize(a.width, a.height)
-	a.configureModalWindow(modal, a.activePanel, "", w+2, h+2)
+	a.screen.Modals().Register(nodeDrainModal, modal)
+	w, h := view.PreferredSize(a.screenWidth(), a.screenHeight())
+	a.configureModalWindow(modal, a.activeIndex(), "", w+2, h+2)
 	a.showModal(nodeDrainModal)
 	const news = "node kind-worker drained"
 	if before := dialogScreen(t, a); strings.Contains(before, news) {

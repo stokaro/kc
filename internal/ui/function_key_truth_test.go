@@ -96,8 +96,8 @@ func TestFollowerPanelsLeaveTheRowKeysAlone(t *testing.T) {
 					if toast := findToast(cmd); toast != nil {
 						t.Fatalf("%s showed %q", k.name, toast.Text)
 					}
-					if app.modalManager.IsVisible() {
-						t.Fatalf("%s opened %q", k.name, app.modalManager.TopName())
+					if app.screen.Modals().IsVisible() {
+						t.Fatalf("%s opened %q", k.name, app.screen.Modals().TopName())
 					}
 					if app.pendingDelete != nil {
 						t.Fatalf("%s started a delete", k.name)
@@ -138,8 +138,8 @@ func TestF7IsLabeledAndRefusedOnlyInNamespaces(t *testing.T) {
 				if toast := findToast(cmd); toast != nil {
 					t.Fatalf("%s in /deployments showed %q", name, toast.Text)
 				}
-				if app.modalManager.IsVisible() {
-					t.Fatalf("%s in /deployments opened %q", name, app.modalManager.TopName())
+				if app.screen.Modals().IsVisible() {
+					t.Fatalf("%s in /deployments opened %q", name, app.screen.Modals().TopName())
 				}
 			})
 		}
@@ -148,7 +148,7 @@ func TestF7IsLabeledAndRefusedOnlyInNamespaces(t *testing.T) {
 		app, panel := readOnlyTestApp(t, false)
 		panel.SetCurrentPath("/deployments")
 		armEsc(app)
-		if _, cmd := app.handleKeyMsg(tea.KeyPressMsg{Code: '7', Text: "7"}, nil); findToast(cmd) != nil {
+		if cmd := app.screen.Update(tea.KeyPressMsg{Code: '7', Text: "7"}); findToast(cmd) != nil {
 			t.Fatalf("Esc 7 in /deployments showed %q", findToast(cmd).Text)
 		}
 	})
@@ -179,8 +179,8 @@ func TestF2SaysWhyTheUserMenuIsEmpty(t *testing.T) {
 		if toast == nil || !toast.Info || toast.Text != "No user menu entries; see Custom commands in help (F1)" {
 			t.Fatalf("F2 with no custom commands: toast %+v", toast)
 		}
-		if app.modalManager.IsVisible() {
-			t.Fatalf("F2 opened %q", app.modalManager.TopName())
+		if app.screen.Modals().IsVisible() {
+			t.Fatalf("F2 opened %q", app.screen.Modals().TopName())
 		}
 	})
 	t.Run("no command applies", func(t *testing.T) {
@@ -188,7 +188,7 @@ func TestF2SaysWhyTheUserMenuIsEmpty(t *testing.T) {
 		app, _ := readOnlyTestApp(t, false)
 		app.cfg.Commands = []appconfig.CommandConfig{{Name: "Restart", Command: "kubectl rollout restart", Dangerous: true}}
 		armEsc(app)
-		_, cmd := app.handleKeyMsg(tea.KeyPressMsg{Code: '2', Text: "2"}, nil)
+		cmd := app.screen.Update(tea.KeyPressMsg{Code: '2', Text: "2"})
 		toast := findToast(cmd)
 		if toast == nil || !strings.HasPrefix(toast.Text, "No user menu entry applies here") {
 			t.Fatalf("Esc 2 with no applicable command: toast %+v", toast)

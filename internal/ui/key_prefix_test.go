@@ -13,13 +13,13 @@ func armEsc(a *App) {
 
 // ctrlXPending reports whether C-x waits for its key.
 func ctrlXPending(a *App) bool {
-	return a.prefixes.Pending() == tuikeys.CtrlX
+	return a.screen.Prefixes().Pending() == tuikeys.CtrlX
 }
 
 // escTimeoutOf returns the timeout message of the Esc prefix that waits.
 func escTimeoutOf(t *testing.T, a *App) tuikeys.EscTimeoutMsg {
 	t.Helper()
-	msg, ok := a.prefixes.EscTimeout()
+	msg, ok := a.screen.Prefixes().EscTimeout()
 	if !ok {
 		t.Fatal("no Esc prefix waits")
 	}

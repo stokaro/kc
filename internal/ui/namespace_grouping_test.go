@@ -52,7 +52,7 @@ func TestNamespaceGroupingMenuAndOptions(t *testing.T) {
 	folder := &groupingFolder{spans: true, group: true}
 	app.leftPanel.UseFolder(ctx, true)
 	app.leftPanel.SetFolder(ctx, folder, false)
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 
 	if !folder.group || folder.applied == 0 {
 		t.Fatalf("SetFolder did not apply the panel's grouping: group=%v applied=%d", folder.group, folder.applied)
@@ -79,7 +79,7 @@ func TestNamespaceGroupingMenuAndOptions(t *testing.T) {
 	commit := func(objects *ViewOptionsObjectsPayload) {
 		t.Helper()
 		app.showViewOptionsModalForPanel(app.leftPanel)
-		if !app.modalManager.IsVisible() {
+		if !app.screen.Modals().IsVisible() {
 			t.Fatalf("the panel options dialog did not open")
 		}
 		app.Update(ViewOptionsCommittedMsg{PanelIndex: 0, TableMode: "scroll", Accept: true, Close: true, Objects: objects})

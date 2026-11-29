@@ -220,7 +220,7 @@ func TestSwitchedContextReachesEverySubprocess(t *testing.T) {
 			// scope the active panel to a namespace.
 			useTestCluster(app, e.ctxB, nil)
 			app.ensureTermContext()
-			app.panelScope[app.activePanel] = "team"
+			app.panelScope[app.activeIndex()] = "team"
 			app.ensureTermContext()
 
 			t.Run("embedded shell", func(t *testing.T) {
@@ -232,16 +232,16 @@ func TestSwitchedContextReachesEverySubprocess(t *testing.T) {
 			})
 
 			t.Run("all namespaces keeps impersonation", func(t *testing.T) {
-				app.panelScope[app.activePanel] = models.AllNamespaces
+				app.panelScope[app.activeIndex()] = models.AllNamespaces
 				app.ensureTermContext()
 				v, _ := envValue(app.termEnv, "KUBECONFIG")
 				assertTargetsB(t, "shell in all namespaces", resolveKubeconfig(t, v), "ns-b")
-				app.panelScope[app.activePanel] = "team"
+				app.panelScope[app.activeIndex()] = "team"
 				app.ensureTermContext()
 			})
 
 			t.Run("F4 kubectl edit", func(t *testing.T) {
-				cmd, line := kubectlEditCommand(app.execContextFor(app.ownConn(app.activePanel), "team"), "pods.v1./web")
+				cmd, line := kubectlEditCommand(app.execContextFor(app.ownConn(app.activeIndex()), "team"), "pods.v1./web")
 				gotKubeconfig, args := runOutput(t, cmd)
 				// The contexts come from KUBECONFIG=a:b, which kubectl merges;
 				// --kubeconfig takes one file, so the list goes in the

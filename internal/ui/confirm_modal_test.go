@@ -55,17 +55,16 @@ func TestConfirmModelDefaultsToCancel(t *testing.T) {
 
 func TestConfirmRunsActionOnlyWhenApproved(t *testing.T) {
 	action := &fakeAction{SimpleItem: models.NewSimpleItem("a", []string{"a"}, nil, models.WhiteStyle())}
-	app := &App{ctx: t.Context(), width: 100, height: 30, modalManager: NewModalManager(nil),
-		leftPanel: NewPanel("l"), rightPanel: NewPanel("r"), leftPanelWidthPercent: 50, rightPanelWidthPercent: 50}
+	app := withScreen(t, &App{ctx: t.Context(), leftPanel: NewPanel("l"), rightPanel: NewPanel("r")}, 100, 30)
 	if !tuiapp.IsBackground(confirmResultMsg{}) {
 		t.Fatalf("the dialog's answer must reach the app")
 	}
 	app.showConfirm(nil, action)
-	if !app.modalManager.IsVisible() {
+	if !app.screen.Modals().IsVisible() {
 		t.Fatalf("no confirmation dialog")
 	}
 	app.handleConfirmResult(confirmResultMsg{ok: false})
-	if action.confirmed != 0 || app.modalManager.IsVisible() {
+	if action.confirmed != 0 || app.screen.Modals().IsVisible() {
 		t.Fatalf("cancel must close without running the action")
 	}
 	app.showConfirm(nil, action)

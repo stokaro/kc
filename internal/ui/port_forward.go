@@ -144,9 +144,9 @@ func (a *App) showPortForwardDialog(plan *models.PortForwardPlan) tea.Cmd {
 		return nil
 	})
 	a.pendingPortForward = plan
-	a.modalManager.Register(portForwardModal, modal)
-	a.configureModalWindow(modal, a.activePanel, "", 60, 9)
-	a.modalManager.Show(portForwardModal)
+	a.screen.Modals().Register(portForwardModal, modal)
+	a.configureModalWindow(modal, a.activeIndex(), "", 60, 9)
+	a.screen.Modals().Show(portForwardModal)
 	a.invalidateView("port forward dialog")
 	return model.FocusInput()
 }

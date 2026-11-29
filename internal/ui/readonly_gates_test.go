@@ -53,7 +53,7 @@ func TestReadOnlyRefusesClusterActions(t *testing.T) {
 		app, _ := readOnlyTestApp(t, false)
 		ran := false
 		wantRefusal(t, app.showClusterActionConfirm(stubClusterAction{ran: &ran}, 0, "eu-prod"), "Run now")
-		if app.pendingConfirm != nil || app.modalManager.IsVisible() {
+		if app.pendingConfirm != nil || app.screen.Modals().IsVisible() {
 			t.Fatal("read-only mode opened the confirmation dialog")
 		}
 	})

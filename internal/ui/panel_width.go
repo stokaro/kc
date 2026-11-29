@@ -21,7 +21,7 @@ func (a *App) switchPanels() tea.Cmd {
 		a.setActivePanel(hidden, "tab shows the hidden panel")
 		return tea.Batch(cmds...)
 	}
-	a.setActivePanel((a.activePanel+1)%2, "tab key toggle")
+	a.setActivePanel((a.activeIndex()+1)%2, "tab key toggle")
 	return nil
 }
 

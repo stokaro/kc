@@ -130,13 +130,13 @@ func TestAltDigitIsTheFunctionKey(t *testing.T) {
 
 	app, shell := shellKeysApp(t)
 	app.Update(alt('9'))
-	if !app.menuBar.IsOpen() {
+	if !app.screen.Menu().IsOpen() {
 		t.Fatal("M-9 did not open the menu bar")
 	}
 	if got := shell.take(); got != "" {
 		t.Errorf("M-9 reached the shell: %q", got)
 	}
-	app.menuBar.Close()
+	app.screen.Menu().Close()
 
 	_, cmd := app.Update(alt('0'))
 	quit := false
@@ -148,7 +148,7 @@ func TestAltDigitIsTheFunctionKey(t *testing.T) {
 	}
 
 	app.Update(alt('1'))
-	if top := app.modalManager.TopName(); top == "" {
+	if top := app.screen.Modals().TopName(); top == "" {
 		t.Error("M-1 did not open the help, as F1 does")
 	}
 
@@ -157,7 +157,7 @@ func TestAltDigitIsTheFunctionKey(t *testing.T) {
 		Hotkey: "M-9", Confirm: appconfig.CommandConfirm{Enabled: true},
 	})
 	pressHotkeyApp(t, hot, tea.Key{Code: '9', Mod: tea.ModAlt})
-	if hot.menuBar.IsOpen() {
+	if hot.screen.Menu().IsOpen() {
 		t.Error("M-9 opened the menu bar although a custom command takes it")
 	}
 	_ = modalText(t, hot, commandConfirmModal)
@@ -191,9 +191,9 @@ func TestEscFunctionKeyOpensPanelOptions(t *testing.T) {
 		for _, m := range collect(cmd) {
 			app.Update(m)
 		}
-		modal := app.modalManager.Window("view_options")
+		modal := app.screen.Modals().Window("view_options")
 		if modal == nil || !modal.IsVisible() {
-			t.Fatalf("Esc F%d: no panel options open (top %q)", idx+1, app.modalManager.TopName())
+			t.Fatalf("Esc F%d: no panel options open (top %q)", idx+1, app.screen.Modals().TopName())
 		}
 		if vm, ok := modal.Content().(*ViewOptionsModel); !ok || vm.PanelIndex() != idx {
 			t.Fatalf("Esc F%d: options of the wrong panel", idx+1)
@@ -236,8 +236,8 @@ func TestPrefixMarkerShowsAndClears(t *testing.T) {
 	}
 	// A click on a slot hits the key drawn there, after the marker.
 	x := strings.Index(bottomLine(app), "PullDn")
-	app = feedMenu(app, tea.MouseReleaseMsg{X: x, Y: app.height - 1, Button: tea.MouseLeft})
-	if !app.menuBar.IsOpen() {
+	app = feedMenu(app, tea.MouseReleaseMsg{X: x, Y: app.screenHeight() - 1, Button: tea.MouseLeft})
+	if !app.screen.Menu().IsOpen() {
 		t.Fatalf("a click on PullDn at column %d with the marker shown did not open the menu bar", x)
 	}
 	app = feedMenu(app, keyEsc)
@@ -284,7 +284,7 @@ func TestDigitFunctionKeyViewsTheRow(t *testing.T) {
 			for _, k := range tc.keys {
 				app.Update(k)
 			}
-			if !app.modalManager.IsVisible() || !strings.Contains(app.View().Content, "hello local") {
+			if !app.screen.Modals().IsVisible() || !strings.Contains(app.View().Content, "hello local") {
 				t.Fatalf("%s opened no viewer of the file", tc.name)
 			}
 		})
@@ -359,7 +359,7 @@ func TestOptionCharacterShowsAHintOnce(t *testing.T) {
 	if n := hints(pressKeys(app, tea.KeyPressMsg{Code: 'œ', Text: "œ"})); n != 0 {
 		t.Fatalf("Option-q (unbound) showed the hint")
 	}
-	app.terminal.ClearTyped()
+	app.screen.Shell().ClearTyped()
 	shell.take()
 	if n := hints(pressKeys(app, tea.KeyPressMsg{Code: 'ƒ', Text: "ƒ"})); n != 1 {
 		t.Fatalf("Option-f showed the hint %d times, want once", n)
@@ -367,7 +367,7 @@ func TestOptionCharacterShowsAHintOnce(t *testing.T) {
 	if got := shell.take(); got != "ƒ" {
 		t.Errorf("the shell got %q, want the character as typed", got)
 	}
-	app.terminal.ClearTyped()
+	app.screen.Shell().ClearTyped()
 	if n := hints(pressKeys(app, tea.KeyPressMsg{Code: '∂', Text: "∂"})); n != 0 {
 		t.Errorf("the hint showed a second time")
 	}

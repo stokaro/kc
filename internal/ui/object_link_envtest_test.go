@@ -59,7 +59,7 @@ func TestOpenLinkedObjectInOtherPanelEnvtest(t *testing.T) {
 	}
 	waitForNamespaceReady(t, app, ns)
 	app.goToNamespace("default")
-	app.activePanel = 0
+	app.screen.SetFocus(0)
 
 	gvr := schema.GroupVersionResource{Version: "v1", Resource: "configmaps"}
 	cases := []struct {
@@ -102,8 +102,8 @@ func TestOpenLinkedObjectInOtherPanelEnvtest(t *testing.T) {
 			if app.panelScope[1] != tc.wantScope {
 				t.Errorf("right panel scope = %q, want %q", app.panelScope[1], tc.wantScope)
 			}
-			if app.activePanel != 0 {
-				t.Errorf("focus moved to panel %d", app.activePanel)
+			if app.activeIndex() != 0 {
+				t.Errorf("focus moved to panel %d", app.activeIndex())
 			}
 			if tc.wantSel != "" {
 				sctx, scancel := context.WithTimeout(t.Context(), time.Second)

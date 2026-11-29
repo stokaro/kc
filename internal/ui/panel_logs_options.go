@@ -29,10 +29,10 @@ func (a *App) showPanelLogsOptionsModal(panel *Panel, panelIdx int, target panel
 	cfg.TableMode = panel.TableMode()
 	content := NewViewOptionsModel(cfg)
 
-	modal := a.modalManager.Window("view_options")
+	modal := a.screen.Modals().Window("view_options")
 	if modal == nil {
 		modal = NewModal("View Options", content)
-		a.modalManager.Register("view_options", modal)
+		a.screen.Modals().Register("view_options", modal)
 	} else {
 		modal.SetContent(content)
 		modal.SetTitle("View Options")

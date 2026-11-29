@@ -236,10 +236,10 @@ func (a *App) showPanelHelp(panel *Panel) tea.Cmd {
 // The dialogs below stay open and keep their state; closing the help
 // returns to them.
 func (a *App) showHelp(page help.ID) tea.Cmd {
-	if a.helpViewer == nil || a.modalManager == nil {
+	if a.helpViewer == nil {
 		return nil
 	}
-	modal := a.modalManager.Window(helpModalName)
+	modal := a.screen.Modals().Window(helpModalName)
 	if modal == nil {
 		return nil
 	}
@@ -252,8 +252,8 @@ func (a *App) showHelp(page help.ID) tea.Cmd {
 	// A resize sizes the window and takes the background again; a window
 	// kept from a larger screen did not fit a smaller one.
 	modal.SetRefit(func() {
-		modal.SetDimensions(a.width, a.height)
-		winW, winH := helpWindowSize(a.width, a.height)
+		modal.SetDimensions(a.screenWidth(), a.screenHeight())
+		winW, winH := helpWindowSize(a.screenWidth(), a.screenHeight())
 		modal.SetWindowed(winW, winH, a.helpBackdrop())
 	})
 	modal.Refit()
@@ -267,7 +267,7 @@ func (a *App) showHelp(page help.ID) tea.Cmd {
 // the help read as stale pieces of the screen. Closing the help shows the
 // dialog again.
 func (a *App) helpBackdrop() string {
-	for _, m := range a.modalManager.Shown() {
+	for _, m := range a.screen.Modals().Shown() {
 		if m.Name() != helpModalName {
 			bg, _ := a.renderMainView()
 			return bg
