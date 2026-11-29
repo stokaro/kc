@@ -100,6 +100,19 @@ jobs:
           offline --version
           offline version --client
 
+      - name: The archives carry the license and attribution files
+        run: |
+          set -eu
+          for archive in dist/kc_*.tar.gz; do
+            listing=$(tar -tzf "$archive")
+            for want in LICENSE NOTICE README.md tui/overlay/LICENSE-MIT; do
+              printf '%s\n' "$listing" | grep -qx "$want" || {
+                echo "::error::$archive lacks $want"
+                exit 1
+              }
+            done
+          done
+
       - name: The generated cask points at stokaro
         run: |
           set -eu
