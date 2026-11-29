@@ -1,4 +1,4 @@
-# 0438. A redraw keeps the cursor's row, and its new place can be below the window
+# 0439. A redraw keeps the cursor's row, and its new place can be below the window
 
 - Status: Proposed
 - Date: 2026-11-29
