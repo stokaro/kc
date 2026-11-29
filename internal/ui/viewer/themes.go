@@ -8,7 +8,6 @@ import (
 
 // AvailableThemes returns a curated, sorted list of supported viewer themes.
 func AvailableThemes() []string {
-	EnsureStyles()
 	curated := []string{
 		"turbo-pascal",
 		"dracula", "monokai", "github-dark", "nord", "solarized-dark",

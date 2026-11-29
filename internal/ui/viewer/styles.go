@@ -4,34 +4,32 @@ import (
 	"bytes"
 	"fmt"
 	"strings"
-	"sync"
 
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/styles"
 )
 
-var registerStylesOnce sync.Once
-
-func ensureCustomStyles() {
-	registerStylesOnce.Do(func() {
-		// Register Turbo Pascal inspired style (foreground-only colors).
-		turbo := chroma.MustNewStyle("turbo-pascal", chroma.StyleEntries{
-			chroma.Background:       "",
-			chroma.Text:             "#d7d7d7",
-			chroma.Comment:          "#00afff",
-			chroma.Keyword:          "bold #00afff",
-			chroma.Name:             "#d7d7d7",
-			chroma.NameAttribute:    "#d7d7d7",
-			chroma.NameTag:          "#d7d7d7",
-			chroma.LiteralString:    "#ffd75f",
-			chroma.LiteralStringDoc: "#ffd75f",
-			chroma.LiteralNumber:    "#5fff5f",
-			chroma.Operator:         "#ffffff",
-			chroma.Punctuation:      "#ffffff",
-			chroma.Error:            "#ff5555",
-		})
-		styles.Register(turbo)
-	})
+// init registers kc's own chroma styles while the program starts.
+// chroma's style registry is a plain map that viewers read without a lock
+// (styles.Get); a registration on first use wrote to it while another
+// viewer, or the help renderer, read it.
+func init() { //nolint:gochecknoinits // chroma's style registry must be complete before goroutines read it, see above
+	// A Turbo Pascal inspired style (foreground-only colors).
+	styles.Register(chroma.MustNewStyle("turbo-pascal", chroma.StyleEntries{
+		chroma.Background:       "",
+		chroma.Text:             "#d7d7d7",
+		chroma.Comment:          "#00afff",
+		chroma.Keyword:          "bold #00afff",
+		chroma.Name:             "#d7d7d7",
+		chroma.NameAttribute:    "#d7d7d7",
+		chroma.NameTag:          "#d7d7d7",
+		chroma.LiteralString:    "#ffd75f",
+		chroma.LiteralStringDoc: "#ffd75f",
+		chroma.LiteralNumber:    "#5fff5f",
+		chroma.Operator:         "#ffffff",
+		chroma.Punctuation:      "#ffffff",
+		chroma.Error:            "#ff5555",
+	}))
 }
 
 func highlightFallback(it chroma.Iterator) string {
@@ -130,9 +128,4 @@ func renderTokensWithStyle(style *chroma.Style, it chroma.Iterator) string {
 	}
 	buf.WriteString("\033[0m")
 	return buf.String()
-}
-
-// EnsureStyles registers custom chroma styles once.
-func EnsureStyles() {
-	ensureCustomStyles()
 }
