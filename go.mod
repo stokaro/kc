@@ -10,7 +10,7 @@ require (
 	github.com/charmbracelet/x/ansi v0.11.10
 	github.com/go-logr/logr v1.4.4
 	github.com/google/gnostic-models v0.7.1
-	github.com/stokaro/kc/tui v0.4.0
+	github.com/stokaro/kc/tui v0.4.1
 	github.com/taigrr/bubbleterm v0.3.5
 	go.uber.org/zap v1.28.0
 	golang.org/x/image v0.48.0
