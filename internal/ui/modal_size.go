@@ -31,3 +31,21 @@ func (a *App) refitActiveModal() {
 		m.refit()
 	}
 }
+
+// resizeModals fits every open dialog to a new screen size, bottom first.
+// Each window gets the size and the place a dialog opened at this size
+// gets; its content keeps what was typed, the focus, the scroll and the
+// selection. Dialogs under the top one are fitted too: one is drawn again
+// when the dialog over it closes, and a viewer is the backdrop of the
+// dialog over it.
+func (a *App) resizeModals() {
+	if a.modalManager == nil {
+		return
+	}
+	for _, m := range a.modalManager.Shown() {
+		m.SetDimensions(a.width, a.height)
+		if m.refit != nil {
+			m.refit()
+		}
+	}
+}

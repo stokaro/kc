@@ -106,8 +106,7 @@ func (a *App) promptCommand(cmd appconfig.CommandConfig, items []models.Item, gv
 	})
 	modal := NewModal(cmd.Name, model)
 	a.modalManager.Register(commandPromptModal, modal)
-	w, h := model.size()
-	a.configureModalWindow(modal, model, a.activePanel, "", min(w+2, max(30, a.width-6)), h+2)
+	a.configureModalWindowFunc(modal, model, a.activePanel, "", a.contentWindow(model.size()))
 	a.showModal(commandPromptModal)
 	return nil
 }
@@ -166,10 +165,12 @@ func (a *App) commandConfirmation(conn *panelConn, cmd appconfig.CommandConfig, 
 			}
 		}
 	}
-	width := max(30, a.width-12)
+	// The dialog wraps the lines at its width when it draws them, so they
+	// follow a resize; wrapped here, they kept the width of the screen
+	// the dialog opened on.
 	c.Notes = append(c.Notes, "Command:")
 	for line := range strings.SplitSeq(rendered, "\n") {
-		c.Notes = append(c.Notes, wrapCommandLine(line, width)...)
+		c.Notes = append(c.Notes, "  "+line)
 	}
 	return c, nil
 }
@@ -185,27 +186,6 @@ func (a *App) commandPreview(conn *panelConn, cmd appconfig.CommandConfig, items
 		return "", err
 	}
 	return execctx.ShellJoin(argv), nil
-}
-
-// wrapCommandLine cuts line into pieces of at most width runes, at spaces
-// where it can, and indents the pieces.
-func wrapCommandLine(line string, width int) []string {
-	const indent = "  "
-	width = max(10, width-len(indent))
-	var out []string
-	rest := []rune(line)
-	for len(rest) > width {
-		cut := width
-		for i := width; i > width/2; i-- {
-			if rest[i] == ' ' {
-				cut = i
-				break
-			}
-		}
-		out = append(out, indent+string(rest[:cut]))
-		rest = []rune(strings.TrimLeft(string(rest[cut:]), " "))
-	}
-	return append(out, indent+string(rest))
 }
 
 // confirmCommand runs cmd, after the red dialog when it asks for one.
@@ -228,8 +208,7 @@ func (a *App) confirmCommand(conn *panelConn, cmd appconfig.CommandConfig, items
 	modal := NewModal("Confirm", model)
 	modal.SetDanger(true)
 	a.modalManager.Register(commandConfirmModal, modal)
-	w, h := inner.size()
-	a.configureModalWindow(modal, model, a.activePanel, "", min(w+2, max(30, a.width-6)), h+2)
+	a.configureModalWindowFunc(modal, model, a.activePanel, "", a.contentWindow(inner.size()))
 	a.showModal(commandConfirmModal)
 	return nil
 }

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -46,8 +47,11 @@ type Modal struct {
 	windowOffsetX  int
 	windowOffsetY  int
 	windowHasPos   bool
-	// refit sizes and places the window again for its content; set by
-	// App.configureModalWindow, nil for a window sized another way.
+	// refit sizes and places the window again for its content and the
+	// current screen, as opening the dialog would. App.configureModalWindow
+	// sets it, and so do the F8 dialog and the help window, which size
+	// their windows themselves. A content change and a terminal resize run
+	// it; nil for a modal drawn over the whole screen.
 	refit          func()
 	contentOffsetX int
 	contentOffsetY int
@@ -1362,6 +1366,18 @@ func (mm *ModalManager) dropHidden() {
 		}
 		mm.stack = mm.stack[:len(mm.stack)-1]
 	}
+}
+
+// Shown returns the dialogs on the stack that are shown, bottom first.
+func (mm *ModalManager) Shown() []*Modal {
+	mm.dropHidden()
+	var out []*Modal
+	for _, name := range mm.stack {
+		if m, ok := mm.modals[name]; ok && m.visible && !slices.Contains(out, m) {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 // GetActiveModal returns the active modal

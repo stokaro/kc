@@ -223,6 +223,12 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 	if t, ok := msg.(escPrefixTimeoutMsg); ok {
 		return a.dashboardEscTimeout(t), true
 	}
+	// A resize reaches the dashboard also under a dialog: it is the help
+	// window's background, and it shows again when the dialog closes.
+	if ws, ok := msg.(tea.WindowSizeMsg); ok {
+		cmd, _ := d.model.Update(dashboardSize(ws.Width, ws.Height))
+		return cmd, false
+	}
 	if a.modalManager != nil && a.modalManager.IsModalVisible() {
 		return nil, false
 	}
@@ -255,9 +261,6 @@ func (a *App) updateDashboard(msg tea.Msg) (tea.Cmd, bool) {
 			}
 			return nil, true
 		}
-	case tea.WindowSizeMsg:
-		cmd, _ := d.model.Update(dashboardSize(msg.Width, msg.Height))
-		return cmd, false
 	case tea.MouseMsg:
 	default:
 		return nil, false
@@ -461,13 +464,17 @@ func (d *dashboardState) stopEngine() {
 	}
 }
 
-func (a *App) renderDashboard() tea.View {
+// dashboardScreen is the dashboard and its key bar, without dialogs.
+func (a *App) dashboardScreen() string {
 	bottom := renderPrefixedFunctionKeys(a.prefixMarker(), a.dashboardKeys(), a.width)
 	if a.toastActive && !a.toastOnCommandLine() {
 		bottom = renderToast(a.toastText, a.toastInfo, a.width)
 	}
-	content := a.dash.model.View() + "\n" + bottom
-	content = a.overlayMenuBar(content)
+	return a.overlayMenuBar(a.dash.model.View() + "\n" + bottom)
+}
+
+func (a *App) renderDashboard() tea.View {
+	content := a.dashboardScreen()
 	if a.modalManager != nil && a.modalManager.IsModalVisible() {
 		content = viewString(a.modalManager.View())
 	}

@@ -322,8 +322,7 @@ func (a *App) showNodeConfirm(m *nodeConfirmModel, c models.Confirmation, comman
 	modal := NewModal("Confirm", m)
 	modal.SetDanger(true)
 	a.modalManager.Register(nodeConfirmModal, modal)
-	w, h := m.size()
-	a.configureModalWindow(modal, m, a.activePanel, "", min(w+2, max(30, a.width-6)), h+2)
+	a.configureModalWindowFunc(modal, m, a.activePanel, "", a.contentWindow(m.size()))
 	a.showModal(nodeConfirmModal)
 	return nil
 }

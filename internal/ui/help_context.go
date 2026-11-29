@@ -247,20 +247,32 @@ func (a *App) showHelp(page help.ID) tea.Cmd {
 		a.invalidateView("help page")
 		return nil
 	}
-	// The panels are the background, without the dialogs: the help window
-	// covers the middle of a dialog, and the strips of it and its shadow
-	// left around the help read as stale pieces of the screen. Closing
-	// the help shows the dialog again.
-	bg := viewString(a.View())
-	if a.modalManager.IsModalVisible() {
-		bg, _ = a.renderMainView()
-	}
 	a.helpViewer.Reset(page)
-	modal.SetDimensions(a.width, a.height)
-	winW, winH := helpWindowSize(a.width, a.height)
-	modal.SetWindowed(winW, winH, bg)
+	// A resize sizes the window and takes the background again; a window
+	// kept from a larger screen did not fit a smaller one.
+	modal.refit = func() {
+		modal.SetDimensions(a.width, a.height)
+		winW, winH := helpWindowSize(a.width, a.height)
+		modal.SetWindowed(winW, winH, a.helpBackdrop())
+	}
+	modal.refit()
 	a.showModal(helpModalName)
 	return nil
+}
+
+// helpBackdrop is the screen the help window covers. With dialogs open
+// under the help it is the panels without them: the help window covers
+// the middle of a dialog, and the strips of it and its shadow left around
+// the help read as stale pieces of the screen. Closing the help shows the
+// dialog again.
+func (a *App) helpBackdrop() string {
+	for _, m := range a.modalManager.Shown() {
+		if m.name != helpModalName {
+			bg, _ := a.renderMainView()
+			return bg
+		}
+	}
+	return a.screenWithoutDialogs()
 }
 
 // helpWindowSize returns the help window for a screen: at most

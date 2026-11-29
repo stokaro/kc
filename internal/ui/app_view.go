@@ -102,6 +102,26 @@ func (a *App) View() tea.View {
 	return v
 }
 
+// screenWithoutDialogs renders what View shows when no dialog is open.
+func (a *App) screenWithoutDialogs() string {
+	switch {
+	case a.startup != nil:
+		return viewString(a.renderStartup())
+	case a.nodeShell != nil:
+		return viewString(a.renderNodeShell())
+	case a.dashboardOpen():
+		return a.dashboardScreen()
+	case a.showTerminal:
+		view, _ := a.renderTerminalView()
+		return view
+	}
+	view, _ := a.renderMainView()
+	if a.menuBar.IsOpen() {
+		view = a.overlayMenuBar(view)
+	}
+	return view
+}
+
 // renderMainView renders the main two-panel view
 func (a *App) renderMainView() (string, *tea.Cursor) {
 	// Calculate dimensions

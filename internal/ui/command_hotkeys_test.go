@@ -259,16 +259,3 @@ func TestCommandMenuShowsHotkeys(t *testing.T) {
 		t.Errorf("a built-in key is not the command's hotkey:\n%s", view)
 	}
 }
-
-func TestWrapCommandLine(t *testing.T) {
-	t.Parallel()
-	got := wrapCommandLine("kubectl scale deployment web --replicas=3 --namespace prod", 30)
-	for _, l := range got {
-		if len(l) > 30 {
-			t.Errorf("line %q is longer than 30", l)
-		}
-	}
-	if joined := strings.Join(strings.Fields(strings.Join(got, " ")), " "); joined != "kubectl scale deployment web --replicas=3 --namespace prod" {
-		t.Errorf("wrapping lost text: %q", joined)
-	}
-}
