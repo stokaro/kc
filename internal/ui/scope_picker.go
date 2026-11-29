@@ -125,11 +125,13 @@ func (m *ScopePickerModel) refilter() {
 	m.ensureVisible()
 }
 
+// ensureVisible scrolls the list so the selected entry shows. It keeps
+// the scroll otherwise, but leaves no empty rows under the last entry
+// while entries above are hidden, as after the window grew.
 func (m *ScopePickerModel) ensureVisible() {
 	rows := m.listRows()
-	if m.selected < m.scroll {
-		m.scroll = m.selected
-	}
+	m.scroll = max(0, min(m.scroll, len(m.visible)-rows))
+	m.scroll = min(m.scroll, m.selected)
 	if rows > 0 && m.selected >= m.scroll+rows {
 		m.scroll = m.selected - rows + 1
 	}

@@ -236,8 +236,6 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			a.invalidateView("window resize")
 			a.invalidateFunctionBar("window resize")
 			a.invalidateTerminalArea("window resize")
-
-			a.resizeActiveModal()
 		}
 
 		if a.terminal != nil {
@@ -256,6 +254,9 @@ func (a *App) Update(msg tea.Msg) (model tea.Model, cmd tea.Cmd) {
 			if resizeCmds := a.resizePanelsForCurrentLayout(); len(resizeCmds) > 0 {
 				cmds = append(cmds, resizeCmds...)
 			}
+			// The dialogs last: the help window draws the panels at the
+			// new size behind it.
+			a.resizeModals()
 			return a, tea.Batch(cmds...)
 		}
 
@@ -1117,24 +1118,6 @@ type panelMouseDispatch struct {
 
 // dispatchPanelMouse routes a mouse event to the panel under it. It
 // reports false when no panel took the event.
-// resizeActiveModal scales the open modal with the terminal size.
-func (a *App) resizeActiveModal() {
-	if a.modalManager == nil || !a.modalManager.IsModalVisible() {
-		return
-	}
-	m := a.modalManager.GetActiveModal()
-	if m == nil {
-		return
-	}
-	m.SetDimensions(a.width, a.height)
-	if vm, ok := m.content.(*ViewOptionsModel); ok {
-		a.layoutViewOptionsModal(m, vm, vm.PanelIndex(), "")
-	}
-	if _, ok := m.content.(*DeleteConfirmModel); ok {
-		a.layoutDeleteDialog()
-	}
-}
-
 func (a *App) dispatchPanelMouse(msg tea.MouseMsg) (panelMouseDispatch, bool) {
 	leftPanelWidth, rightPanelWidth := a.panelWidths()
 	panelHeight := a.panelsHeight()

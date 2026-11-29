@@ -1724,13 +1724,17 @@ func (a *App) showViewerOptionsModal(target viewerOptionsTarget) tea.Cmd {
 		a.viewerOptionsTarget = nil
 		return nil
 	})
+	// The viewer behind is drawn live, at the size of the screen: a
+	// snapshot kept its old size after a resize.
 	base := ""
-	if active := a.modalManager.GetActiveModal(); active != nil {
-		if view := active.View(); viewString(view) != "" {
-			base = viewString(view)
-		}
+	behind := a.modalManager.GetActiveModal()
+	if behind != nil {
+		base = viewString(behind.View())
 	}
 	a.layoutViewOptionsModal(modal, content, -1, base)
+	if base != "" {
+		modal.SetWindowedBackgroundProvider(func() string { return viewString(behind.View()) })
+	}
 	a.viewerOptionsTarget = target
 	a.showModal("viewer_options")
 	return nil
@@ -1828,18 +1832,20 @@ func (a *App) applyLogOptions(target viewerOptionsTarget, msg ViewOptionsCommitt
 	return restart, true
 }
 
+// layoutViewOptionsModal makes modal the options window for content: half
+// as wide as its panel, at least 36 columns, and as tall as the content.
 func (a *App) layoutViewOptionsModal(modal *Modal, content *ViewOptionsModel, panelIdx int, background string) {
-	leftPanelWidth, rightPanelWidth := a.panelWidths()
-	panelWidth := leftPanelWidth
-	if panelIdx == 1 {
-		panelWidth = rightPanelWidth
-	}
-	if panelWidth <= 0 {
-		panelWidth = max(24, max(a.width/2, a.width))
-	}
-	fallbackWidth := max(panelWidth/2, 36)
-	fallbackHeight := max(content.ContentHeight()+2, 6)
-	a.configureModalWindow(modal, content, panelIdx, background, fallbackWidth, fallbackHeight)
+	a.configureModalWindowFunc(modal, content, panelIdx, background, func() (int, int) {
+		leftPanelWidth, rightPanelWidth := a.panelWidths()
+		panelWidth := leftPanelWidth
+		if panelIdx == 1 {
+			panelWidth = rightPanelWidth
+		}
+		if panelWidth <= 0 {
+			panelWidth = max(24, max(a.width/2, a.width))
+		}
+		return max(panelWidth/2, 36), max(content.ContentHeight()+2, 6)
+	})
 }
 
 // modalPanelMetrics returns the width and the left offset of the panel a
@@ -1881,11 +1887,32 @@ func (a *App) setBackdrop(modal *Modal, background string) {
 	})
 }
 
+// configureModalWindow makes modal a window for content over panel
+// panelIdx (the screen when negative), sized and placed by fitModalWindow.
+// The fallback size counts for content that does not report its own. A
+// resize fits the window again (resizeModals).
 func (a *App) configureModalWindow(modal *Modal, content any, panelIdx int, background string, fallbackWinW, fallbackWinH int) {
+	a.configureModalWindowFunc(modal, content, panelIdx, background, func() (int, int) { return fallbackWinW, fallbackWinH })
+}
+
+// configureModalWindowFunc is configureModalWindow for a fallback size
+// that depends on the screen or the panels: fallback runs at each fit, so
+// a resize gives the window the size a dialog opened at the new size gets.
+func (a *App) configureModalWindowFunc(modal *Modal, content any, panelIdx int, background string, fallback func() (winW, winH int)) {
 	modal.SetWindowed(0, 0, background)
 	a.setBackdrop(modal, background)
-	modal.refit = func() { a.fitModalWindow(modal, content, panelIdx, fallbackWinW, fallbackWinH) }
+	modal.refit = func() {
+		winW, winH := fallback()
+		a.fitModalWindow(modal, content, panelIdx, winW, winH)
+	}
 	modal.refit()
+}
+
+// contentWindow is the fallback window of content that needs w x h cells:
+// as wide as the content, within the screen less three columns on each
+// side, and at least 30 columns.
+func (a *App) contentWindow(w, h int) func() (winW, winH int) {
+	return func() (int, int) { return min(w+2, max(30, a.width-6)), h + 2 }
 }
 
 // fitModalWindow sizes and places the window of a dialog that belongs to
@@ -2079,6 +2106,7 @@ func (a *App) showDeleteDialog(configure func(*DeleteConfirmModel), named *delet
 		count = a.startDeleteImpact(*named)
 	}
 	modal.SetContent(a.deleteConfirm)
+	modal.refit = a.layoutDeleteDialog
 	a.layoutDeleteDialog()
 	a.setBackdrop(modal, "")
 	modal.SetOnClose(func() tea.Cmd {

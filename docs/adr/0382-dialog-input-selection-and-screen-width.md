@@ -1,6 +1,6 @@
 # 0382. Prefilled inputs start selected, dialogs use the screen width, Scale checks for HPAs
 
-- Status: Proposed
+- Status: Accepted; the consequence that a resize keeps the dialog's size is amended by [0382-dialogs-follow-a-resize](0382-dialogs-follow-a-resize.md) (open dialogs are fitted to the new screen)
 - Date: 2026-11-28
 - Issue: #382
 - Follows: [0033](0033-workload-actions.md) for the Scale dialog, [0056](0056-namespace-scoped-access.md) for the HPA read

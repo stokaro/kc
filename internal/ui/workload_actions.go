@@ -208,8 +208,7 @@ func (a *App) showWorkloadConfirm(change workloadaction.Change, kubeContext stri
 	modal := NewModal("Confirm", model)
 	modal.SetDanger(true)
 	a.modalManager.Register(workloadConfirmModal, modal)
-	w, h := model.size()
-	a.configureModalWindow(modal, model, a.activePanel, "", min(w+2, max(30, a.width-6)), h+2)
+	a.configureModalWindowFunc(modal, model, a.activePanel, "", a.contentWindow(model.size()))
 	a.modalManager.Show(workloadConfirmModal)
 	a.invalidateView("workload confirm")
 	return nil
