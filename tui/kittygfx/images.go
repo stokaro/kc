@@ -26,12 +26,12 @@ const (
 // compress and send every second.
 const maxPixels = 1_500_000
 
-// Images keeps the images of a fixed set of keys (one per chart) on the
-// terminal. Each key owns two image IDs: the one shown, and the one the
-// next picture goes to. The screen switches to the new ID only once its
-// transmit is in the output buffer, so a frame never shows an ID whose
-// pixels have not been sent, and a picture that comes back (a cursor
-// moved back) switches without sending anything.
+// Images keeps the images of a fixed set of keys (one per chart, for
+// example) on the terminal. Each key owns two image IDs: the one shown,
+// and the one the next picture goes to. The screen switches to the new ID
+// only once its transmit is in the output buffer, so a frame never shows
+// an ID whose pixels have not been sent, and a picture that comes back (a
+// cursor moved back) switches without sending anything.
 //
 // Images is used from the Bubble Tea update goroutine only; Job.Encode is
 // the part that may run elsewhere.
@@ -183,9 +183,13 @@ type Job struct {
 	known [3]picture
 }
 
-// Key, Cols and Rows are the key and the cell size of the picture.
-func (j Job) Key() int  { return j.key }
+// Key is the key of the picture.
+func (j Job) Key() int { return j.key }
+
+// Cols is the width of the picture in cells.
 func (j Job) Cols() int { return j.cols }
+
+// Rows is the height of the picture in cells.
 func (j Job) Rows() int { return j.rows }
 
 // CellSize is the pixel size of a cell for the raster.
@@ -355,7 +359,7 @@ func (im *Images) Shown(key, cols, rows int) (uint8, bool) {
 }
 
 // Release forgets every picture and returns the commands that delete the
-// images kc sent, or "" when it sent none. A transmit still on its way is
+// images im sent, or "" when it sent none. A transmit still on its way is
 // covered: its ID is deleted too, and its arrival is not shown. It may
 // reach the terminal after the delete, so its arrival marks its ID for the
 // next delete.
@@ -381,7 +385,7 @@ func (im *Images) Release() string {
 }
 
 // Forget forgets the pictures of key only, when the screen no longer
-// shows it, and returns the commands that delete what kc sent for it, ""
+// shows it, and returns the commands that delete what im sent for it, ""
 // when it sent nothing. A picture of key on its way is ignored when it
 // comes back, as after Release.
 func (im *Images) Forget(key int) string {
@@ -402,7 +406,7 @@ func (im *Images) Forget(key int) string {
 	return b.String()
 }
 
-// Holds reports whether kc sent pictures of key that the terminal may
+// Holds reports whether im sent pictures of key that the terminal may
 // still keep.
 func (im *Images) Holds(key int) bool {
 	if key < 0 || key >= len(im.slots) {

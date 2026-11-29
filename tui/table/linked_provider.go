@@ -5,15 +5,14 @@ import (
 	"slices"
 )
 
-// LinkedList is a doubly-linked list List implementation. It offers efficient
-// inserts/removals by pointer and linear-time indexing.
-
 type dnode struct {
 	row  Row
 	prev *dnode
 	next *dnode
 }
 
+// LinkedList is a doubly-linked list List implementation. It offers efficient
+// inserts/removals by pointer and linear-time indexing.
 type LinkedList struct {
 	head *dnode
 	tail *dnode

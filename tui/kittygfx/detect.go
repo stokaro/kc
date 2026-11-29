@@ -5,9 +5,10 @@ import (
 	"strings"
 )
 
-// Mode is the charts.graphics setting.
+// Mode is the user's choice whether to draw images.
 type Mode string
 
+// The modes, as a configuration file names them.
 const (
 	// ModeAuto uses images when the terminal is known to show Unicode
 	// placeholders.
@@ -22,9 +23,9 @@ const (
 func Modes() []Mode { return []Mode{ModeAuto, ModeText, ModeKitty} }
 
 // Env is what detection reads: the environment, and, under tmux, the
-// answers of the tmux server. Tmux is nil outside tests and the App; it
-// returns the client's terminal name and the allow-passthrough option,
-// and ok false when tmux could not be asked.
+// answers of the tmux server. Tmux returns the client's terminal name and
+// the allow-passthrough option, and ok false when tmux could not be asked.
+// Without Tmux, Detect draws no images under tmux in ModeAuto.
 type Env struct {
 	Getenv func(string) string
 	Tmux   func() (clientTerm, passthrough string, ok bool)

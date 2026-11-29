@@ -1,7 +1,3 @@
-// Package pagedfile reads a large text file in fixed-size blocks for the
-// viewer: a bounded block cache, line starts found from any offset, a line
-// index built as blocks arrive, and a search that streams over the file.
-// See docs/adr/0235-paged-file-viewer.md.
 package pagedfile
 
 import (

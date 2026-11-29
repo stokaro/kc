@@ -9,6 +9,23 @@
 // nothing from kc, Kubernetes or controller-runtime, and a test in this
 // package fails when it does.
 //
+// The packages so far:
+//
+//   - table: a table over a long list that reads only the rows on screen.
+//   - dialog: the widgets and the key handling of mc's dialogs.
+//   - menubar: the F9 pull-down menu bar.
+//   - viewer: the F3 text viewer, for text in memory and for paged files.
+//   - pagedfile: block-wise reading of files too large for memory.
+//   - overlay: one block of terminal text drawn over another.
+//   - styles: the colors and styles of the mc look.
+//   - kittygfx: images through the Unicode placeholders of the Kitty
+//     graphics protocol.
+//   - panel/reload: loading and refreshing panel content in the background.
+//   - shell/hook: the startup scripts that make a shell report the exit
+//     status of each command.
+//   - cmd/bubbleheadless: a headless terminal driver for tests and
+//     screenshots.
+//
 // Versions are tags of the form tui/vX.Y.Z, and the changelog is
 // CHANGELOG.md next to this file. Before v1, a minor version may change
 // the API incompatibly.

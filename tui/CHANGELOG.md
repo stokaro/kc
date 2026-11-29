@@ -25,3 +25,5 @@ version's heading.
   for the startup files to `Prepare`.
 - `cmd/bubbleheadless`, the headless terminal driver for tests and
   screenshots.
+- A package comment for every package and runnable examples for each library
+  package, checked by `go test`.

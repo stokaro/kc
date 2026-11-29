@@ -12,7 +12,9 @@ import (
 func debug(...string) {}
 
 // Composite merges and flattens the background and foreground views into a single view.
-// Ported from rmhubbert/bubbletea-overlay (MIT), adapted for internal use.
+// The foreground goes at xPos and yPos, moved by xOff columns and yOff rows,
+// and is kept inside the background.
+// Ported from rmhubbert/bubbletea-overlay (MIT).
 func Composite(fg, bg string, xPos, yPos Position, xOff, yOff int) string {
 	fgWidth, fgHeight := lipgloss.Size(fg)
 	bgWidth, bgHeight := lipgloss.Size(bg)

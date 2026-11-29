@@ -79,6 +79,9 @@ type SimpleRow struct {
 	Styles []*lipgloss.Style
 }
 
+// Columns returns the ID, the cells and the styles of r; a SimpleRow
+// always exists.
+//
 //revive:disable-next-line:function-result-limit the signature is the Row interface
 func (r SimpleRow) Columns() (string, []string, []*lipgloss.Style, bool) {
 	return r.ID, r.Cells, r.Styles, true
@@ -117,6 +120,8 @@ type SliceList struct {
 	index map[string]int // id -> position
 }
 
+// NewSliceList returns a list of a copy of rows, in order. Row IDs must be
+// unique.
 func NewSliceList(rows []Row) *SliceList {
 	l := &SliceList{rows: append([]Row(nil), rows...)}
 	l.rebuildIndex()
@@ -156,7 +161,10 @@ func (l *SliceList) InsertAfter(anchorID string, newRows ...Row) int {
 	return i
 }
 
+// Append adds rows to the end of the list.
 func (l *SliceList) Append(newRows ...Row) { l.rows = append(l.rows, newRows...); l.rebuildIndex() }
+
+// Prepend inserts rows at the beginning of the list.
 func (l *SliceList) Prepend(newRows ...Row) {
 	l.rows = append(append([]Row(nil), newRows...), l.rows...)
 	l.rebuildIndex()
@@ -206,8 +214,10 @@ func (l *SliceList) RemoveAt(i, count int) int {
 
 // List interface implementation ---------------------------------------------
 
+// Len returns the number of rows in the list.
 func (l *SliceList) Len(context.Context) int { return len(l.rows) }
 
+// Lines returns up to num rows starting at index top.
 func (l *SliceList) Lines(_ context.Context, top, num int) []Row {
 	if num <= 0 || top >= len(l.rows) {
 		return nil
@@ -226,6 +236,7 @@ func LinesToRows(in []Row) []Row {
 	return out
 }
 
+// Above returns up to num rows strictly above the row with rowID, in order.
 func (l *SliceList) Above(_ context.Context, rowID string, num int) []Row {
 	i, ok := l.index[rowID]
 	if !ok {
@@ -239,6 +250,7 @@ func (l *SliceList) Above(_ context.Context, rowID string, num int) []Row {
 	return out
 }
 
+// Below returns up to num rows strictly below the row with rowID, in order.
 func (l *SliceList) Below(_ context.Context, rowID string, num int) []Row {
 	i, ok := l.index[rowID]
 	if !ok {
@@ -254,6 +266,7 @@ func (l *SliceList) Below(_ context.Context, rowID string, num int) []Row {
 	return out
 }
 
+// Find returns the index and row with the given ID, if present.
 func (l *SliceList) Find(_ context.Context, rowID string) (int, Row, bool) {
 	i, ok := l.index[rowID]
 	if !ok || i < 0 || i >= len(l.rows) {
