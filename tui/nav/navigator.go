@@ -1,17 +1,19 @@
-package navigation
+package nav
 
 import (
 	"context"
 	"slices"
 	"strings"
 
-	"github.com/stokaro/kc/internal/models"
 	"github.com/stokaro/kc/tui/panel"
 )
 
-// Navigator is a minimal, UI-agnostic helper to manage Folder navigation.
-// It maintains a simple stack of Folders and exposes push/back semantics.
-// Panels can render the current Folder and show a back item when HasBack().
+// Navigator is the stack of folders a panel has entered, from the root to
+// the folder it shows, with the row each folder was left through. Push
+// enters a folder and Back returns to the one before; a panel shows the
+// current folder and a ".." row when HasBack. Back closes the folder it
+// leaves when the folder has a Close method, so a folder can stop its
+// background work.
 type Navigator struct {
 	stack []frame
 	// marked, saved and kept hold a checkpoint: the stack as it was, and
@@ -23,12 +25,12 @@ type Navigator struct {
 }
 
 type frame struct {
-	f     models.Folder
+	f     panel.Folder
 	selID string
 }
 
 // NewNavigator constructs a navigator with an optional root folder.
-func NewNavigator(root models.Folder) *Navigator {
+func NewNavigator(root panel.Folder) *Navigator {
 	n := &Navigator{}
 	if root != nil {
 		n.stack = []frame{{f: root}}
@@ -37,7 +39,7 @@ func NewNavigator(root models.Folder) *Navigator {
 }
 
 // Current returns the top-most folder (or nil if empty).
-func (n *Navigator) Current() models.Folder {
+func (n *Navigator) Current() panel.Folder {
 	if len(n.stack) == 0 {
 		return nil
 	}
@@ -45,7 +47,7 @@ func (n *Navigator) Current() models.Folder {
 }
 
 // Push appends a new folder if non-nil and returns it.
-func (n *Navigator) Push(f models.Folder) models.Folder {
+func (n *Navigator) Push(f panel.Folder) panel.Folder {
 	if f == nil {
 		return n.Current()
 	}
@@ -54,7 +56,7 @@ func (n *Navigator) Push(f models.Folder) models.Folder {
 }
 
 // Back pops one folder if possible and returns the resulting current folder.
-func (n *Navigator) Back() models.Folder {
+func (n *Navigator) Back() panel.Folder {
 	if len(n.stack) == 0 {
 		return nil
 	}
@@ -128,7 +130,7 @@ func (n *Navigator) Close() {
 }
 
 // closeFolder stops a folder's background work when it supports that.
-func closeFolder(f models.Folder) {
+func closeFolder(f panel.Folder) {
 	if c, ok := f.(interface{ Close() }); ok {
 		c.Close()
 	}
@@ -177,12 +179,16 @@ func (n *Navigator) CurrentSelectionID() string {
 // selected row IDs in each parent frame and the first column text of those rows.
 // It ignores the synthetic back row (panel.BackID). The returned string is an
 // absolute path starting with a leading "/". Root with no selections yields "/".
+// When the current folder's Path starts with those segments, Path returns
+// the folder's own path, which may name more. A folder with a method
+// StandalonePath() bool that returns true is not below the row it was
+// opened from, and Path is its own path alone.
 func (n *Navigator) Path(ctx context.Context) string {
 	if len(n.stack) == 0 {
 		return "/"
 	}
-	// A folder that is not below the row it was opened from (the explain
-	// tree) names its whole path itself.
+	// A folder that is not below the row it was opened from names its
+	// whole path itself.
 	if cur, ok := n.Current().(interface{ StandalonePath() bool }); ok && cur.StandalonePath() {
 		return "/" + strings.Join(n.Current().Path(), "/")
 	}
@@ -252,7 +258,7 @@ func equalPrefix(path, prefix []string) bool {
 }
 
 // ForEach invokes fn for every folder in the navigation stack from root to current.
-func (n *Navigator) ForEach(fn func(models.Folder)) {
+func (n *Navigator) ForEach(fn func(panel.Folder)) {
 	if fn == nil {
 		return
 	}

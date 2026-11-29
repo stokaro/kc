@@ -54,6 +54,7 @@ for Windows, but nothing tests them there.
 | [`kittygfx`](https://pkg.go.dev/github.com/stokaro/kc/tui/kittygfx) | Images through the Unicode placeholders of the Kitty graphics protocol. |
 | [`panel`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel) | The row source a panel browses: folders of rows, rows that open folders, the ".." row, and what a folder or row can do besides. |
 | [`panel/reload`](https://pkg.go.dev/github.com/stokaro/kc/tui/panel/reload) | Loading and refreshing panel content in the background, one load at a time. |
+| [`nav`](https://pkg.go.dev/github.com/stokaro/kc/tui/nav) | The stack of folders a panel has entered, a walk back to a place along row IDs, and a history of places generic over the program's location type. |
 | [`shell/hook`](https://pkg.go.dev/github.com/stokaro/kc/tui/shell/hook) | Startup scripts that make bash, zsh, sh and fish report the exit status of each command. |
 | [`cmd/bubbleheadless`](https://pkg.go.dev/github.com/stokaro/kc/tui/cmd/bubbleheadless) | A headless terminal that runs a program and takes keys and screenshots, for tests. |
 
@@ -139,8 +140,8 @@ go get github.com/stokaro/kc/tui@v0.1.0
 More of kc's interface moves into this module, as
 [ADR 0431](https://github.com/stokaro/kc/blob/main/docs/adr/0431-tui-module.md)
 plans it: the panels and the list widget, the two-panel screen, the stack of
-open dialogs with mc's Esc handling, the function key bar and key prefixes,
-the embedded shell behind `C-o` and navigation. An example program, a
+open dialogs with mc's Esc handling, the function key bar with its key
+prefixes, and the embedded shell behind `C-o`. An example program, a
 two-panel file browser, comes last. Until then,
 [kc](https://github.com/stokaro/kc) is the program that shows how the
 packages fit together.

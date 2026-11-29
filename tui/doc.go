@@ -25,6 +25,8 @@
 //   - panel: the row source a program implements: folders of rows that
 //     a panel browses.
 //   - panel/reload: loading and refreshing panel content in the background.
+//   - nav: the stack of folders a panel has entered, a walk along row IDs,
+//     and a history of places.
 //   - shell/hook: the startup scripts that make a shell report the exit
 //     status of each command.
 //   - cmd/bubbleheadless: a headless terminal driver for tests and
