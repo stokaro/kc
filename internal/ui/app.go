@@ -546,7 +546,12 @@ func readErrorText(err error) string {
 	if errors.Is(err, context.DeadlineExceeded) {
 		text = strings.Replace(text, context.DeadlineExceeded.Error(), "timed out", 1)
 	}
-	return strings.ToUpper(text[:1]) + text[1:] + ". Try again."
+	text = strings.ToUpper(text[:1]) + text[1:] + "."
+	// A forward whose pod was deleted has nothing to try again.
+	if _, gone := errors.AsType[*portforward.PodGoneError](err); gone {
+		return text
+	}
+	return text + " Try again."
 }
 
 func (a *App) waitFolderDirtyEvents() tea.Cmd {
