@@ -48,7 +48,6 @@ import (
 	describewidget "github.com/stokaro/kc/internal/ui/panelcontent/describe"
 	listwidget "github.com/stokaro/kc/internal/ui/panelcontent/list"
 	manifestwidget "github.com/stokaro/kc/internal/ui/panelcontent/manifest"
-	"github.com/stokaro/kc/internal/ui/skin"
 	"github.com/stokaro/kc/internal/workloadaction"
 	"github.com/stokaro/kc/pkg/appconfig"
 	describe "github.com/stokaro/kc/pkg/describe"
@@ -462,7 +461,7 @@ func (a *App) Init() tea.Cmd {
 	a.leftPanelWidthPercent = leftPercent
 	a.rightPanelWidthPercent = rightPercent
 	var lookErr tea.Cmd
-	skinsDir, _ := skin.DefaultDir() // no home dir: only built-in skins
+	skinsDir, _ := defaultSkinsDir() // no home dir: only built-in skins
 	if err := a.applyLook(cfg, skinsDir); err != nil {
 		ctrllog.FromContext(a.ctx).WithName("skin").Error(err, "panel colors config")
 		if a.toastLogger != nil {

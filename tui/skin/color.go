@@ -1,8 +1,3 @@
-// Package skin loads panel skins and per-context frame colors.
-//
-// A skin is a small YAML file that sets the colors of the panel area (see
-// uistyles.Palette). Context colors tint the frame of a panel whose
-// kubeconfig context matches a rule, so a production cluster looks different.
 package skin
 
 import (
