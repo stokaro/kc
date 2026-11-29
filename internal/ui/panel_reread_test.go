@@ -139,6 +139,7 @@ func TestRereadGoesToTypedShellLine(t *testing.T) {
 	a := newLocalPanelApp(t, dir, "a.txt")
 	shell := attachShell(t, a)
 	typeOnShellLine(a, "kubectl get")
+	shell.take()
 	writeFiles(t, dir, "b.txt")
 
 	if got := pressReread(t, a); got != "" {

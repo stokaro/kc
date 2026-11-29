@@ -1,4 +1,4 @@
-package ui
+package shell
 
 import (
 	"os"
@@ -10,26 +10,26 @@ import (
 func TestInterruptGateSwallowsWhileHeldAndShortlyAfter(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1000, 0)
-	g := &interruptGate{now: func() time.Time { return now }}
-	if g.swallow() {
+	g := &InterruptGate{now: func() time.Time { return now }}
+	if g.Swallow() {
 		t.Fatal("a fresh gate swallows SIGINT")
 	}
-	releaseA := g.hold()
-	releaseB := g.hold()
-	if !g.swallow() {
+	releaseA := g.Hold()
+	releaseB := g.Hold()
+	if !g.Swallow() {
 		t.Fatal("a held gate lets SIGINT through")
 	}
 	releaseA()
 	releaseA() // a second call must not release the other holder
-	if !g.swallow() {
+	if !g.Swallow() {
 		t.Fatal("the gate opened while a second holder still runs")
 	}
 	releaseB()
-	if !g.swallow() {
+	if !g.Swallow() {
 		t.Fatal("the C-c that ended the child must still be swallowed right after it ended")
 	}
 	now = now.Add(interruptGrace)
-	if g.swallow() {
+	if g.Swallow() {
 		t.Fatal("SIGINT is still swallowed after the grace period")
 	}
 }
@@ -49,16 +49,16 @@ func TestForwardQuitSignals(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			var g interruptGate
+			var g InterruptGate
 			if tc.held {
-				t.Cleanup(g.hold())
+				t.Cleanup(g.Hold())
 			}
 			sigs := make(chan os.Signal, 1)
 			quit := make(chan struct{})
 			done := make(chan struct{})
 			go func() {
 				defer close(done)
-				forwardQuitSignals(sigs, &g, func() { close(quit) })
+				ForwardQuitSignals(sigs, &g, func() { close(quit) })
 			}()
 			sigs <- tc.sig
 			close(sigs)

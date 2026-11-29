@@ -36,6 +36,20 @@ version's heading.
   `TextInputResultMsg`) is mc's input dialog with validation; `Confirm`
   (`Confirmation`) confirms a change, with its details, notes and the
   command that does the same. `Wrap` breaks a line at spaces.
+- `shell`, formerly part of kc: the embedded subshell (`Terminal`, `New`,
+  `Config`). It starts the user's shell on a pty it owns with the
+  environment of `Config.Env` and, with `Config.HookRoot`, the status hook
+  of `shell/hook`; draws it full screen or as the shell line under the
+  panels (`InlineLines`); follows the typed line (`Line`, `HasInput`) and
+  the running command (`Running`); and starts a new shell when one exits,
+  with a back-off after quick exits and a stop after five until
+  `StartNow`. `Lifecycle` takes its messages and reports `Exit` and `Done`
+  events for the program to word; `Config.Status` gives the text while no
+  shell runs. `Attach` shows an emulator on pipes in place of a shell.
+  Also `RunOnTerminal`, which hands the terminal to a command on a pty of
+  its own, `OutputLines`, `InterruptGate` with `ForwardQuitSignals`,
+  `WriteNow`, `PasteInput` and `EmulatorCursor`. The module now requires
+  `github.com/go-logr/logr` and `golang.org/x/term`.
 
 ## v0.2.0 - 2026-11-29
 

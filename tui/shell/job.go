@@ -1,8 +1,7 @@
-package ui
+package shell
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"net/url"
 	"slices"
@@ -15,13 +14,13 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// The shell line reports the commands the embedded shell runs (#383,
-// docs/adr/0383-shell-line-command-status.md). kc owns the shell's pty, so
-// it can ask the pty which process group holds the terminal: while that is
-// not the shell, a command runs. The shell itself knows how a command
-// ended; kc learns the exit status only from OSC 133 marks, which fish 4
-// sends by itself and other shells send when their startup files load an
-// integration script.
+// The terminal reports the commands the embedded shell runs (kc's #383,
+// ADR 0383 "shell line command status"). The terminal owns the shell's
+// pty, so it can ask the pty which process group holds the terminal: while
+// that is not the shell, a command runs. The shell itself knows how a
+// command ended; the terminal learns the exit status only from OSC 133
+// marks, which fish 4 sends by itself and other shells send when their
+// startup files load an integration script (package hook).
 
 const (
 	// shellRunningDelay: a command shows as running once it has run this
@@ -32,19 +31,19 @@ const (
 	// command in turn and takes it back in between for a moment.
 	shellEndDelay = 200 * time.Millisecond
 	// shellMarkTimeout: a shell that sends D marks still has not sent one
-	// this long after it took the terminal back; kc ends the command
+	// this long after it took the terminal back; the watch ends the command
 	// without a status.
 	shellMarkTimeout = 2 * time.Second
 	// shellEnterWindow: a command that starts this soon after Enter on the
 	// shell line is the text typed there.
 	shellEnterWindow = 5 * time.Second
-	// shellPollBusy and shellPollIdle are how often kc asks the pty for its
+	// shellPollBusy and shellPollIdle are how often the watch asks the pty for its
 	// foreground process group: while a command runs or for
 	// shellPollAfterEnter after Enter, and otherwise.
 	shellPollBusy       = 100 * time.Millisecond
 	shellPollIdle       = 500 * time.Millisecond
 	shellPollAfterEnter = 2 * time.Second
-	// shellOutputLimit is how much of a command's output kc keeps for its
+	// shellOutputLimit is how much of a command's output the watch keeps for its
 	// last line.
 	shellOutputLimit = 8 << 10
 )
@@ -79,12 +78,12 @@ type shellJob struct {
 	// builtin that an OSC 133 C mark started).
 	pgrp    int
 	command string
-	looked  bool // kc asked the system for the command line of pgrp
+	looked  bool // the watch asked the system for the command line of pgrp
 	start   time.Time
 	sawC    bool // an OSC 133 C mark started it: its output follows the mark
 	shown   bool
 	out     tailBuffer
-	typed   string // the line typed on the shell line, when kc knew it
+	typed   string // the line typed on the shell line, when it was known
 	// untilD is all the shell printed since Enter after the echo of the
 	// typed line, for a shell that sends D marks; nil for others, and for
 	// a command that started without Enter.
@@ -113,7 +112,7 @@ type shellWatch struct {
 	// sawD: the shell sends OSC 133 D marks, so a D ends each command.
 	sawD bool
 	// entered: Enter ran a line on the shell; enteredText is the line
-	// when kc knew it. enterOut is what followed after the echo, for a
+	// when it was known. enterOut is what followed after the echo, for a
 	// shell that sends D but not C marks; inEcho is true until the echo
 	// ended.
 	entered     bool
@@ -212,8 +211,8 @@ func (w *shellWatch) view() shellJobView {
 	return v
 }
 
-// enter records Enter on the shell line. text is the line when kc
-// knows it. Enter while a command runs goes to that command.
+// enter records Enter on the shell line. text is the line when the
+// terminal knows it. Enter while a command runs goes to that command.
 func (w *shellWatch) enter(text string) {
 	w.mu.Lock()
 	if w.job == nil {
@@ -336,7 +335,7 @@ func (w *shellWatch) endJob(status int, haveStatus, byMark bool) {
 
 // skipTypedEcho drops the terminal's echo of the typed line from the start
 // of a command's output. The echo is written before the command starts,
-// but kc may read it only after the command took the terminal, and then
+// but the watch may read it only after the command took the terminal, and then
 // it was kept as output. The first line counts as the echo when it ends
 // with the whole typed line; a line editor may redraw the prompt in front
 // of it.
@@ -351,11 +350,11 @@ func skipTypedEcho(out, typed string) string {
 	return out
 }
 
-// pastEcho returns p without the echo of the typed line. kc records Enter
-// before the shell reads it, so all the shell prints after Enter up to its
-// first newline is the echo: the part of the typed line kc had not read
-// yet, and the newline. Unlike skipTypedEcho, this also drops an echo
-// that kc read in parts. w.mu is held.
+// pastEcho returns p without the echo of the typed line. The terminal
+// records Enter before the shell reads it, so all the shell prints after
+// Enter up to its first newline is the echo: the part of the typed line
+// the watch had not read yet, and the newline. Unlike skipTypedEcho, this
+// also drops an echo that the watch read in parts. w.mu is held.
 func (w *shellWatch) pastEcho(p []byte) []byte {
 	if !w.inEcho {
 		return p
@@ -407,7 +406,7 @@ func (w *shellWatch) output(p []byte) {
 // or what was read while its process group held the terminal (the shell
 // prints its prompt only after it took the terminal back). For a shell
 // that sends D marks it also keeps all that follows Enter, which is the
-// command's output when a D mark ends it: kc may read the last line only
+// command's output when a D mark ends it: the watch may read the last line only
 // after the shell took the terminal back. Without a command, it keeps what
 // follows Enter for such a shell. w.mu is held.
 func (w *shellWatch) capture(p []byte, held bool) {
@@ -507,7 +506,7 @@ func clipCommandLine(s string) string {
 // where it left the alternate screen. The terminal's echo of C-c or C-\
 // that stopped the command is not output.
 func lastOutputLine(out string) string {
-	for _, line := range slices.Backward(editOutputLines(out)) {
+	for _, line := range slices.Backward(OutputLines(out)) {
 		for _, echo := range []string{"^C", `^\`} {
 			line = strings.TrimSpace(strings.TrimSuffix(line, echo))
 		}
@@ -533,7 +532,7 @@ const (
 	oscBodyEsc
 )
 
-// oscMaxBody bounds an OSC sequence kc reads. OSC 52 and OSC 8 can be
+// oscMaxBody bounds an OSC sequence the watch reads. OSC 52 and OSC 8 can be
 // long; they are not marks.
 const oscMaxBody = 1024
 
@@ -604,28 +603,4 @@ func (s shellReader) Read(p []byte) (int, error) {
 		s.watch.output(p[:n])
 	}
 	return n, err
-}
-
-// shellDoneText is the notice for a command that ended, cut to width:
-// "exit 1 · error: … · C-o shows all", or "done · …" without a status.
-// failed is true for a status other than 0.
-func shellDoneText(d shellDone, width int) (text string, failed bool) {
-	head := "done"
-	if d.haveStatus {
-		head = fmt.Sprintf("exit %d", d.status)
-		failed = d.status != 0
-	}
-	const sep, tail = " · ", "C-o shows all"
-	if d.lastLine == "" {
-		return head + sep + tail, failed
-	}
-	room := width - ansi.StringWidth(head+sep+sep+tail) - 1
-	line := d.lastLine
-	if room < 8 {
-		return head + sep + tail, failed
-	}
-	if ansi.StringWidth(line) > room {
-		line = ansi.Truncate(line, room, "…")
-	}
-	return head + sep + line + sep + tail, failed
 }

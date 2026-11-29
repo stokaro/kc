@@ -67,4 +67,4 @@ logs-widget change, substituting the actual affected package; use
 [stale loader tests](../../../tui/panel/reload/loader_test.go),
 [stream tests](../../../internal/ui/panelcontent/logs/widget_test.go),
 [whole-frame assertions](../../../internal/ui/dialog_render_test.go), and
-[terminal input tests](../../../internal/ui/terminal_input_test.go).
+[terminal input tests](../../../internal/ui/shell_keys_test.go).

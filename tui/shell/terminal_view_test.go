@@ -1,4 +1,4 @@
-package ui
+package shell
 
 import (
 	"strings"
@@ -138,8 +138,8 @@ func TestPasteInput(t *testing.T) {
 		"line1\r\nline2":   "\x1b[200~line1\rline2\x1b[201~",
 	}
 	for in, want := range tests {
-		if got := pasteInput(in); got != want {
-			t.Fatalf("pasteInput(%q) = %q, want %q", in, got, want)
+		if got := PasteInput(in); got != want {
+			t.Fatalf("PasteInput(%q) = %q, want %q", in, got, want)
 		}
 	}
 }

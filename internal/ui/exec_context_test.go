@@ -208,7 +208,7 @@ func TestSwitchedContextReachesEverySubprocess(t *testing.T) {
 			app := e.app
 
 			app.ensureTermContext()
-			shellBefore, ok := envValue(app.terminal.env, "KUBECONFIG")
+			shellBefore, ok := envValue(app.termEnv, "KUBECONFIG")
 			if !ok {
 				t.Fatal("shell environment has no KUBECONFIG")
 			}
@@ -224,7 +224,7 @@ func TestSwitchedContextReachesEverySubprocess(t *testing.T) {
 			app.ensureTermContext()
 
 			t.Run("embedded shell", func(t *testing.T) {
-				shellAfter, _ := envValue(app.terminal.env, "KUBECONFIG")
+				shellAfter, _ := envValue(app.termEnv, "KUBECONFIG")
 				if shellAfter != shellBefore {
 					t.Fatalf("shell KUBECONFIG changed from %q to %q; a running shell would keep the old one", shellBefore, shellAfter)
 				}
@@ -234,7 +234,7 @@ func TestSwitchedContextReachesEverySubprocess(t *testing.T) {
 			t.Run("all namespaces keeps impersonation", func(t *testing.T) {
 				app.panelScope[app.activePanel] = models.AllNamespaces
 				app.ensureTermContext()
-				v, _ := envValue(app.terminal.env, "KUBECONFIG")
+				v, _ := envValue(app.termEnv, "KUBECONFIG")
 				assertTargetsB(t, "shell in all namespaces", resolveKubeconfig(t, v), "ns-b")
 				app.panelScope[app.activePanel] = "team"
 				app.ensureTermContext()
@@ -302,10 +302,10 @@ func TestSwitchedContextReachesEverySubprocess(t *testing.T) {
 func TestShellEnvWithoutFollow(t *testing.T) {
 	e := newExecTestApp(t, appconfig.TerminalModeOverlay)
 	e.app.cfg.Terminal.Follow = false
-	e.app.terminal.SetEnv([]string{"KUBECONFIG=/stale"})
+	e.app.termEnv = []string{"KUBECONFIG=/stale"}
 	e.app.ensureTermContext()
-	if e.app.terminal.env != nil {
-		t.Fatalf("terminal.follow=false should leave the shell environment alone, got %q", e.app.terminal.env)
+	if e.app.termEnv != nil {
+		t.Fatalf("terminal.follow=false should leave the shell environment alone, got %q", e.app.termEnv)
 	}
 	if e.app.execFiles != nil {
 		t.Fatal("no kubeconfig should be generated for the shell")

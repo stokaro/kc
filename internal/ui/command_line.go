@@ -83,7 +83,7 @@ func (a *App) runningShellCommand() (string, bool) {
 	if a.terminal == nil {
 		return "", false
 	}
-	return a.terminal.RunningCommand()
+	return a.terminal.Running()
 }
 
 // renderRunningLine says which command the shell runs and how to see or

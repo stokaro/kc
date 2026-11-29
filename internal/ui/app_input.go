@@ -402,8 +402,8 @@ func (a *App) toggleTerminal() tea.Cmd {
 	a.terminal.Focus()
 	var cmds []tea.Cmd
 	if a.showTerminal {
-		// C-o with no shell running starts one (shell_restart.go).
-		cmds = append(cmds, a.terminal.StartShellNow())
+		// C-o with no shell running starts one (Terminal.StartNow).
+		cmds = append(cmds, a.terminal.StartNow())
 	}
 	cmds = append(cmds, a.resizePanelsForCurrentLayout()...)
 	return tea.Batch(cmds...)

@@ -1,6 +1,9 @@
-package ui
+package shell
 
 import (
+	"context"
+	"errors"
+	"io"
 	"os"
 	"os/exec"
 	"slices"
@@ -15,13 +18,34 @@ import (
 	bubbleterm "github.com/taigrr/bubbleterm"
 )
 
-// Terminal represents the bottom terminal component
+// Config is what a program gives its Terminal.
+type Config struct {
+	// Env returns the environment of the next shell. The terminal calls
+	// it on the update loop at each start, so a new shell gets what the
+	// program wants at that time. nil, or an empty result, starts the
+	// shell with os.Environ(). TERM is xterm-256color either way: the
+	// emulator understands what it describes.
+	Env func() []string
+	// HookRoot is the directory for the startup files of the status hook
+	// (package hook), which makes bash, zsh, sh and fish 3 report the
+	// exit status of each command. "" starts shells without the hook.
+	HookRoot string
+	// Status returns what the shell line shows while no shell runs. exit
+	// is nil while a shell starts; otherwise it says how the last shell
+	// ended and when the next one starts. nil shows nothing.
+	Status func(exit *Exit) string
+}
+
+// Terminal is the embedded shell: the user's $SHELL on a pty the terminal
+// owns, drawn by a terminal emulator full screen or as the one shell line
+// under the panels. The update loop owns it: call every method there.
 type Terminal struct {
+	cfg Config
 	// Bubbleterm terminal emulator
 	terminal *bubbleterm.Model
 	// pty is the master side of the shell's pty, which the emulator
 	// reads and writes; watch follows the commands the shell runs and
-	// job is what it last reported (shell_job.go, #383).
+	// job is what it last reported (job.go).
 	pty   *os.File
 	watch *shellWatch
 	job   shellJobView
@@ -33,19 +57,14 @@ type Terminal struct {
 	// Input tracking
 	hasTyped bool // Whether user has typed since last command
 	line     shellLine
-	// The shell's lifecycle (shell_restart.go): kc starts a new shell
-	// when one ends, and backs off when shells exit at once (#375).
+	// The shell's lifecycle (restart.go): the terminal starts a new shell
+	// when one ends, and backs off when shells exit at once.
 	shell shellLife
 	// blurred keeps Blur over a restart: a new emulator starts focused.
 	blurred bool
-	// integration adds kc's status hook to the start of each shell, so
-	// that bash, zsh, sh and fish 3 report the exit status of commands
-	// (terminal.shellIntegration). The app sets it from the configuration.
-	integration bool
-	// Whether the PTY app has enabled mouse tracking (ESC[?1000h/1002h/1003h/1006h/1015h)
-	ptyWantsMouse bool
-	log           logr.Logger
-	env           []string
+	// hookRoot is where the status hook goes, "" for none (Config.HookRoot).
+	hookRoot string
+	log      logr.Logger
 	// cursor is the emulator cursor captured when the last frame arrived.
 	// The emulator cursor is live while the text is the last frame, so a
 	// live cursor can run ahead of the text (a blank cell shows first).
@@ -53,13 +72,18 @@ type Terminal struct {
 	haveCursor bool
 }
 
-// NewTerminal creates a new terminal instance
-func NewTerminal() *Terminal {
+// New returns a terminal that shows the shell line under the panels. Init
+// starts its first shell. The terminal logs to the logger of ctx
+// (logr.FromContextOrDiscard) and keeps no other use of it.
+func New(ctx context.Context, cfg Config) *Terminal {
 	return &Terminal{
+		cfg:        cfg,
 		width:      80,
 		height:     24,
 		showPanels: true, // Start with panels visible
 		hasTyped:   false,
+		hookRoot:   cfg.HookRoot,
+		log:        logr.FromContextOrDiscard(ctx),
 		shell:      shellLife{now: time.Now, quickExit: shellQuickExit, backoff: shellBackoff},
 	}
 }
@@ -67,9 +91,9 @@ func NewTerminal() *Terminal {
 // Init starts the shell.
 func (t *Terminal) Init() tea.Cmd { return t.startShell() }
 
-// shellCommand is the user's shell with the environment kc gives it. It is
-// built for each start, so a new shell gets the KUBECONFIG of the active
-// panel at that time.
+// shellCommand is the user's shell with the environment of Config.Env. It
+// is built for each start, so a new shell gets the environment the program
+// wants at that time.
 func (t *Terminal) shellCommand() (*exec.Cmd, string) {
 	shell := os.Getenv("SHELL")
 	if shell == "" {
@@ -77,7 +101,10 @@ func (t *Terminal) shellCommand() (*exec.Cmd, string) {
 	}
 	// #nosec G204 G702 -- the embedded terminal runs the user's own $SHELL.
 	cmd := exec.Command(shell)
-	env := t.env
+	var env []string
+	if t.cfg.Env != nil {
+		env = t.cfg.Env()
+	}
 	if len(env) == 0 {
 		env = os.Environ()
 	}
@@ -87,15 +114,18 @@ func (t *Terminal) shellCommand() (*exec.Cmd, string) {
 	return cmd, shell
 }
 
-// SetEnv overrides the environment used when spawning the PTY shell.
-func (t *Terminal) SetEnv(env []string) { t.env = append([]string(nil), env...) }
+// SetHookRoot sets where the status hook goes for the shells started from
+// now on; "" starts them without it (Config.HookRoot).
+func (t *Terminal) SetHookRoot(root string) { t.hookRoot = root }
 
-// SetShellIntegration turns kc's status hook on or off for the shells
-// started from now on.
-func (t *Terminal) SetShellIntegration(on bool) { t.integration = on }
-
-// Update handles messages and updates the terminal state
-func (t *Terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+// Update handles a message for the shell: a resize, a key, a paste, a
+// mouse event or the emulator's output. Keys and pastes reach the shell
+// before Update returns. Update handles the terminal's lifecycle messages
+// as Lifecycle does, without the event.
+func (t *Terminal) Update(msg tea.Msg) tea.Cmd {
+	if cmd, _, ok := t.Lifecycle(msg); ok {
+		return cmd
+	}
 	// Handle window resize events
 	if msg, ok := msg.(tea.WindowSizeMsg); ok {
 		msg.Width = max(1, msg.Width)
@@ -106,9 +136,9 @@ func (t *Terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if t.terminal != nil {
 			model, cmd := t.terminal.Update(msg)
 			t.terminal = updatedModel(t.terminal, model)
-			return t, tea.Batch(cmd, resizePTY(t.pty, msg.Width, msg.Height))
+			return tea.Batch(cmd, resizePTY(t.pty, msg.Width, msg.Height))
 		}
-		return t, nil
+		return nil
 	}
 
 	// Always update bubbleterm first to check process status
@@ -121,7 +151,7 @@ func (t *Terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			} else {
 				t.line.invalidate()
 			}
-			return t, writeNow(t.terminal.SendInput(pasteInput(paste.Content)))
+			return WriteNow(t.terminal.SendInput(PasteInput(paste.Content)))
 		}
 		// Swallow mouse events while panels are visible to avoid sending
 		// mouse escape sequences into the PTY (which shows up as garbage
@@ -131,13 +161,13 @@ func (t *Terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// whether to act on mouse events.
 		if _, ok := msg.(tea.MouseMsg); ok && t.showPanels {
 			// Panels visible → ignore mouse for PTY; panels handle mouse themselves
-			return t, nil
+			return nil
 		}
 		model, cmd := t.terminal.Update(translateKeyForTerminal(msg))
 		t.terminal = updatedModel(t.terminal, model)
 		if _, isKey := msg.(tea.KeyMsg); isKey {
 			t.trackTyped(msg)
-			return t, writeNow(cmd)
+			return WriteNow(cmd)
 		}
 		if _, isMouse := msg.(tea.MouseMsg); !isMouse {
 			// A poll result (or other emulator message): take the cursor
@@ -145,16 +175,20 @@ func (t *Terminal) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			t.snapshotCursor()
 		}
 
-		return t, cmd
+		return cmd
 	}
 
-	return t, nil
+	return nil
 }
 
-// SetPTYWantsMouse allows wiring a detector that toggles whether the PTY app
-// requested mouse events (e.g., by parsing ESC[?1000h/l sequences from the
-// app's stdout). TODO: hook into bubbleterm emulator output to call this.
-func (t *Terminal) SetPTYWantsMouse(on bool) { t.ptyWantsMouse = on }
+// updatedModel returns the model that bubbleterm's Update returned, or the
+// current one when it returned another type.
+func updatedModel(current *bubbleterm.Model, next tea.Model) *bubbleterm.Model {
+	if m, ok := next.(*bubbleterm.Model); ok {
+		return m
+	}
+	return current
+}
 
 // View renders the terminal
 func (t *Terminal) View() tea.View {
@@ -165,7 +199,7 @@ func (t *Terminal) View() tea.View {
 			view, cur := t.renderInlineViewWithCursor()
 			return viewWithCursor(view, cur)
 		}
-		return viewWithCursor(ansi.Wrap(t.shell.statusText(), max(1, t.width), ""), nil)
+		return viewWithCursor(ansi.Wrap(t.statusText(), max(1, t.width), ""), nil)
 	}
 
 	if t.showPanels {
@@ -177,42 +211,39 @@ func (t *Terminal) View() tea.View {
 	return viewWithCursor(terminalView, cursor)
 }
 
-// inlineTerminalLines is the height of the shell area shown under the panels.
-// Like the Midnight Commander command line it is a single line: the line with
-// the shell cursor.
-const inlineTerminalLines = 1
+func viewWithCursor(content string, cursor *tea.Cursor) tea.View {
+	view := tea.NewView(content)
+	view.Cursor = cursor
+	return view
+}
+
+// InlineLines is the height of the shell area shown under the panels.
+// Like the Midnight Commander command line it is a single line: the line
+// with the shell cursor.
+const InlineLines = 1
 
 // renderInlineViewWithCursor renders the inline shell area and returns its cursor.
 func (t *Terminal) renderInlineViewWithCursor() (string, *tea.Cursor) {
 	if t.terminal == nil {
 		// No shell runs: say why, and when the next one starts, on one
 		// line cut to the terminal's width. It is not padded: before the
-		// first resize the width is a guess, and the app pads the line.
-		return ansi.Truncate(t.shell.statusText(), max(1, t.width), "…"), nil
+		// first resize the width is a guess, and the program pads the line.
+		return ansi.Truncate(t.statusText(), max(1, t.width), "…"), nil
 	}
 
 	terminalView, termCur := t.terminalView()
-	return renderInlineFrom(terminalView, termCur, t.width, inlineTerminalLines)
+	return renderInlineFrom(terminalView, termCur, t.width, InlineLines)
 }
 
 func (t *Terminal) terminalView() (string, *tea.Cursor) {
 	if t.terminal == nil {
 		return "", nil
 	}
-	switch term := any(t.terminal).(type) {
-	case interface{ View() tea.View }:
-		view := term.View()
-		if t.haveCursor {
-			return viewString(view), cloneCursor(t.cursor)
-		}
-		return viewString(view), emulatorCursor(t.terminal)
-	case interface{ View() (string, *tea.Cursor) }:
-		return term.View()
-	case interface{ View() string }:
-		return term.View(), nil
-	default:
-		return "", nil
+	view := t.terminal.View()
+	if t.haveCursor {
+		return view.Content, cloneCursor(t.cursor)
 	}
+	return view.Content, EmulatorCursor(t.terminal)
 }
 
 // renderInlineFrom cuts height lines out of a full terminal view. With a
@@ -257,15 +288,16 @@ func (t *Terminal) snapshotCursor() {
 	if t.terminal == nil {
 		return
 	}
-	t.cursor = emulatorCursor(t.terminal)
+	t.cursor = EmulatorCursor(t.terminal)
 	t.haveCursor = true
 }
 
-// writeNow runs a bubbleterm input command at once. bubbleterm returns PTY
-// writes as tea.Cmds, and Bubble Tea runs commands concurrently, so fast
-// typing could reach the shell out of order ("echo" became "ehco"). The
-// write is a short PTY write; an error message is still delivered.
-func writeNow(cmd tea.Cmd) tea.Cmd {
+// WriteNow runs a bubbleterm input command at once. bubbleterm returns
+// writes to its terminal as tea.Cmds, and Bubble Tea runs commands
+// concurrently, so fast typing could reach the shell out of order ("echo"
+// became "ehco"). The write is a short pty write; an error message is
+// still delivered.
+func WriteNow(cmd tea.Cmd) tea.Cmd {
 	if cmd == nil {
 		return nil
 	}
@@ -276,8 +308,8 @@ func writeNow(cmd tea.Cmd) tea.Cmd {
 	return func() tea.Msg { return msg }
 }
 
-// emulatorCursor reads the cursor of a bubbleterm model, nil when hidden.
-func emulatorCursor(term *bubbleterm.Model) *tea.Cursor {
+// EmulatorCursor reads the cursor of a bubbleterm model, nil when hidden.
+func EmulatorCursor(term *bubbleterm.Model) *tea.Cursor {
 	if term == nil || term.GetEmulator() == nil {
 		return nil
 	}
@@ -314,7 +346,8 @@ func (t *Terminal) trackTyped(msg tea.Msg) {
 			t.line.key(press)
 		default:
 			// Otherwise a key in the full-screen terminal may go to
-			// another program (after Enter, say); kc stops following.
+			// another program (after Enter, say); the terminal stops
+			// following.
 			t.line.invalidate()
 		}
 	}
@@ -327,11 +360,12 @@ func (t *Terminal) trackTyped(msg tea.Msg) {
 	}
 }
 
-// pasteInput prepares pasted text for the PTY. Multi-line text is wrapped in
-// bracketed paste markers so a shell does not run each line as it arrives;
-// shells with line editing (zsh, bash 5.1+, fish) enable bracketed paste.
-// Single-line text is sent as is, which is safe either way.
-func pasteInput(content string) string {
+// PasteInput prepares pasted text for a terminal. Multi-line text is
+// wrapped in bracketed paste markers so a shell does not run each line as
+// it arrives; shells with line editing (zsh, bash 5.1+, fish) enable
+// bracketed paste. Single-line text is sent as is, which is safe either
+// way.
+func PasteInput(content string) string {
 	if !strings.ContainsAny(content, "\r\n") {
 		return content
 	}
@@ -346,7 +380,8 @@ func translateKeyForTerminal(msg tea.Msg) tea.Msg {
 	return msg
 }
 
-// SetShowPanels sets whether panels are visible
+// SetShowPanels sets whether panels are visible: false draws the terminal
+// full screen.
 func (t *Terminal) SetShowPanels(show bool) {
 	t.showPanels = show
 	// Ensure proper focus when switching modes
@@ -354,7 +389,7 @@ func (t *Terminal) SetShowPanels(show bool) {
 		// When going to fullscreen mode, focus the terminal
 		t.Focus()
 	}
-	// Terminal dimensions are managed by the app through WindowSizeMsg forwarding
+	// Terminal dimensions are managed by the program through WindowSizeMsg forwarding
 }
 
 // Focus sets focus on the terminal
@@ -384,16 +419,9 @@ func (t *Terminal) Focused() bool {
 	return false
 }
 
-// SendInput sends input to the terminal
-func (t *Terminal) SendInput(input string) {
-	if t.terminal != nil {
-		t.terminal.SendInput(input)
-	}
-}
-
-// HasInput returns whether the terminal has non-empty input. When kc knows
-// the shell line, an erased or blank line counts as empty; otherwise any key
-// typed since the last Enter or C-c counts.
+// HasInput returns whether the terminal has non-empty input. When the
+// terminal knows the shell line, an erased or blank line counts as empty;
+// otherwise any key typed since the last Enter or C-c counts.
 func (t *Terminal) HasInput() bool {
 	if !t.hasTyped {
 		return false
@@ -407,9 +435,11 @@ func (t *Terminal) HasInput() bool {
 // ClearTyped resets the typed flag (used to return focus to panels).
 func (t *Terminal) ClearTyped() { t.hasTyped = false }
 
-// ShellLine returns the text typed on the shell line since the last
-// command, and false when kc cannot know it (see shellLine).
-func (t *Terminal) ShellLine() (string, bool) { return t.line.current() }
+// Line returns the text typed on the shell line since the last command,
+// and false when the terminal cannot know it: after a key such as Tab or
+// an arrow, the shell's line editor changed the line in a way the terminal
+// does not follow.
+func (t *Terminal) Line() (string, bool) { return t.line.current() }
 
 // DiscardLine clears the shell's input line with C-u (kill the line in
 // bash, zsh and fish with the cursor at the end) and returns the focus to
@@ -420,13 +450,33 @@ func (t *Terminal) DiscardLine() tea.Cmd {
 	if t.terminal == nil {
 		return nil
 	}
-	return writeNow(t.terminal.SendInput("\x15"))
+	return WriteNow(t.terminal.SendInput("\x15"))
 }
 
-// SetLogger installs a logger for terminal lifecycle events.
-func (t *Terminal) SetLogger(log logr.Logger) { t.log = log }
+// Attach shows a terminal emulator that draws what it reads from r and
+// writes keys to w, in place of a shell. It is for a program that runs the
+// other side itself, and for tests that watch what reaches the shell. Call
+// it before Init, while no shell runs; the returned command starts the
+// emulator's polling. Close closes the emulator, which closes w.
+func (t *Terminal) Attach(r io.Reader, w io.WriteCloser) (tea.Cmd, error) {
+	if t.terminal != nil {
+		return nil, errors.New("attach a terminal: a shell runs")
+	}
+	model, err := bubbleterm.NewWithPipes(t.width, t.height, r, w)
+	if err != nil {
+		return nil, err
+	}
+	model.SetAutoPoll(true)
+	if t.blurred {
+		model.Blur()
+	}
+	t.terminal = model
+	return model.Init(), nil
+}
 
-// Close shuts down the underlying emulator/PTY.
+// Close shuts down the underlying emulator/PTY: the emulator's read loop
+// ends, the shell gets a hangup, the watch of its commands stops, and the
+// command that waits for the shell returns no message.
 func (t *Terminal) Close() error {
 	if t == nil || t.terminal == nil {
 		return nil
@@ -438,7 +488,7 @@ func (t *Terminal) Close() error {
 }
 
 // resizePTY gives the shell's pty the size of the emulator. The emulator
-// resizes only its screen when kc owns the pty.
+// resizes only its screen when the terminal owns the pty.
 func resizePTY(ptmx *os.File, cols, rows int) tea.Cmd {
 	if ptmx == nil {
 		return nil
@@ -450,7 +500,7 @@ func resizePTY(ptmx *os.File, cols, rows int) tea.Cmd {
 }
 
 // lineEntered tells the watch that Enter ran the shell line, with its text
-// when kc knows it. An empty line runs nothing.
+// when the terminal knows it. An empty line runs nothing.
 func (t *Terminal) lineEntered() {
 	if t.watch == nil {
 		return
@@ -462,10 +512,10 @@ func (t *Terminal) lineEntered() {
 	t.watch.enter(text)
 }
 
-// RunningCommand is the command the shell runs, while it shows as
-// running (shellRunningDelay), and false when none runs. The command is
-// "" when kc does not know it.
-func (t *Terminal) RunningCommand() (string, bool) {
+// Running is the command the shell runs, while it shows as running (it
+// has run for half a second), and false when none runs. The command is ""
+// when the terminal does not know it.
+func (t *Terminal) Running() (string, bool) {
 	if t == nil || t.terminal == nil {
 		return "", false
 	}

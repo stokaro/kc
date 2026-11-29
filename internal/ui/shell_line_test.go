@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -9,84 +10,13 @@ import (
 	navui "github.com/stokaro/kc/internal/navigation"
 )
 
-func typeKeys(l *shellLine, s string) {
-	for _, r := range s {
-		l.key(tea.KeyPressMsg{Code: r, Text: string(r)})
-	}
-}
-
-func TestShellLine(t *testing.T) {
-	t.Parallel()
-	backspace := tea.KeyPressMsg{Code: tea.KeyBackspace}
-	tests := []struct {
-		name   string
-		run    func(l *shellLine)
-		want   string
-		wantOK bool
-	}{
-		{name: "fresh line", run: func(*shellLine) {}, want: "", wantOK: true},
-		{name: "typed", run: func(l *shellLine) { typeKeys(l, "cd pods") }, want: "cd pods", wantOK: true},
-		{name: "shifted letters", run: func(l *shellLine) {
-			l.key(tea.KeyPressMsg{Code: 'a', Text: "A", Mod: tea.ModShift})
-		}, want: "A", wantOK: true},
-		{name: "backspace", run: func(l *shellLine) { typeKeys(l, "cd podx"); l.key(backspace); typeKeys(l, "s") }, want: "cd pods", wantOK: true},
-		{name: "backspace on empty", run: func(l *shellLine) { l.key(backspace); typeKeys(l, "cd") }, want: "cd", wantOK: true},
-		{name: "C-u clears", run: func(l *shellLine) {
-			typeKeys(l, "rm -rf")
-			l.key(tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
-			typeKeys(l, "cd -")
-		}, want: "cd -", wantOK: true},
-		{name: "single-line paste", run: func(l *shellLine) { typeKeys(l, "cd "); l.paste("deploy/web") }, want: "cd deploy/web", wantOK: true},
-		{name: "multi-line paste", run: func(l *shellLine) { l.paste("cd a\ncd b") }},
-		{name: "tab completion", run: func(l *shellLine) { typeKeys(l, "cd po"); l.key(tea.KeyPressMsg{Code: tea.KeyTab}) }},
-		{name: "cursor move", run: func(l *shellLine) { typeKeys(l, "cd po"); l.key(tea.KeyPressMsg{Code: tea.KeyLeft}) }},
-		{name: "alt key", run: func(l *shellLine) {
-			typeKeys(l, "cd po")
-			l.key(tea.KeyPressMsg{Code: 'b', Text: "b", Mod: tea.ModAlt})
-		}},
-		{name: "enter starts a fresh line", run: func(l *shellLine) {
-			l.key(tea.KeyPressMsg{Code: tea.KeyTab})
-			l.key(tea.KeyPressMsg{Code: tea.KeyEnter})
-			typeKeys(l, "cd x")
-		}, want: "cd x", wantOK: true},
-		{name: "keys that add no text keep an empty line", run: func(l *shellLine) {
-			for _, r := range "abdefgkl" {
-				l.key(tea.KeyPressMsg{Code: r, Mod: tea.ModCtrl})
-			}
-			typeKeys(l, "cd")
-		}, want: "cd", wantOK: true},
-		{name: "C-e after text", run: func(l *shellLine) {
-			typeKeys(l, "cd")
-			l.key(tea.KeyPressMsg{Code: 'e', Mod: tea.ModCtrl})
-		}},
-		{name: "Delete on an empty line", run: func(l *shellLine) { l.key(tea.KeyPressMsg{Code: tea.KeyDelete}) }},
-		{name: "C-Right on an empty line", run: func(l *shellLine) {
-			l.key(tea.KeyPressMsg{Code: tea.KeyRight, Mod: tea.ModCtrl})
-		}},
-		{name: "C-y on an empty line", run: func(l *shellLine) { l.key(tea.KeyPressMsg{Code: 'y', Mod: tea.ModCtrl}) }},
-		{name: "C-c starts a fresh line", run: func(l *shellLine) {
-			l.invalidate()
-			l.key(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
-		}, want: "", wantOK: true},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			var l shellLine
-			tc.run(&l)
-			got, ok := l.current()
-			if ok != tc.wantOK || got != tc.want {
-				t.Fatalf("current() = %q, %v; want %q, %v", got, ok, tc.want, tc.wantOK)
-			}
-		})
-	}
-}
-
-// cdApp builds an App whose left panel shows root, without a cluster.
+// cdApp builds an App whose left panel shows root, without a cluster,
+// and whose shell line runs on pipes instead of a shell.
 func cdApp(t *testing.T, root models.Folder) *App {
 	t.Helper()
 	a := NewApp()
 	t.Cleanup(a.cancel)
+	attachShell(t, a)
 	ctx := t.Context()
 	a.leftNav = navui.NewNavigator(root)
 	a.rightNav = navui.NewNavigator(newLateFolder())
@@ -96,13 +26,21 @@ func cdApp(t *testing.T, root models.Folder) *App {
 	return a
 }
 
-// typeOnShellLine stands in for the keys reaching the shell; the test App
-// has no PTY, so Terminal.Update does not record them.
+// typeOnShellLine puts s on an empty shell line, as a paste at the panels
+// does. A terminal without a shell gets an emulator first, whose keys go
+// nowhere; a test that attached its own reads C-u and s.
 func typeOnShellLine(a *App, s string) {
-	a.terminal.hasTyped = true
-	a.terminal.line.reset()
-	a.terminal.line.paste(s)
+	// Attach fails when there is an emulator already.
+	_, _ = a.terminal.Attach(strings.NewReader(""), discardCloser{})
+	a.terminal.DiscardLine()
+	a.terminal.Update(tea.PasteMsg{Content: s})
 }
+
+// discardCloser is an emulator's input that goes nowhere.
+type discardCloser struct{}
+
+func (discardCloser) Write(p []byte) (int, error) { return len(p), nil }
+func (discardCloser) Close() error                { return nil }
 
 func TestShellCdMovesActivePanel(t *testing.T) {
 	root := newLateFolder()
@@ -173,7 +111,8 @@ func TestShellLineOtherCommandsReachTheShell(t *testing.T) {
 	if _, ok := a.interceptShellCd(); ok {
 		t.Fatalf("ls was intercepted")
 	}
-	a.terminal.line.invalidate()
+	// After Tab the shell's line editor has changed the line.
+	a.terminal.Update(tea.KeyPressMsg{Code: tea.KeyTab})
 	if _, ok := a.interceptShellCd(); ok {
 		t.Fatalf("an unknown line was intercepted")
 	}

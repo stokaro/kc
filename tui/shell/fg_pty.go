@@ -1,6 +1,6 @@
 //go:build linux || darwin
 
-package ui
+package shell
 
 import (
 	"os"
