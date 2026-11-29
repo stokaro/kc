@@ -27,3 +27,5 @@ version's heading.
   screenshots.
 - A package comment for every package and runnable examples for each library
   package, checked by `go test`.
+- `README.md`, and copies of the repository's `LICENSE` and `NOTICE`, so that
+  the module zip carries the license and pkg.go.dev shows the documentation.

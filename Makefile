@@ -72,8 +72,12 @@ check-agents:
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -m unittest discover -s scripts/tests -p 'test_*.py'
 
 # The tui module as a program outside this repository gets it: without the
-# workspace, so only tui's own go.mod and minimum versions count.
+# workspace, so only tui's own go.mod and minimum versions count. The module
+# zip holds only tui/, so tui keeps copies of LICENSE and NOTICE, which must
+# not drift from the repository's.
 check-tui:
+	@cmp LICENSE tui/LICENSE || { echo "tui/LICENSE differs from LICENSE; copy it again" >&2; exit 1; }
+	@cmp NOTICE tui/NOTICE || { echo "tui/NOTICE differs from NOTICE; copy it again" >&2; exit 1; }
 	cd tui && GOWORK=off go mod tidy -diff
 	cd tui && GOWORK=off go build ./...
 	cd tui && GOWORK=off go vet ./...
