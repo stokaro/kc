@@ -12,6 +12,8 @@ version's heading.
 
 ## Unreleased
 
+## v0.4.2 - 2026-11-29
+
 ### Fixed
 
 - The end of a command no longer reports the tail of its own command line
