@@ -101,3 +101,41 @@ func ExampleRenderButtons() {
 	// |    [< Yes >] [ No ]    |
 	// No is at column 14
 }
+
+// This example draws a confirmation 40 columns wide without its colors.
+// The command is longer than a line and wraps at spaces, two columns in.
+// Cancel has the focus, so Tab moves to the action before Enter confirms.
+func ExampleConfirm() {
+	c := dialog.NewConfirm(dialog.Confirmation{
+		Title:   "Delete the backup?",
+		Details: [][2]string{{"Host", "files"}, {"Path", "/srv/backup/2026-11"}},
+		Notes:   []string{"The files cannot be restored."},
+		Command: "rm -r /srv/backup/2026-11 --one-file-system --preserve-root",
+		Action:  "Delete",
+		Danger:  true,
+	}, func(ok bool) tea.Cmd {
+		fmt.Println("answer:", ok)
+		return nil
+	})
+	w, h := c.PreferredSize(40, 20)
+	c.SetDimensions(w, h)
+	for line := range strings.SplitSeq(ansi.Strip(c.View().Content), "\n") {
+		fmt.Printf("|%s|\n", line)
+	}
+	c.Update(tea.KeyPressMsg{Code: tea.KeyTab})
+	c.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	// Output:
+	// | Delete the backup?                     |
+	// |                                        |
+	// | Host:  files                           |
+	// | Path:  /srv/backup/2026-11             |
+	// |                                        |
+	// | The files cannot be restored.          |
+	// |                                        |
+	// | Same as:                               |
+	// | rm -r /srv/backup/2026-11              |
+	// |   --one-file-system --preserve-root    |
+	// |                                        |
+	// |        [ Delete ] [< Cancel >]         |
+	// answer: true
+}

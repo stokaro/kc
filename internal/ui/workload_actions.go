@@ -119,7 +119,7 @@ func (a *App) handleWorkloadMsg(msg workloadMessage) tea.Cmd {
 type workloadInputModel struct{ *TextInputModal }
 
 func (m *workloadInputModel) HandleModalEscape(tea.KeyMsg) (bool, tea.Cmd) {
-	return true, m.emitResult(false, true)
+	return true, m.Cancel()
 }
 
 func (a *App) showWorkloadInput(asker workloadaction.Asker, kubeContext string) tea.Cmd {
@@ -208,7 +208,7 @@ func (a *App) showWorkloadConfirm(change workloadaction.Change, kubeContext stri
 	modal := NewModal("Confirm", model)
 	modal.SetDanger(true)
 	a.modalManager.Register(workloadConfirmModal, modal)
-	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(model.size()))
+	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(model.Size()))
 	a.modalManager.Show(workloadConfirmModal)
 	a.invalidateView("workload confirm")
 	return nil

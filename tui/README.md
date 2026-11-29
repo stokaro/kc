@@ -43,7 +43,7 @@ for Windows, but nothing tests them there.
 | Package | What it does |
 | --- | --- |
 | [`table`](https://pkg.go.dev/github.com/stokaro/kc/tui/table) | A table over a long list that reads only the rows on screen, with the cursor and marks kept by row ID. |
-| [`dialog`](https://pkg.go.dev/github.com/stokaro/kc/tui/dialog) | The widgets and keys of mc's dialogs: input lines, check boxes, rules and buttons in a form. |
+| [`dialog`](https://pkg.go.dev/github.com/stokaro/kc/tui/dialog) | The widgets and keys of mc's dialogs: input lines, check boxes, rules and buttons in a form; the question, text input and confirmation dialogs. |
 | [`modal`](https://pkg.go.dev/github.com/stokaro/kc/tui/modal) | The dialog window with its frame, shadow and key bar, the stack of open dialogs, mc's Esc handling, and the fit of a window over its panel. |
 | [`menubar`](https://pkg.go.dev/github.com/stokaro/kc/tui/menubar) | The F9 pull-down menu bar, with menus described as data. |
 | [`keys`](https://pkg.go.dev/github.com/stokaro/kc/tui/keys) | The function key bar, the Esc and C-x prefixes, Meta digits as function keys, key names in mc notation and a key map. |

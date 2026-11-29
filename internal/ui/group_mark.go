@@ -34,7 +34,7 @@ type markGroupResultMsg struct {
 type markGroupModel struct{ *TextInputModal }
 
 func (m *markGroupModel) HandleModalEscape(tea.KeyMsg) (bool, tea.Cmd) {
-	return true, m.emitResult(false, true)
+	return true, m.Cancel()
 }
 
 // markGroupTitle names the dialog as mc does.

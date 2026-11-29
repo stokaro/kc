@@ -166,16 +166,16 @@ func (a *App) confirmAttach(target models.ExecTarget) tea.Cmd {
 		}
 		return a.launchContainerSession(target, models.ExecAttach)
 	})
-	m.details = [][2]string{
+	m.Details = [][2]string{
 		{"Context", kubeContext},
 		{"Namespace", target.Namespace},
 		{"Pod", target.Pod},
 		{"Container", target.Container},
 	}
-	m.notes = attachNotes(target)
+	m.Notes = attachNotes(target)
 	modal := newQuestionModal("Attach", m)
 	a.modalManager.Register(attachModal, modal)
-	a.showQuestion(attachModal, modal, m, a.activePanel)
+	a.showQuestion(attachModal, modal, a.activePanel)
 	return nil
 }
 

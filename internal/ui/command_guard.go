@@ -208,7 +208,7 @@ func (a *App) confirmCommand(conn *panelConn, cmd appconfig.CommandConfig, items
 	modal := NewModal("Confirm", model)
 	modal.SetDanger(true)
 	a.modalManager.Register(commandConfirmModal, modal)
-	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(inner.size()))
+	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(inner.Size()))
 	a.showModal(commandConfirmModal)
 	return nil
 }

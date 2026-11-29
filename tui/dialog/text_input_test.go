@@ -1,4 +1,4 @@
-package ui
+package dialog_test
 
 import (
 	"strings"
@@ -6,11 +6,13 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/stokaro/kc/tui/dialog"
 )
 
-func TestTextInputModalRendersMcLayout(t *testing.T) {
+func TestTextInputRendersMcLayout(t *testing.T) {
 	t.Parallel()
-	m := NewTextInputModal(TextInputModalConfig{
+	m := dialog.NewTextInput(dialog.TextInputConfig{
 		Title:       "Test",
 		Label:       "Label",
 		Description: "desc",
@@ -19,7 +21,7 @@ func TestTextInputModalRendersMcLayout(t *testing.T) {
 	m.SetDimensions(40, 10)
 	m.FocusInput()
 	m.SetValue("example")
-	got := strings.Split(ansi.Strip(viewString(m.View())), "\n")
+	got := strings.Split(ansi.Strip(m.View().Content), "\n")
 	want := []string{
 		" Label                                  ",
 		" example                                ",
@@ -35,7 +37,7 @@ func TestTextInputModalRendersMcLayout(t *testing.T) {
 	}
 }
 
-func TestTextInputModalKeys(t *testing.T) {
+func TestTextInputKeys(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name    string
@@ -50,7 +52,7 @@ func TestTextInputModalKeys(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			m := NewTextInputModal(TextInputModalConfig{InitialValue: "x"})
+			m := dialog.NewTextInput(dialog.TextInputConfig{InitialValue: "x"})
 			var cmd tea.Cmd
 			for _, k := range tc.keys {
 				_, cmd = m.Update(k)
@@ -58,7 +60,7 @@ func TestTextInputModalKeys(t *testing.T) {
 			if cmd == nil {
 				t.Fatal("no result")
 			}
-			res, ok := cmd().(TextInputModalResultMsg)
+			res, ok := cmd().(dialog.TextInputResultMsg)
 			if !ok || res.Confirm != tc.confirm || !res.Close {
 				t.Fatalf("result = %+v, want confirm=%v", res, tc.confirm)
 			}

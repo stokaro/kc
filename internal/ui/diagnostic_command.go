@@ -185,7 +185,7 @@ func (a *App) askStopDiagnostic(run *diagnosticRun) tea.Cmd {
 	}}
 	modal := NewModal("Diagnostic", model)
 	a.modalManager.Register(diagnosticStopModal, modal)
-	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(inner.size()))
+	a.configureModalWindowFunc(modal, a.activePanel, "", a.contentWindow(inner.Size()))
 	a.showModal(diagnosticStopModal)
 	return nil
 }

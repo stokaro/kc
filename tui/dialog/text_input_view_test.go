@@ -1,4 +1,4 @@
-package ui
+package dialog
 
 import (
 	"strings"
@@ -6,7 +6,7 @@ import (
 )
 
 func TestTextInputViewNewlines(t *testing.T) {
-	m := NewTextInputModal(TextInputModalConfig{Title: "Test", Label: "Label", Description: "desc"})
+	m := NewTextInput(TextInputConfig{Title: "Test", Label: "Label", Description: "desc"})
 	m.SetDimensions(20, 6)
 	m.FocusInput()
 	m.SetValue("1234567890")

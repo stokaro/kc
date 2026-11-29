@@ -7,6 +7,7 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/stokaro/kc/tui/dialog"
 	"github.com/stokaro/kc/tui/styles"
 )
 
@@ -275,7 +276,7 @@ func (m *ScopePickerModel) View() tea.View {
 	}
 	empty := len(m.choices) == 0 && m.emptyText != ""
 	if empty {
-		for _, part := range wrapRow(" "+m.emptyText, m.width-1, 1) {
+		for _, part := range dialog.Wrap(" "+m.emptyText, m.width-1, 1) {
 			if len(lines) < m.listRows() {
 				lines = append(lines, row.Width(m.width).Render(truncateStringToWidth(part, m.width)))
 			}

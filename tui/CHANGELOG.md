@@ -31,6 +31,11 @@ version's heading.
   (`Window.Fit`, `Area`, `Manager.Resize`, `Manager.RefitActive`); and the
   optional content interfaces `Sizer`, `Refitter`, `FooterHints`,
   `FooterStatus`, `FooterCursor`, `Rules` and `EscapeHandler`.
+- `dialog`: the standard dialogs, formerly part of kc. `Question` is the
+  red Yes/No question; `TextInput` (`TextInputConfig`, `TextInputResult`,
+  `TextInputResultMsg`) is mc's input dialog with validation; `Confirm`
+  (`Confirmation`) confirms a change, with its details, notes and the
+  command that does the same. `Wrap` breaks a line at spaces.
 
 ## v0.2.0 - 2026-11-29
 
