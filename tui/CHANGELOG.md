@@ -12,6 +12,11 @@ version's heading.
 
 ## Unreleased
 
+## v0.4.0 - 2026-11-29
+
+Hooks that let a program with rules of its own run its screen through
+`app.Screen`, as kc now does. Nothing breaks callers of v0.3.0.
+
 ### Added
 
 - `app.Options.Terminal`: a shell the program made itself with `shell.New`,
