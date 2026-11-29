@@ -53,6 +53,7 @@ import (
 	"github.com/stokaro/kc/pkg/appconfig"
 	describe "github.com/stokaro/kc/pkg/describe"
 	"github.com/stokaro/kc/pkg/kubeconfig"
+	tuihelp "github.com/stokaro/kc/tui/help"
 	"github.com/stokaro/kc/tui/menubar"
 	viewpkg "github.com/stokaro/kc/tui/viewer"
 )
@@ -344,7 +345,7 @@ type App struct {
 	// startProblem is why kc started without a connection (no kubeconfig,
 	// no client for the start context), shown in the lists and in Info.
 	startProblem  listwidget.Notice
-	helpViewer    *HelpViewer
+	helpViewer    *tuihelp.Viewer
 	folderDirtyCh chan FolderDirtyMsg
 	// describeRenderers keeps one renderer per connection the panels
 	// hold; see describeRendererFor.
@@ -1165,16 +1166,16 @@ func (a *App) setupModals() {
 	a.modalManager.Register("copy_local", copyModal)
 	a.copyInput = copyModel
 
-	helpViewer := NewHelpViewer(help.Index)
-	helpModal := NewModal("Help", helpViewer)
+	helpWin := newHelpWindow(help.Index)
+	helpModal := NewModal("Help", helpWin)
 	helpModal.SetCloseOnSingleEsc(true)
-	helpViewer.SetClose(func() tea.Cmd {
+	helpWin.SetClose(func() tea.Cmd {
 		a.hideModalName(helpModalName)
 		return nil
 	})
 	a.modalManager.Register(helpModalName, helpModal)
 	a.modalManager.SetHelp(modalHelpPage, a.showHelp)
-	a.helpViewer = helpViewer
+	a.helpViewer = helpWin.Viewer
 }
 
 func (a *App) setupPanelInputs() {

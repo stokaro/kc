@@ -1,4 +1,4 @@
-package ui
+package help
 
 import (
 	"sync"
@@ -17,7 +17,7 @@ func TestHelpCodeBlocksAndViewerColorsShareTheRegistry(t *testing.T) {
 	t.Parallel()
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		renderHelpPage("```yaml\nkind: Pod\n```", 40)
+		renderPage("```yaml\nkind: Pod\n```", 40)
 	})
 	wg.Go(func() {
 		viewer.New("dracula").SetContent("kind: Pod\n", viewer.Metadata{Language: "yaml"})

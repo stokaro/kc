@@ -12,6 +12,13 @@ version's heading.
 
 ## Unreleased
 
+### Added
+
+- `help`, the F1 help viewer, formerly in kc: a `Book` of Markdown pages read
+  from an `fs.FS`, with `Search`, `SearchPage` and `Check`, and a `Viewer`
+  that shows it with mc's keys (Tab, Enter, F1, F2, F3, F7 to search, F10)
+  and link colors. The module now requires `charm.land/glamour/v2`.
+
 ## v0.1.0 - 2026-11-29
 
 The first version: the packages of kc that were already free of kc and

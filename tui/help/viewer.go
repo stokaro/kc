@@ -1,4 +1,4 @@
-package ui
+package help
 
 import (
 	"fmt"
@@ -12,93 +12,109 @@ import (
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/stokaro/kc/internal/help"
 	"github.com/stokaro/kc/tui/dialog"
 	uistyles "github.com/stokaro/kc/tui/styles"
 )
 
 // Like mc's help window, the text wraps at a fixed width however wide the
-// terminal is, and the window around it is centered.
+// terminal is, and the program centers the window around it.
 const (
-	helpTextWidth = 76
-	helpPadX      = 1 // blank columns between the frame and the text
-	// helpWindowWidth is the widest help window: text, padding and frame.
-	helpWindowWidth = helpTextWidth + 2*helpPadX + 2
+	// MaxTextWidth is the widest the text gets.
+	MaxTextWidth = 76
+	// padX is the blank columns between the window's frame and the text.
+	padX = 1
+	// WindowWidth is the widest window the viewer needs: the text, its
+	// padding and a frame of one column on each side.
+	WindowWidth = MaxTextWidth + 2*padX + 2
 )
 
 // Link markers: a page's links reach glamour as their text between these
 // two private-use runes, so the rendered lines say where each link went.
 const (
-	helpLinkOpen  = ""
-	helpLinkClose = ""
+	linkOpen  = ""
+	linkClose = ""
 )
 
 // mc's help colors: a link is black on cyan, the selected link white on
 // blue.
 var (
-	helpLinkStyle    = lipgloss.NewStyle().Background(lipgloss.Cyan).Foreground(lipgloss.Black)
-	helpLinkSelStyle = lipgloss.NewStyle().Background(lipgloss.Blue).Foreground(lipgloss.BrightWhite)
+	linkStyle    = lipgloss.NewStyle().Background(lipgloss.Cyan).Foreground(lipgloss.Black)
+	linkSelStyle = lipgloss.NewStyle().Background(lipgloss.Blue).Foreground(lipgloss.BrightWhite)
 )
 
-// helpSpan is the part of a link on one rendered line: columns
+// linkSpan is the part of a link on one rendered line: columns
 // [start, end) of the text, padding not counted.
-type helpSpan struct{ line, start, end int }
+type linkSpan struct{ line, start, end int }
 
-// helpLink is a link to another page; a link that wraps has a span per line.
-type helpLink struct {
-	target help.ID
-	spans  []helpSpan
+// pageLink is a link to another page; a link that wraps has a span per line.
+type pageLink struct {
+	target ID
+	spans  []linkSpan
 }
 
-// helpPlace is a page in the Prev history, with where the reader was. md
+// visit is a page in the Prev history, with where the reader was. md
 // holds a page that has no file, such as search results.
-type helpPlace struct {
-	page   help.ID
+type visit struct {
+	page   ID
 	md     string
 	scroll int
 	focus  int
 }
 
-// HelpViewer shows the help pages in a window. Tab moves between links,
-// Enter follows one, F3 goes back, F2 opens the index, F1 the page about
-// the help itself and F7 searches every page.
-type HelpViewer struct {
-	page help.ID
-	back []helpPlace
+// Viewer shows the pages of a book in a window, as mc's help does. Tab
+// moves between links, Enter follows one, F3 goes back, F2 opens the
+// index, F1 the page about the help itself, F7 searches every page and
+// F10 closes the window. It is a tea.Model; the program draws its View
+// inside a frame and passes it the keys and mouse events while the window
+// is open.
+type Viewer struct {
+	book *Book
+	page ID
+	back []visit
 	md   string
 	// query is the input line F7 opens on the last row of the window,
 	// while searching is true. It keeps the last text, selected.
 	query     dialog.Field
 	searching bool
 	lines     []string
-	links     []helpLink
+	links     []pageLink
 	focus     int // index into links, -1 for none
 	width     int // the content area inside the frame
 	height    int
 	scroll    int
 	wrap      int // the text width lines were rendered for
-	// close hides the window; F10 calls it (Esc is the modal's).
+	// close hides the window; F10 calls it. Esc belongs to the window
+	// around the viewer, see HandleEscape.
 	close func() tea.Cmd
 }
 
-// NewHelpViewer returns a viewer showing page.
-func NewHelpViewer(page help.ID) *HelpViewer {
-	v := &HelpViewer{focus: -1, query: dialog.NewInput(dialog.Normal(), "")}
+// FooterHint is a function key of the viewer's key bar and whether it
+// does something now.
+type FooterHint struct {
+	Key     string
+	Label   string
+	Enabled bool
+}
+
+// NewViewer returns a viewer of book showing page, or the index when book
+// has no such page.
+func NewViewer(book *Book, page ID) *Viewer {
+	v := &Viewer{book: book, focus: -1, query: dialog.NewInput(dialog.Normal(), "")}
 	v.show(page)
 	return v
 }
 
 // SetClose sets what F10 calls to close the window.
-func (v *HelpViewer) SetClose(f func() tea.Cmd) { v.close = f }
+func (v *Viewer) SetClose(f func() tea.Cmd) { v.close = f }
 
 // Init implements tea.Model.
-func (v *HelpViewer) Init() tea.Cmd { return nil }
+func (v *Viewer) Init() tea.Cmd { return nil }
 
 // Page returns the page shown.
-func (v *HelpViewer) Page() help.ID { return v.page }
+func (v *Viewer) Page() ID { return v.page }
 
 // Open shows page; F3 returns to the page shown before.
-func (v *HelpViewer) Open(page help.ID) {
+func (v *Viewer) Open(page ID) {
 	if page == v.page {
 		return
 	}
@@ -107,36 +123,36 @@ func (v *HelpViewer) Open(page help.ID) {
 }
 
 // remember puts the page shown on the Prev history.
-func (v *HelpViewer) remember() {
+func (v *Viewer) remember() {
 	if v.page == "" {
 		return
 	}
-	place := helpPlace{page: v.page, scroll: v.scroll, focus: v.focus}
-	if _, ok := help.Lookup(v.page); !ok {
-		place.md = v.md
+	last := visit{page: v.page, scroll: v.scroll, focus: v.focus}
+	if _, ok := v.book.Lookup(v.page); !ok || v.page == SearchID {
+		last.md = v.md
 	}
-	v.back = append(v.back, place)
+	v.back = append(v.back, last)
 }
 
 // Reset shows page with an empty history, as on a fresh F1.
-func (v *HelpViewer) Reset(page help.ID) {
+func (v *Viewer) Reset(page ID) {
 	v.back = nil
 	v.page = ""
 	v.searching = false
 	v.show(page)
 }
 
-func (v *HelpViewer) show(page help.ID) {
-	topic, ok := help.Lookup(page)
+func (v *Viewer) show(page ID) {
+	p, ok := v.book.Lookup(page)
 	if !ok {
-		topic, _ = help.Lookup(help.Index)
-		page = help.Index
+		p, _ = v.book.Lookup(Index)
+		page = Index
 	}
-	v.showMarkdown(page, topic.Markdown)
+	v.showMarkdown(page, p.Markdown)
 }
 
 // showMarkdown shows md as the page named page.
-func (v *HelpViewer) showMarkdown(page help.ID, md string) {
+func (v *Viewer) showMarkdown(page ID, md string) {
 	v.page = page
 	v.md = md
 	v.scroll = 0
@@ -149,7 +165,7 @@ func (v *HelpViewer) showMarkdown(page help.ID, md string) {
 }
 
 // Back returns to the previous page; it reports false when there is none.
-func (v *HelpViewer) Back() bool {
+func (v *Viewer) Back() bool {
 	if len(v.back) == 0 {
 		return false
 	}
@@ -167,7 +183,7 @@ func (v *HelpViewer) Back() bool {
 }
 
 // SetDimensions applies the content area inside the frame.
-func (v *HelpViewer) SetDimensions(w, h int) {
+func (v *Viewer) SetDimensions(w, h int) {
 	v.width = max(0, w)
 	v.height = max(0, h)
 	v.render()
@@ -175,25 +191,25 @@ func (v *HelpViewer) SetDimensions(w, h int) {
 }
 
 // TextWidth returns the width the text wraps at.
-func (v *HelpViewer) TextWidth() int {
+func (v *Viewer) TextWidth() int {
 	if v.width <= 0 {
-		return helpTextWidth
+		return MaxTextWidth
 	}
-	return max(1, min(helpTextWidth, v.width-2*helpPadX))
+	return max(1, min(MaxTextWidth, v.width-2*padX))
 }
 
-func (v *HelpViewer) render() {
+func (v *Viewer) render() {
 	wrap := v.TextWidth()
 	if wrap == v.wrap && v.lines != nil {
 		return
 	}
 	v.wrap = wrap
-	v.lines, v.links = renderHelpPage(v.md, wrap)
+	v.lines, v.links = renderPage(v.md, wrap)
 }
 
-// helpGlamourStyle is the light glamour style on the dialog colors, with
+// glamourStyle is the light glamour style on the dialog colors, with
 // no margin: the viewer pads the text itself.
-func helpGlamourStyle() gansi.StyleConfig {
+func glamourStyle() gansi.StyleConfig {
 	style := styles.LightStyleConfig
 	bg := uistyles.ColorModalBg
 	fg := uistyles.ColorModalFg
@@ -221,26 +237,26 @@ func helpGlamourStyle() gansi.StyleConfig {
 // viewers read that registry without it; a first draw later raced with
 // them.
 func init() { //nolint:gochecknoinits // chroma's style registry must be complete before goroutines read it, see above
-	renderHelpPage("```\nkc\n```", helpTextWidth)
+	renderPage("```\ninit\n```", MaxTextWidth)
 }
 
-// renderHelpPage renders md at width and returns its lines and links.
-func renderHelpPage(md string, width int) ([]string, []helpLink) {
-	src := markHelpLinks(strings.TrimSpace(md))
+// renderPage renders md at width and returns its lines and links.
+func renderPage(md string, width int) ([]string, []pageLink) {
+	src := markLinks(strings.TrimSpace(md))
 	out := src
-	renderer, err := glamour.NewTermRenderer(glamour.WithStyles(helpGlamourStyle()), glamour.WithWordWrap(width))
+	renderer, err := glamour.NewTermRenderer(glamour.WithStyles(glamourStyle()), glamour.WithWordWrap(width))
 	if err == nil {
 		if r, rErr := renderer.Render(src); rErr == nil {
 			out = r
 		}
 	}
 	raw := strings.Split(strings.Trim(out, "\n"), "\n")
-	return collectHelpLinks(raw, md)
+	return collectLinks(raw, md)
 }
 
-// markHelpLinks replaces each link to a page by its text between the link
+// markLinks replaces each link to a page by its text between the link
 // markers, and any other link by its text. Code blocks stay as they are.
-func markHelpLinks(md string) string {
+func markLinks(md string) string {
 	lines := strings.Split(md, "\n")
 	fenced := false
 	for i, line := range lines {
@@ -251,9 +267,9 @@ func markHelpLinks(md string) string {
 		if fenced {
 			continue
 		}
-		lines[i] = help.ReplaceLinks(line, func(text, dest string) string {
-			if _, ok := help.TargetOf(dest); ok {
-				return helpLinkOpen + text + helpLinkClose
+		lines[i] = ReplaceLinks(line, func(text, dest string) string {
+			if _, ok := TargetOf(dest); ok {
+				return linkOpen + text + linkClose
 			}
 			return text
 		})
@@ -261,15 +277,15 @@ func markHelpLinks(md string) string {
 	return strings.Join(lines, "\n")
 }
 
-// collectHelpLinks removes the link markers from the rendered lines and
+// collectLinks removes the link markers from the rendered lines and
 // records where each link sits. md gives the targets, in the same order.
-func collectHelpLinks(raw []string, md string) ([]string, []helpLink) {
-	var targets []help.ID
-	for _, l := range help.Links(md) {
+func collectLinks(raw []string, md string) ([]string, []pageLink) {
+	var targets []ID
+	for _, l := range Links(md) {
 		targets = append(targets, l.Target)
 	}
 	lines := make([]string, len(raw))
-	var links []helpLink
+	var links []pageLink
 	open := false
 	for n, line := range raw {
 		plain := ansi.Strip(line)
@@ -281,37 +297,37 @@ func collectHelpLinks(raw []string, md string) ([]string, []helpLink) {
 		}
 		rest := plain
 		for rest != "" {
-			i := strings.IndexAny(rest, helpLinkOpen+helpLinkClose)
+			i := strings.IndexAny(rest, linkOpen+linkClose)
 			if i < 0 {
 				col += ansi.StringWidth(rest)
 				break
 			}
 			col += ansi.StringWidth(rest[:i])
-			marker := rest[i : i+len(helpLinkOpen)]
-			rest = rest[i+len(helpLinkOpen):]
-			if marker == helpLinkOpen {
+			marker := rest[i : i+len(linkOpen)]
+			rest = rest[i+len(linkOpen):]
+			if marker == linkOpen {
 				open = true
 				spanStart = col
-				var target help.ID
+				var target ID
 				if len(links) < len(targets) {
 					target = targets[len(links)]
 				}
-				links = append(links, helpLink{target: target})
+				links = append(links, pageLink{target: target})
 				continue
 			}
 			if open && len(links) > 0 && spanStart >= 0 {
 				last := &links[len(links)-1]
-				last.spans = append(last.spans, helpSpan{line: n, start: spanStart, end: col})
+				last.spans = append(last.spans, linkSpan{line: n, start: spanStart, end: col})
 			}
 			open = false
 			spanStart = -1
 		}
 		if open && len(links) > 0 && spanStart >= 0 && col > spanStart {
 			last := &links[len(links)-1]
-			last.spans = append(last.spans, helpSpan{line: n, start: spanStart, end: col})
+			last.spans = append(last.spans, linkSpan{line: n, start: spanStart, end: col})
 		}
-		line = strings.ReplaceAll(line, helpLinkOpen, "")
-		lines[n] = strings.ReplaceAll(line, helpLinkClose, "")
+		line = strings.ReplaceAll(line, linkOpen, "")
+		lines[n] = strings.ReplaceAll(line, linkClose, "")
 	}
 	if len(lines) == 0 {
 		lines = []string{""}
@@ -319,22 +335,24 @@ func collectHelpLinks(raw []string, md string) ([]string, []helpLink) {
 	return lines, links
 }
 
-func (v *HelpViewer) clampScroll() {
+func (v *Viewer) clampScroll() {
 	maxScroll := max(len(v.lines)-max(1, v.textHeight()), 0)
-	v.scroll = clampInt(v.scroll, 0, maxScroll)
+	v.scroll = min(max(v.scroll, 0), maxScroll)
 }
 
 // textHeight is the number of rows the page has: the last row shows the
 // search text while it is typed.
-func (v *HelpViewer) textHeight() int {
+func (v *Viewer) textHeight() int {
 	if v.searching {
 		return max(0, v.height-1)
 	}
 	return v.height
 }
 
-// HandleModalEscape ends a search instead of closing the window.
-func (v *HelpViewer) HandleModalEscape(tea.KeyMsg) (bool, tea.Cmd) {
+// HandleEscape ends a search and reports true. Without a search it
+// reports false, and the window around the viewer handles Esc, usually by
+// closing.
+func (v *Viewer) HandleEscape(tea.KeyMsg) (bool, tea.Cmd) {
 	if !v.searching {
 		return false, nil
 	}
@@ -347,31 +365,31 @@ const searchLabel = " Search: "
 
 // startSearch opens the search line with the last text selected, so a
 // typed key replaces it and a cursor key keeps it for editing.
-func (v *HelpViewer) startSearch() tea.Cmd {
+func (v *Viewer) startSearch() tea.Cmd {
 	v.searching = true
 	v.query.SetValue(v.query.Value())
 	v.clampScroll()
 	return v.query.Focus()
 }
 
-func (v *HelpViewer) endSearch() {
+func (v *Viewer) endSearch() {
 	v.searching = false
 	v.query.Blur()
 	v.clampScroll()
 }
 
 // searchKey handles a key or a paste while the search line is open: Enter
-// shows the pages that hold the text, Esc (HandleModalEscape), C-c or C-g
+// shows the pages that hold the text, Esc (HandleEscape), C-c or C-g
 // ends the search, F10 still closes the window, and the input line takes
 // the rest.
-func (v *HelpViewer) searchKey(msg tea.Msg) tea.Cmd {
+func (v *Viewer) searchKey(msg tea.Msg) tea.Cmd {
 	if key, ok := msg.(tea.KeyMsg); ok {
 		switch key.String() {
 		case "enter":
 			v.endSearch()
 			if q := strings.TrimSpace(v.query.Value()); q != "" {
 				v.remember()
-				v.showMarkdown(help.SearchID, help.SearchPage(q))
+				v.showMarkdown(SearchID, v.book.SearchPage(q))
 			}
 			return nil
 		case "ctrl+c", "ctrl+g":
@@ -391,7 +409,7 @@ func (v *HelpViewer) searchKey(msg tea.Msg) tea.Cmd {
 }
 
 // Update handles the keys and the mouse.
-func (v *HelpViewer) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (v *Viewer) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
 	case tea.KeyMsg:
 		if v.searching {
@@ -412,7 +430,7 @@ func (v *HelpViewer) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseReleaseMsg:
 		if m.Mouse().Button == tea.MouseLeft {
 			mouse := m.Mouse()
-			if i := v.linkAt(mouse.X-helpPadX, mouse.Y+v.scroll); i >= 0 {
+			if i := v.linkAt(mouse.X-padX, mouse.Y+v.scroll); i >= 0 {
 				v.focus = i
 				v.follow()
 			}
@@ -421,7 +439,7 @@ func (v *HelpViewer) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return v, nil
 }
 
-func (v *HelpViewer) handleKey(key string) tea.Cmd {
+func (v *Viewer) handleKey(key string) tea.Cmd {
 	switch key {
 	case "up", "k":
 		v.scrollBy(-1)
@@ -445,9 +463,9 @@ func (v *HelpViewer) handleKey(key string) tea.Cmd {
 	case "f3", "backspace", "ctrl+h", "left", "h":
 		v.Back()
 	case "f2":
-		v.Open(help.Index)
+		v.Open(Index)
 	case "f1":
-		v.Open(help.Help)
+		v.Open(Help)
 	case "f7", "/":
 		return v.startSearch()
 	case "f10", "q":
@@ -458,7 +476,7 @@ func (v *HelpViewer) handleKey(key string) tea.Cmd {
 	return nil
 }
 
-func (v *HelpViewer) follow() {
+func (v *Viewer) follow() {
 	if v.focus < 0 || v.focus >= len(v.links) || !v.linkVisible(v.focus) {
 		return
 	}
@@ -468,7 +486,7 @@ func (v *HelpViewer) follow() {
 }
 
 // moveFocus selects the next or previous link and scrolls to it.
-func (v *HelpViewer) moveFocus(delta int) {
+func (v *Viewer) moveFocus(delta int) {
 	if len(v.links) == 0 {
 		return
 	}
@@ -492,7 +510,7 @@ func (v *HelpViewer) moveFocus(delta int) {
 	v.clampScroll()
 }
 
-func (v *HelpViewer) firstVisibleLink(delta int) int {
+func (v *Viewer) firstVisibleLink(delta int) int {
 	idx := -1
 	for i := range v.links {
 		if v.linkVisible(i) {
@@ -514,7 +532,7 @@ func (v *HelpViewer) firstVisibleLink(delta int) int {
 	return 0
 }
 
-func (v *HelpViewer) linkVisible(i int) bool {
+func (v *Viewer) linkVisible(i int) bool {
 	h := v.textHeight()
 	if h <= 0 {
 		return true
@@ -528,7 +546,7 @@ func (v *HelpViewer) linkVisible(i int) bool {
 }
 
 // linkAt returns the link at text column x of rendered line y, or -1.
-func (v *HelpViewer) linkAt(x, y int) int {
+func (v *Viewer) linkAt(x, y int) int {
 	for i, l := range v.links {
 		for _, s := range l.spans {
 			if s.line == y && x >= s.start && x < s.end {
@@ -539,21 +557,21 @@ func (v *HelpViewer) linkAt(x, y int) int {
 	return -1
 }
 
-func (v *HelpViewer) pageSize() int { return max(1, v.textHeight()-1) }
+func (v *Viewer) pageSize() int { return max(1, v.textHeight()-1) }
 
-func (v *HelpViewer) scrollBy(delta int) {
+func (v *Viewer) scrollBy(delta int) {
 	v.scroll += delta
 	v.clampScroll()
 }
 
 // View renders the visible lines with the links in their colors.
-func (v *HelpViewer) View() tea.View {
+func (v *Viewer) View() tea.View {
 	if v.width <= 0 || v.height <= 0 {
 		return tea.NewView("")
 	}
 	wrap := v.TextWidth()
-	pad := strings.Repeat(" ", helpPadX)
-	right := max(0, v.width-wrap-helpPadX)
+	pad := strings.Repeat(" ", padX)
+	right := max(0, v.width-wrap-padX)
 	buf := make([]string, v.height)
 	for i := range v.textHeight() {
 		n := v.scroll + i
@@ -566,7 +584,7 @@ func (v *HelpViewer) View() tea.View {
 	var cursor *tea.Cursor
 	if v.searching {
 		label := ansi.StringWidth(searchLabel)
-		v.query.SetWidth(max(1, v.width-label-helpPadX-1))
+		v.query.SetWidth(max(1, v.width-label-padX-1))
 		line := wrapWithModalColors(searchLabel) + v.query.View()
 		buf[v.height-1] = line + wrapWithModalColors(strings.Repeat(" ", max(0, v.width-ansi.StringWidth(line))))
 		if c := v.query.Cursor(); c != nil {
@@ -579,8 +597,8 @@ func (v *HelpViewer) View() tea.View {
 }
 
 // styleLinks paints the links on line n.
-func (v *HelpViewer) styleLinks(n int, line string) string {
-	var spans []helpSpan
+func (v *Viewer) styleLinks(n int, line string) string {
+	var spans []linkSpan
 	var selected []bool
 	for i, l := range v.links {
 		for _, s := range l.spans {
@@ -600,9 +618,9 @@ func (v *HelpViewer) styleLinks(n int, line string) string {
 			continue
 		}
 		b.WriteString(ansi.Cut(line, col, s.start))
-		style := helpLinkStyle
+		style := linkStyle
 		if selected[i] {
-			style = helpLinkSelStyle
+			style = linkSelStyle
 		}
 		b.WriteString(style.Render(ansi.Strip(ansi.Cut(line, s.start, s.end))))
 		col = s.end
@@ -620,17 +638,21 @@ func padTo(line string, width int) string {
 	return line + strings.Repeat(" ", width-w)
 }
 
-// FooterHints is the help window's own key bar, as in mc.
-func (v *HelpViewer) FooterHints() []FooterHint {
+// FooterHints is the viewer's own key bar, as in mc's help: F1, F2, F3,
+// F7 and F10, each enabled when it does something on the page shown. The
+// program draws it under the window.
+func (v *Viewer) FooterHints() []FooterHint {
 	return []FooterHint{
-		{Key: "F1", Label: "Help", Enabled: v.page != help.Help},
-		{Key: "F2", Label: "Index", Enabled: v.page != help.Index},
+		{Key: "F1", Label: "Help", Enabled: v.page != Help},
+		{Key: "F2", Label: "Index", Enabled: v.page != Index},
 		{Key: "F3", Label: "Prev", Enabled: len(v.back) > 0},
 		{Key: "F7", Label: "Search", Enabled: !v.searching},
 		{Key: "F10", Label: "Quit", Enabled: true},
 	}
 }
 
+// wrapWithModalColors draws s in the dialog colors, and puts them back
+// after each reset inside s.
 func wrapWithModalColors(s string) string {
 	bgSeq := ansiBackgroundSeq(uistyles.ColorModalBg)
 	fgSeq := ansiForegroundSeq(uistyles.ColorModalFg)
