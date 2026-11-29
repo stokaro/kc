@@ -17,7 +17,7 @@ func TestFailedCdKeepsNamespace(t *testing.T) {
 	nav, path := app.leftNav, app.leftPanel.GetCurrentPath()
 
 	cmd := cdOnShellLine(t, app, "cd -n "+nsB+" nope")
-	if toast := findToast(cmd); toast == nil || toast.text != `cd: unknown resource type "nope"` {
+	if toast := findToast(cmd); toast == nil || toast.Text != `cd: unknown resource type "nope"` {
 		t.Fatalf("toast = %+v, want the unknown type error", toast)
 	}
 	if app.leftNav != nav || app.panelScope[0] != nsA {

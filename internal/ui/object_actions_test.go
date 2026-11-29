@@ -116,7 +116,7 @@ func runUntil[T any](cmd tea.Cmd) (T, bool) {
 		case tea.BatchMsg:
 			queue = append(queue, msg...)
 		case busyDoneMsg:
-			if m, ok := msg.msg.(T); ok {
+			if m, ok := msg.Msg.(T); ok {
 				return m, true
 			}
 		}

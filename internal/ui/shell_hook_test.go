@@ -268,8 +268,8 @@ func (l *appLoop) enterLine(s string) {
 func (l *appLoop) expectNotice(text string, red bool) {
 	l.t.Helper()
 	l.untilShown(10*time.Second, "the notice "+text, l.toastSaid(text))
-	if m, _ := l.lastToast(); m.info == red {
-		l.t.Fatalf("notice %q: info %v, want red %v", text, m.info, red)
+	if m, _ := l.lastToast(); m.Info == red {
+		l.t.Fatalf("notice %q: info %v, want red %v", text, m.Info, red)
 	}
 }
 

@@ -469,8 +469,8 @@ func (d *dashboardState) stopEngine() {
 // dashboardScreen is the dashboard and its key bar, without dialogs.
 func (a *App) dashboardScreen() string {
 	bottom := a.dashboardBar().Render(a.width)
-	if a.toastActive && !a.toastOnCommandLine() {
-		bottom = renderToast(a.toastText, a.toastInfo, a.width)
+	if a.toast.Visible() && !a.toastOnCommandLine() {
+		bottom = a.toast.View(a.width)
 	}
 	return a.overlayMenuBar(a.dash.model.View() + "\n" + bottom)
 }

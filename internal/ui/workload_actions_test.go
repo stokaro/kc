@@ -74,7 +74,7 @@ func collect(cmd tea.Cmd) []tea.Msg {
 		}
 		return out
 	case busyDoneMsg:
-		return []tea.Msg{m.msg}
+		return []tea.Msg{m.Msg}
 	case nil:
 		return nil
 	}
@@ -171,7 +171,7 @@ func TestWorkloadConfirmRunsOnce(t *testing.T) {
 	var toast string
 	for _, m := range rest {
 		if s, ok := m.(showToastMsg); ok {
-			toast = s.text
+			toast = s.Text
 		}
 	}
 	if toast != "Set to 7" {
@@ -196,7 +196,7 @@ func TestWorkloadChangeRefusedInReadOnlyMode(t *testing.T) {
 	var toast string
 	for _, m := range rest {
 		if s, ok := m.(showToastMsg); ok {
-			toast = s.text
+			toast = s.Text
 		}
 	}
 	if want := "Read-only mode: Set to 7 is disabled"; toast != want {
@@ -249,7 +249,7 @@ func TestWorkloadRollbackPicksThenConfirms(t *testing.T) {
 func TestWorkloadPrepareErrorShowsToast(t *testing.T) {
 	app := newWorkloadTestApp(t)
 	rest := deliver(t, app, []tea.Msg{workloadStepMsg{err: fmt.Errorf("can't restart paused deployment web"), ask: true}})
-	if len(rest) != 1 || !strings.Contains(rest[0].(showToastMsg).text, "paused") {
+	if len(rest) != 1 || !strings.Contains(rest[0].(showToastMsg).Text, "paused") {
 		t.Fatalf("messages = %#v, want one failure toast", rest)
 	}
 	if app.modalManager.IsVisible() {

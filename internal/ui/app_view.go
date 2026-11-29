@@ -222,11 +222,8 @@ func (a *App) renderMainView() (string, *tea.Cursor) {
 	combinedView := lipgloss.JoinVertical(lipgloss.Left, parts...)
 
 	// Busy overlay: show a small 2x2 ASCII animation centered over the main view
-	if a.busyActive {
-		ov := a.renderBusyOverlay()
-		if ov != "" {
-			combinedView = overlay.Composite(ov, combinedView, overlay.Center, overlay.Center, 0, 0)
-		}
+	if ov := a.busy.View(); ov != "" {
+		combinedView = overlay.Composite(ov, combinedView, overlay.Center, overlay.Center, 0, 0)
 	}
 
 	// Adjust cursor position for the combined view.
@@ -251,21 +248,6 @@ func (a *App) renderMainView() (string, *tea.Cursor) {
 	}
 
 	return combinedView, nil
-}
-
-// renderBusyOverlay returns a small 2x2 ASCII animation based on busyFrame.
-func (a *App) renderBusyOverlay() string {
-	// 2x2 ASCII frames: cross and bar alternation
-	frames := []string{
-		"\\/\n/\\", // star
-		"||\n||",
-		"/\\\n\\/",
-		"--\n--",
-	}
-	f := frames[a.busyFrame%len(frames)]
-	// Add a faint box/spacing around for visibility (optional)
-	st := lipgloss.NewStyle().Bold(true).Foreground(lipgloss.White).Background(lipgloss.Color("238")).Padding(0, 1)
-	return st.Render(f)
 }
 
 // renderTerminalArea renders the inline shell area in the main view
@@ -343,9 +325,9 @@ func (a *App) renderFunctionKeys() string {
 func (a *App) functionBarState() functionBarState {
 	state := functionBarState{
 		Width:        a.width,
-		ToastActive:  a.toastActive && !a.toastOnCommandLine(),
-		ToastText:    a.toastText,
-		ToastInfo:    a.toastInfo,
+		ToastActive:  a.toast.Visible() && !a.toastOnCommandLine(),
+		ToastText:    a.toast.Text(),
+		ToastInfo:    a.toast.Info(),
 		ShowTerminal: a.showTerminal,
 		ActivePanel:  a.activePanel,
 		Prefix:       a.prefixes.Marker(),
@@ -366,7 +348,7 @@ func (a *App) functionBarState() functionBarState {
 //
 //nolint:gocyclo // one short case per function key
 func (a *App) handleFunctionKeyClick(x int) tea.Cmd {
-	if a.toastActive && !a.toastOnCommandLine() {
+	if a.toast.Visible() && !a.toastOnCommandLine() {
 		return nil
 	}
 	if !a.showTerminal {

@@ -31,7 +31,7 @@ func TestRereadDescribePanelAsksItsWidget(t *testing.T) {
 	}
 	// A local file is not an object: there is nothing to describe.
 	_, cmd = a.Update(done)
-	if toast := findToast(cmd); toast == nil || toast.text != panelcontent.NothingToReread {
+	if toast := findToast(cmd); toast == nil || toast.Text != panelcontent.NothingToReread {
 		t.Fatalf("toast = %+v, want %q", toast, panelcontent.NothingToReread)
 	}
 }
@@ -76,7 +76,7 @@ func pressReread(t *testing.T, a *App) string {
 	if toast == nil {
 		return ""
 	}
-	return toast.text
+	return toast.Text
 }
 
 func TestRereadLocalPanelListsNewFileAndKeepsCursor(t *testing.T) {
@@ -190,7 +190,7 @@ func TestRereadMenuEntry(t *testing.T) {
 	}
 	a.activePanel = 1
 	toast := findToast(entry.Run())
-	if toast == nil || toast.text != "Reread" {
+	if toast == nil || toast.Text != "Reread" {
 		t.Fatalf("toast = %+v, want Reread", toast)
 	}
 	if a.activePanel != 0 {
@@ -239,7 +239,7 @@ func TestRereadF3ViewerKeepsScroll(t *testing.T) {
 		t.Fatal("C-r in the viewer read nothing")
 	}
 	_, cmd = a.Update(msg)
-	if toast := findToast(cmd); toast == nil || toast.text != "Reread" {
+	if toast := findToast(cmd); toast == nil || toast.Text != "Reread" {
 		t.Fatalf("toast = %+v, want Reread", toast)
 	}
 	if !strings.Contains(view.inner.PlainText(), "rewritten first line") {

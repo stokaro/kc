@@ -56,6 +56,7 @@ import (
 	tuikeys "github.com/stokaro/kc/tui/keys"
 	"github.com/stokaro/kc/tui/menubar"
 	tuimodal "github.com/stokaro/kc/tui/modal"
+	tuitoast "github.com/stokaro/kc/tui/toast"
 	viewpkg "github.com/stokaro/kc/tui/viewer"
 )
 
@@ -239,20 +240,13 @@ type App struct {
 	lastClickTime  time.Time
 	lastClickPanel int
 	lastClickRowID string
-	// Busy spinner state (lightweight, non-intrusive)
-	busyActive bool
-	busyLabel  string
-	busyFrame  int
-	busyToken  int
-	// Toast notification state (auto-dismiss)
-	toastActive bool
-	toastText   string
-	toastInfo   bool
-	toastUntil  time.Time
-	// messages are the toasts the message log keeps, oldest first.
-	messages []loggedMessage
+	// busy is the busy marker of withBusy work.
+	busy tuitoast.Busy
+	// toast is the toast notification (auto-dismiss) and the message log
+	// behind it.
+	toast tuitoast.Toast
 	// Logger that emits toasts on errors with rate limiting
-	toastLogger *ToastLogger
+	toastLogger *tuitoast.Limiter
 
 	// execProcess hands the terminal to an external program, such as the
 	// editor F4 opens on a local file. Tests replace tea.ExecProcess.
@@ -411,7 +405,7 @@ func NewApp() *App {
 	app.leftPanel = NewPanel("", app.cfg)
 	app.rightPanel = NewPanel("", app.cfg)
 	app.terminal.SetLogger(ctrllog.FromContext(app.ctx).WithName("terminal"))
-	app.toastLogger = NewToastLogger(app, 2*time.Second)
+	app.toastLogger = tuitoast.NewLimiter(2 * time.Second)
 	app.leftPanel.SetCommandFocusHandler(func(f bool) tea.Cmd { return app.onCommandFocusChanged(0, f) })
 	app.rightPanel.SetCommandFocusHandler(func(f bool) tea.Cmd { return app.onCommandFocusChanged(1, f) })
 	app.leftPanel.SetMessagePoster(app.postFromPanel(0))

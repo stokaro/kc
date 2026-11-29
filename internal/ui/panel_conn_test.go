@@ -104,7 +104,7 @@ func TestStampOriginWrapsPanelRequests(t *testing.T) {
 	cmd := p.stampOrigin(func() tea.Msg {
 		return tea.BatchMsg{
 			func() tea.Msg { return req },
-			func() tea.Msg { return showToastMsg{text: "x"} },
+			func() tea.Msg { return showToastMsg{Text: "x"} },
 		}
 	})
 	batch, ok := cmd().(tea.BatchMsg)
@@ -173,7 +173,7 @@ func TestNetworkPolicyCheckNeedsOneCluster(t *testing.T) {
 	}
 	cmd := app.explainNetworkPolicy()
 	toast, ok := cmd().(showToastMsg)
-	if !ok || !strings.Contains(toast.text, "one cluster") || !strings.Contains(toast.text, "dev") || !strings.Contains(toast.text, "prod") {
+	if !ok || !strings.Contains(toast.Text, "one cluster") || !strings.Contains(toast.Text, "dev") || !strings.Contains(toast.Text, "prod") {
 		t.Fatalf("C-x n across clusters = %#v, want a refusal naming dev and prod", cmd())
 	}
 }
@@ -262,7 +262,7 @@ func toastText(t *testing.T, cmd tea.Cmd) string {
 		return ""
 	}
 	if toast, ok := cmd().(showToastMsg); ok {
-		return toast.text
+		return toast.Text
 	}
 	return ""
 }

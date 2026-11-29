@@ -20,6 +20,7 @@
 //   - menubar: the F9 pull-down menu bar.
 //   - keys: the function key bar, the Esc and C-x prefixes, key names in
 //     mc notation and a key map.
+//   - toast: the bottom line toast, the busy marker and the message log.
 //   - viewer: the F3 text viewer, for text in memory and for paged files.
 //   - help: the F1 help, a book of linked Markdown pages with search.
 //   - pagedfile: block-wise reading of files too large for memory.

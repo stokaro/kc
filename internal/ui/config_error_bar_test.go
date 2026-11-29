@@ -186,16 +186,16 @@ func TestConfigErrorStaysOnScreen(t *testing.T) {
 	}
 
 	// A toast covers the command line, not the bar, and the bar stays
-	// after the toast has gone.
-	model, _ := app.Update(showToastMsg{text: "Saved as defaults", ttl: time.Second, info: true})
+	// after the toast has gone. Its time is up already, so it stays only
+	// until the next tick.
+	model, _ := app.Update(showToastMsg{Text: "Saved as defaults", TTL: -time.Second, Info: true})
 	app = model.(*App)
 	if got := screenText(app); !strings.Contains(got, "Saved as defaults") || !strings.Contains(got, want) {
 		t.Fatalf("with a toast, the screen is:\n%s", strings.Join(screenLines(app), "\n"))
 	}
-	app.toastUntil = time.Now().Add(-time.Second)
 	model, _ = app.Update(toastTickMsg{})
 	app = model.(*App)
-	if app.toastActive {
+	if app.toast.Visible() {
 		t.Fatal("the toast did not go away")
 	}
 	if got := screenText(app); !strings.Contains(got, want) {

@@ -164,7 +164,7 @@ exit 0
 	if l.quits != 0 {
 		t.Fatalf("kc quit %d times when its shell exited", l.quits)
 	}
-	if len(l.toasts) != 1 || l.toasts[0].text != "The shell exited; kc started a new one." || !l.toasts[0].info {
+	if len(l.toasts) != 1 || l.toasts[0].Text != "The shell exited; kc started a new one." || !l.toasts[0].Info {
 		t.Fatalf("toasts %+v, want one notice of the restart", l.toasts)
 	}
 	if got := countStarts(t, dir); got != 2 {
@@ -214,12 +214,12 @@ exit 3
 	if strings.Contains(line, "\n") || lipgloss.Width(line) != 60 || !strings.HasPrefix(line, "The shell ") || !strings.HasSuffix(line, "…") {
 		t.Fatalf("shell line %q, want the status cut to 60 columns", line)
 	}
-	if len(l.toasts) == 0 || l.toasts[len(l.toasts)-1].text != want || l.toasts[len(l.toasts)-1].info {
+	if len(l.toasts) == 0 || l.toasts[len(l.toasts)-1].Text != want || l.toasts[len(l.toasts)-1].Info {
 		t.Fatalf("toasts %+v, want the red stop notice last", l.toasts)
 	}
 	backoff := 0
 	for _, toast := range l.toasts {
-		if strings.Contains(toast.text, "kc starts a new one in") {
+		if strings.Contains(toast.Text, "kc starts a new one in") {
 			backoff++
 		}
 	}
@@ -260,7 +260,7 @@ func TestShellExitInFullScreenReturnsToPanels(t *testing.T) {
 	// for its output and its end.
 	_ = app.terminal.Close()
 	toasts := collectMsgs[showToastMsg](cmd)
-	if len(toasts) != 1 || toasts[0].text != "The shell exited (exit status 1); kc started a new one." {
+	if len(toasts) != 1 || toasts[0].Text != "The shell exited (exit status 1); kc started a new one." {
 		t.Fatalf("toasts %+v", toasts)
 	}
 	if collectMsgs[tea.QuitMsg](cmd) != nil {

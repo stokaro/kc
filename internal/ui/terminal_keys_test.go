@@ -348,7 +348,7 @@ func TestOptionCharacterShowsAHintOnce(t *testing.T) {
 	hints := func(msgs []tea.Msg) int {
 		n := 0
 		for _, m := range msgs {
-			if t, ok := m.(showToastMsg); ok && t.text == optionMetaHintText {
+			if t, ok := m.(showToastMsg); ok && t.Text == optionMetaHintText {
 				n++
 			}
 		}

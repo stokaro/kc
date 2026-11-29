@@ -248,7 +248,7 @@ func TestKubectlEditSuccessShowsResultLine(t *testing.T) {
 			}
 			_, cmd := app.Update(finished)
 			toast := findToast(cmd)
-			if toast == nil || toast.text != tc.want || !toast.info {
+			if toast == nil || toast.Text != tc.want || !toast.Info {
 				t.Fatalf("toast = %+v, want the info line %q", toast, tc.want)
 			}
 			if app.modalManager.IsVisible() {

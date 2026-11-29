@@ -86,7 +86,7 @@ func TestPortForwardRowStopsWithF8(t *testing.T) {
 			}
 			if cmd := app.handleConfirmResult(confirmResultMsg{ok: true}); cmd != nil {
 				if toast, ok := cmd().(showToastMsg); ok {
-					t.Fatalf("confirming showed %q", toast.text)
+					t.Fatalf("confirming showed %q", toast.Text)
 				}
 			}
 			if reg.Len() != 0 {
@@ -107,7 +107,7 @@ func TestPortForwardKeyNeedsATarget(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("no feedback for a row that cannot forward")
 	}
-	if msg, ok := cmd().(showToastMsg); !ok || !strings.Contains(msg.text, "pods, containers and services") {
+	if msg, ok := cmd().(showToastMsg); !ok || !strings.Contains(msg.Text, "pods, containers and services") {
 		t.Fatalf("message = %#v, want a toast naming what can forward", msg)
 	}
 

@@ -28,6 +28,6 @@ func TestDialogDrawsThePanelsLive(t *testing.T) {
 	}
 
 	// The screen behind the dialog changes while the dialog stays open.
-	a.Update(showToastMsg{text: news, ttl: time.Minute, info: true})
+	a.Update(showToastMsg{Text: news, TTL: time.Minute, Info: true})
 	requireDrawn(t, dialogScreen(t, a), news, "Drain")
 }

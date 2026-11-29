@@ -147,7 +147,7 @@ func TestDiagnosticPickAgainStopsTheRun(t *testing.T) {
 		t.Fatalf("a stopped run opens no report")
 	}
 	toasts := collectMsgs[showToastMsg](after)
-	if len(toasts) != 1 || toasts[0].text != "KRR: stopped" {
+	if len(toasts) != 1 || toasts[0].Text != "KRR: stopped" {
 		t.Fatalf("toasts = %+v", toasts)
 	}
 	if len(app.diagnostics.runs) != 0 {
@@ -166,7 +166,7 @@ func TestDiagnosticMissingToolIsUnavailable(t *testing.T) {
 		t.Fatalf("a missing tool must not run, got %+v", got)
 	}
 	toasts := collectMsgs[showToastMsg](cmd)
-	if len(toasts) != 1 || !strings.Contains(toasts[0].text, "kc-no-such-tool-198 is not installed or not in PATH; kc does not install tools") {
+	if len(toasts) != 1 || !strings.Contains(toasts[0].Text, "kc-no-such-tool-198 is not installed or not in PATH; kc does not install tools") {
 		t.Fatalf("toasts = %+v", toasts)
 	}
 }

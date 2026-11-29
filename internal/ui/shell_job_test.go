@@ -346,7 +346,7 @@ func TestShellJobOnCommandLine(t *testing.T) {
 	}
 	app.showTerminal = false
 	got := toasts(shellJobMsg{gen: 3, view: shellJobView{done: shellDone{seq: 2, haveStatus: true, status: 1, lastLine: "error: boom"}}})
-	if len(got) != 1 || got[0].info || got[0].text != "exit 1 · error: boom · C-o shows all" {
+	if len(got) != 1 || got[0].Info || got[0].Text != "exit 1 · error: boom · C-o shows all" {
 		t.Fatalf("toasts %+v, want the red exit notice", got)
 	}
 	if line := ansi.Strip(app.renderCommandLine()); strings.Contains(line, "running") {
@@ -385,7 +385,7 @@ func (l *appLoop) lastToast() (showToastMsg, bool) {
 func (l *appLoop) toastTexts() []string {
 	texts := make([]string, 0, len(l.toasts))
 	for _, m := range l.toasts {
-		texts = append(texts, m.text)
+		texts = append(texts, m.Text)
 	}
 	return texts
 }
@@ -393,7 +393,7 @@ func (l *appLoop) toastTexts() []string {
 func (l *appLoop) toastSaid(text string) func() bool {
 	return func() bool {
 		m, ok := l.lastToast()
-		return ok && m.text == text
+		return ok && m.Text == text
 	}
 }
 
@@ -456,7 +456,7 @@ done
 
 	l.typeLine("kubectl get nosuchthing")
 	l.until(10*time.Second, "the exit status", l.toastSaid(`exit 1 · error: the server doesn't have a resource type "nosuchthing" · C-o shows all`))
-	if m, _ := l.lastToast(); m.info {
+	if m, _ := l.lastToast(); m.Info {
 		t.Fatal("exit 1 showed as information, not in red")
 	}
 
@@ -465,7 +465,7 @@ done
 		return strings.HasPrefix(l.commandLine(), " running: kubectl get pods -w · C-o view · C-c stop")
 	})
 	l.until(10*time.Second, "exit 0", l.toastSaid("exit 0 · web-0   1/1   Running · C-o shows all"))
-	if m, _ := l.lastToast(); !m.info {
+	if m, _ := l.lastToast(); !m.Info {
 		t.Fatal("exit 0 showed in red")
 	}
 }

@@ -247,7 +247,7 @@ func pendingToasts(t *testing.T, a *App) []string {
 		select {
 		case msg := <-msgs:
 			if toast, ok := msg.(showToastMsg); ok {
-				texts = append(texts, toast.text)
+				texts = append(texts, toast.Text)
 			}
 		case <-deadline:
 			return texts

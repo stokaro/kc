@@ -187,7 +187,7 @@ func TestJumpGivesUpOnMissingRow(t *testing.T) {
 	if cmd == nil {
 		t.Fatalf("a failed jump should report the error")
 	}
-	if msg, ok := cmd().(showToastMsg); !ok || msg.info || msg.text != "Cannot open /missing: missing is not there" {
+	if msg, ok := cmd().(showToastMsg); !ok || msg.Info || msg.Text != "Cannot open /missing: missing is not there" {
 		t.Fatalf("got %#v, want an error toast that names the missing row", msg)
 	}
 }

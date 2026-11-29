@@ -105,8 +105,8 @@ func wantRefusal(t *testing.T, cmd tea.Cmd, action string) {
 	if !ok {
 		t.Fatalf("%s: command returned %T, want a toast", action, cmd())
 	}
-	if want := "Read-only mode: " + action + " is disabled"; toast.text != want {
-		t.Fatalf("%s: toast %q, want %q", action, toast.text, want)
+	if want := "Read-only mode: " + action + " is disabled"; toast.Text != want {
+		t.Fatalf("%s: toast %q, want %q", action, toast.Text, want)
 	}
 }
 
@@ -117,7 +117,7 @@ func isRefusal(cmd tea.Cmd) bool {
 		return false
 	}
 	toast, ok := cmd().(showToastMsg)
-	return ok && strings.HasPrefix(toast.text, "Read-only mode:")
+	return ok && strings.HasPrefix(toast.Text, "Read-only mode:")
 }
 
 func TestReadOnlyCapabilitiesAndFunctionBar(t *testing.T) {

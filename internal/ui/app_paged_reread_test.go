@@ -51,7 +51,7 @@ func TestLocalF3PagedRereadShowsTheNewFile(t *testing.T) {
 		t.Fatal("C-r in the paged viewer reopened nothing")
 	}
 	_, cmd = a.Update(reread)
-	if toast := findToast(cmd); toast == nil || toast.text != "Reread" {
+	if toast := findToast(cmd); toast == nil || toast.Text != "Reread" {
 		t.Fatalf("toast = %+v, want Reread", toast)
 	}
 	runPagedCmds(t, a, cmd)

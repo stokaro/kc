@@ -273,7 +273,7 @@ func TestEmptyHotlistSaysHowToAdd(t *testing.T) {
 // it also finds a message inside a batch.
 func shownText(cmd tea.Cmd) string {
 	if m := findToast(cmd); m != nil {
-		return m.text
+		return m.Text
 	}
 	return ""
 }

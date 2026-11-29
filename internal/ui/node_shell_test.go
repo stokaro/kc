@@ -42,7 +42,7 @@ func TestConfirmFollowUpOnlyWhenApproved(t *testing.T) {
 	}
 	// The follow-up starts the node shell in the cluster of the row that
 	// asked; this row has none.
-	if msg, ok := cmd().(showToastMsg); !ok || !strings.Contains(msg.text, "Node shell") {
+	if msg, ok := cmd().(showToastMsg); !ok || !strings.Contains(msg.Text, "Node shell") {
 		t.Fatalf("follow-up = %#v, want the node shell start", cmd())
 	}
 }
@@ -67,7 +67,7 @@ func TestStartNodeShellRefuses(t *testing.T) {
 			}
 			cmd := app.startNodeShell(nil, models.NodeShellRequest{Context: "mba", Node: "n1", Pod: "p"})
 			msg, ok := cmd().(showToastMsg)
-			if !ok || msg.info || !strings.Contains(msg.text, tt.want) {
+			if !ok || msg.Info || !strings.Contains(msg.Text, tt.want) {
 				t.Fatalf("result = %#v, want an error toast with %q", cmd(), tt.want)
 			}
 		})
@@ -290,7 +290,7 @@ func TestNodeShellStartFailureShowsTheError(t *testing.T) {
 		t.Fatalf("state after failed start: starting=%v shell=%v", app.nodeShellStarting, app.nodeShell)
 	}
 	msg, ok := cmd().(showToastMsg)
-	if !ok || !strings.Contains(msg.text, "forbidden") {
+	if !ok || !strings.Contains(msg.Text, "forbidden") {
 		t.Fatalf("result = %#v, want a toast with the error", cmd())
 	}
 }

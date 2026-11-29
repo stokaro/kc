@@ -131,7 +131,7 @@ func TestAttachQuestionRechecksReadOnly(t *testing.T) {
 		t.Fatal("kubectl attach ran in read-only mode")
 	}
 	toasts := collectMsgs[showToastMsg](cmd)
-	if len(toasts) != 1 || !strings.Contains(toasts[0].text, "read-only mode") {
+	if len(toasts) != 1 || !strings.Contains(toasts[0].Text, "read-only mode") {
 		t.Fatalf("toasts %+v, want the read-only refusal", toasts)
 	}
 }

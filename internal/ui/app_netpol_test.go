@@ -31,7 +31,7 @@ func TestNetpolKeyNeedsTwoPods(t *testing.T) {
 	}
 	// Commands queued by the panels before the key run with it too.
 	toasts := collectMsgs[showToastMsg](cmd)
-	if len(toasts) != 1 || toasts[0].text != models.ErrNotPodPair.Error() {
+	if len(toasts) != 1 || toasts[0].Text != models.ErrNotPodPair.Error() {
 		t.Errorf("toasts = %#v, want the not-a-pod-pair toast", toasts)
 	}
 }
@@ -46,7 +46,7 @@ func TestNetpolLoadedAfterThePanelMoved(t *testing.T) {
 	if cmd == nil {
 		t.Fatal("no message for the dropped result")
 	}
-	if msg, ok := cmd().(showToastMsg); !ok || !msg.info {
+	if msg, ok := cmd().(showToastMsg); !ok || !msg.Info {
 		t.Errorf("msg = %#v, want an info toast", msg)
 	}
 }

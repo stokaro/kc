@@ -68,7 +68,7 @@ func (a *App) panelCommandLine() models.CommandLine {
 
 func (a *App) renderCommandLine() string {
 	if a.toastOnCommandLine() {
-		return renderToast(a.toastText, a.toastInfo, a.width)
+		return a.toast.View(a.width)
 	}
 	if command, ok := a.runningShellCommand(); ok {
 		return renderRunningLine(command, a.width)
@@ -115,24 +115,7 @@ func renderRunningLine(command string, width int) string {
 // does whenever that line is shown, so the function keys stay visible; with
 // the line hidden the toast takes the function bar instead.
 func (a *App) toastOnCommandLine() bool {
-	return a.toastActive && a.commandLineHeight() > 0
-}
-
-// renderToast draws a message across a whole line: red for errors, cyan
-// for information.
-func renderToast(msg string, info bool, width int) string {
-	if lipgloss.Width(msg) > width {
-		if width > 1 {
-			msg = sliceANSIColsRaw(msg, 0, width-1) + "…"
-		} else {
-			msg = sliceANSIColsRaw(msg, 0, max(0, width))
-		}
-	}
-	style := lipgloss.NewStyle().Background(lipgloss.Color("196")).Foreground(lipgloss.White).Bold(true)
-	if info {
-		style = style.Background(lipgloss.Cyan).Foreground(lipgloss.Black)
-	}
-	return style.Width(width).Render(msg)
+	return a.toast.Visible() && a.commandLineHeight() > 0
 }
 
 func renderCommandLine(command string, width int) string {
@@ -309,49 +292,4 @@ func runWithInput(text string, argv ...string) error {
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Stdin = strings.NewReader(text)
 	return cmd.Run()
-}
-
-// sliceANSIColsRaw returns a raw ANSI slice by visible columns, ignoring
-// ANSI escape sequences for counting, without appending a reset; useful
-// for composing segments.
-func sliceANSIColsRaw(s string, start, width int) string {
-	if start < 0 {
-		start = 0
-	}
-	if width <= 0 {
-		return ""
-	}
-	var b strings.Builder
-	col := 0
-	collecting := false
-	for i := 0; i < len(s); {
-		if i < len(s) && s[i] == 0x1b { // ESC
-			// CSI ... 'm'
-			j := i + 1
-			if j < len(s) && s[j] == '[' {
-				j++
-				for j < len(s) && s[j] != 'm' {
-					j++
-				}
-				if j < len(s) {
-					j++
-				}
-			}
-			if collecting {
-				b.WriteString(s[i:j])
-			}
-			i = j
-			continue
-		}
-		if col >= start && col < start+width {
-			b.WriteByte(s[i])
-			collecting = true
-		}
-		col++
-		if col >= start+width {
-			break
-		}
-		i++
-	}
-	return b.String()
 }

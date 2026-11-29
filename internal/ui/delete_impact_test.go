@@ -243,7 +243,7 @@ func TestDeleteMarkedNamespaces(t *testing.T) {
 		var toasts []string
 		for _, msg := range pressApp(app, keyF8) {
 			if toast, ok := msg.(showToastMsg); ok {
-				toasts = append(toasts, toast.text)
+				toasts = append(toasts, toast.Text)
 			}
 		}
 		want := "Cannot delete 2 marked namespaces together: each asks for its name to be typed. Unmark all but one"
@@ -260,7 +260,7 @@ func TestDeleteMarkedNamespaces(t *testing.T) {
 		var toasts []string
 		for _, msg := range pressApp(app, keyF8) {
 			if toast, ok := msg.(showToastMsg); ok {
-				toasts = append(toasts, toast.text)
+				toasts = append(toasts, toast.Text)
 			}
 		}
 		want := "Cannot delete the marked rows together: namespace ux-a asks for its name to be typed. Delete it alone"

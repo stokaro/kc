@@ -135,7 +135,7 @@ func TestRelatedKeysNeedAnObject(t *testing.T) {
 			t.Fatalf("M-%c: no command", key)
 		}
 		msg, ok := cmd().(showToastMsg)
-		if !ok || !msg.info {
+		if !ok || !msg.Info {
 			t.Fatalf("M-%c: got %#v, want an info toast", key, msg)
 		}
 	}

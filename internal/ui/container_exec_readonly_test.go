@@ -57,7 +57,7 @@ func TestExecResolvedInReadOnlyShowsTheReason(t *testing.T) {
 	if !ok {
 		t.Fatalf("a refused session must show a toast, not start kubectl")
 	}
-	if want := "Shell in "; !strings.HasPrefix(toast.text, want) || !strings.Contains(toast.text, "read-only mode") {
-		t.Fatalf("toast = %q, want the shell refusal", toast.text)
+	if want := "Shell in "; !strings.HasPrefix(toast.Text, want) || !strings.Contains(toast.Text, "read-only mode") {
+		t.Fatalf("toast = %q, want the shell refusal", toast.Text)
 	}
 }

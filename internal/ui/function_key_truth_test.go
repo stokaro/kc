@@ -94,7 +94,7 @@ func TestFollowerPanelsLeaveTheRowKeysAlone(t *testing.T) {
 					}
 					_, cmd := app.Update(k.msg)
 					if toast := findToast(cmd); toast != nil {
-						t.Fatalf("%s showed %q", k.name, toast.text)
+						t.Fatalf("%s showed %q", k.name, toast.Text)
 					}
 					if app.modalManager.IsVisible() {
 						t.Fatalf("%s opened %q", k.name, app.modalManager.TopName())
@@ -136,7 +136,7 @@ func TestF7IsLabeledAndRefusedOnlyInNamespaces(t *testing.T) {
 				}
 				_, cmd := app.Update(msg)
 				if toast := findToast(cmd); toast != nil {
-					t.Fatalf("%s in /deployments showed %q", name, toast.text)
+					t.Fatalf("%s in /deployments showed %q", name, toast.Text)
 				}
 				if app.modalManager.IsVisible() {
 					t.Fatalf("%s in /deployments opened %q", name, app.modalManager.TopName())
@@ -149,7 +149,7 @@ func TestF7IsLabeledAndRefusedOnlyInNamespaces(t *testing.T) {
 		panel.SetCurrentPath("/deployments")
 		armEsc(app)
 		if _, cmd := app.handleKeyMsg(tea.KeyPressMsg{Code: '7', Text: "7"}, nil); findToast(cmd) != nil {
-			t.Fatalf("Esc 7 in /deployments showed %q", findToast(cmd).text)
+			t.Fatalf("Esc 7 in /deployments showed %q", findToast(cmd).Text)
 		}
 	})
 	t.Run("in /namespaces", func(t *testing.T) {
@@ -162,7 +162,7 @@ func TestF7IsLabeledAndRefusedOnlyInNamespaces(t *testing.T) {
 			t.Fatalf("read-only F7 slot in /namespaces = %+v, want Namespace, disabled", k)
 		}
 		_, cmd := app.Update(tea.KeyPressMsg{Code: '7', Mod: tea.ModAlt})
-		if toast := findToast(cmd); toast == nil || toast.text != "Read-only mode: Create namespace is disabled" {
+		if toast := findToast(cmd); toast == nil || toast.Text != "Read-only mode: Create namespace is disabled" {
 			t.Fatalf("read-only M-7 in /namespaces: toast %+v, want the refusal", toast)
 		}
 	})
@@ -176,7 +176,7 @@ func TestF2SaysWhyTheUserMenuIsEmpty(t *testing.T) {
 		app.cfg.Commands = nil
 		_, cmd := app.Update(tea.KeyPressMsg{Code: tea.KeyF2})
 		toast := findToast(cmd)
-		if toast == nil || !toast.info || toast.text != "No user menu entries; see Custom commands in help (F1)" {
+		if toast == nil || !toast.Info || toast.Text != "No user menu entries; see Custom commands in help (F1)" {
 			t.Fatalf("F2 with no custom commands: toast %+v", toast)
 		}
 		if app.modalManager.IsVisible() {
@@ -190,7 +190,7 @@ func TestF2SaysWhyTheUserMenuIsEmpty(t *testing.T) {
 		armEsc(app)
 		_, cmd := app.handleKeyMsg(tea.KeyPressMsg{Code: '2', Text: "2"}, nil)
 		toast := findToast(cmd)
-		if toast == nil || !strings.HasPrefix(toast.text, "No user menu entry applies here") {
+		if toast == nil || !strings.HasPrefix(toast.Text, "No user menu entry applies here") {
 			t.Fatalf("Esc 2 with no applicable command: toast %+v", toast)
 		}
 	})
@@ -214,7 +214,7 @@ func TestLogsPanelPointsViewerKeysToTheViewer(t *testing.T) {
 			app := followerKeyApp(t, PanelModeLogs, true)
 			_, cmd := app.Update(tea.KeyPressMsg{Code: k.code, Mod: tea.ModAlt})
 			toast := findToast(cmd)
-			if toast == nil || !strings.HasPrefix(toast.text, k.want+" is in the logs viewer") {
+			if toast == nil || !strings.HasPrefix(toast.Text, k.want+" is in the logs viewer") {
 				t.Fatalf("M-%c in a Logs panel: toast %+v", k.code, toast)
 			}
 			if app.rightPanel.Mode() != PanelModeLogs {

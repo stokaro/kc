@@ -73,9 +73,9 @@ func pendingInfoToasts(t *testing.T, a *App, want string) []string {
 	for range cmds {
 		select {
 		case msg := <-msgs:
-			if toast, ok := msg.(showToastMsg); ok && toast.info {
-				texts = append(texts, toast.text)
-				if toast.text == want {
+			if toast, ok := msg.(showToastMsg); ok && toast.Info {
+				texts = append(texts, toast.Text)
+				if toast.Text == want {
 					return texts
 				}
 			}

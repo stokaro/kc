@@ -109,7 +109,7 @@ func TestLocalF3RefusesWithMessage(t *testing.T) {
 			// The viewer queues its error; the next message delivers it.
 			_, cmd := a.Update(localTestNopMsg{})
 			toast := findToast(cmd)
-			if toast == nil || !strings.Contains(toast.text, tc.want) {
+			if toast == nil || !strings.Contains(toast.Text, tc.want) {
 				t.Fatalf("toast = %+v, want %q", toast, tc.want)
 			}
 		})
@@ -199,7 +199,7 @@ func TestLocalF4RefusesWithMessage(t *testing.T) {
 			if *runs != 0 {
 				t.Fatal("F4 ran the editor")
 			}
-			if toast == nil || !strings.Contains(toast.text, tc.want) {
+			if toast == nil || !strings.Contains(toast.Text, tc.want) {
 				t.Fatalf("toast = %+v, want %q", toast, tc.want)
 			}
 		})
@@ -221,7 +221,7 @@ func TestLocalFileF4EditorFailure(t *testing.T) {
 		t.Fatalf("finished = %+v, %v; want the editor's exit status", done, ok)
 	}
 	_, cmd = a.Update(done)
-	if toast := findToast(cmd); toast == nil || !strings.Contains(toast.text, "failed") {
+	if toast := findToast(cmd); toast == nil || !strings.Contains(toast.Text, "failed") {
 		t.Fatalf("toast = %+v", toast)
 	}
 }

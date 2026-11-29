@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	tuikeys "github.com/stokaro/kc/tui/keys"
+	tuitoast "github.com/stokaro/kc/tui/toast"
 )
 
 type functionBarState struct {
@@ -38,7 +39,7 @@ func (f *functionBar) Render(state functionBarState) string {
 
 	if state.ToastActive {
 		f.key = sig
-		f.cache.set(renderToast(state.ToastText, state.ToastInfo, state.Width), nil)
+		f.cache.set(tuitoast.Render(state.ToastText, state.ToastInfo, state.Width), nil)
 		view, _, _ := f.cache.get()
 		return view
 	}

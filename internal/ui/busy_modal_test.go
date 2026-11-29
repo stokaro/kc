@@ -72,7 +72,7 @@ func TestBusyResultPassesAnOpenDialog(t *testing.T) {
 			if app.lastCopyDir != dir {
 				t.Errorf("lastCopyDir = %q, want %q: the copy result did not reach the App", app.lastCopyDir, dir)
 			}
-			if app.busyActive {
+			if app.busy.Active() {
 				t.Error("the spinner is still on after the work finished")
 			}
 			if app.modalManager.TopName() != "busy_test_dialog" {

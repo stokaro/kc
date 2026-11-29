@@ -157,11 +157,11 @@ func TestConfigFileEditRunsTheEditorAndChecksTheFile(t *testing.T) {
 					got = &m
 				}
 			}
-			if got == nil || !strings.Contains(got.text, tc.want) {
+			if got == nil || !strings.Contains(got.Text, tc.want) {
 				t.Fatalf("message = %+v, want %q", got, tc.want)
 			}
-			if got.info == tc.toast {
-				t.Fatalf("message %q: info = %v, want an error %v", got.text, got.info, tc.toast)
+			if got.Info == tc.toast {
+				t.Fatalf("message %q: info = %v, want an error %v", got.Text, got.Info, tc.toast)
 			}
 		})
 	}

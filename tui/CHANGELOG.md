@@ -36,6 +36,11 @@ version's heading.
   `TextInputResultMsg`) is mc's input dialog with validation; `Confirm`
   (`Confirmation`) confirms a change, with its details, notes and the
   command that does the same. `Wrap` breaks a line at spaces.
+- `toast`, formerly part of kc: the toast of the bottom line (`Toast`, with
+  `ShowMsg`, `TickMsg`, the commands `Show` and `ShowInfo`, and `Render`),
+  error toasts at a limited rate (`Limiter`), the busy marker over slow work
+  (`Busy`, whose `Run` returns the work's result as a `BusyResultMsg`), and
+  the message log that keeps the latest toasts (`Log`, `Entry`).
 
 ## v0.2.0 - 2026-11-29
 
